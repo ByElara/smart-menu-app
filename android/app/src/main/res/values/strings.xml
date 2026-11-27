@@ -1,0 +1,7 @@
+<resources>
+    <string name="app_name">智能识别菜单</string>
+    <string name="check_health">检查后端连接</string>
+    <string name="checking_health">正在检查连接</string>
+    <string name="health_unavailable">无法连接本地后端，请重试。</string>
+    <string name="health_response">HTTP %1$d\n%2$s</string>
+</resources>
