@@ -1,0 +1,19 @@
+name: menu-bootstrap
+services:
+  postgres:
+    image: postgres:17
+    ports:
+      - "127.0.0.1:55432:5432"
+    environment:
+      POSTGRES_DB: menu_bootstrap
+      POSTGRES_USER: menu_bootstrap
+      POSTGRES_PASSWORD: "${MENU_DB_PASSWORD:?Set MENU_DB_PASSWORD before starting PostgreSQL}"
+    volumes:
+      - menu_bootstrap_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U menu_bootstrap -d menu_bootstrap"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+volumes:
+  menu_bootstrap_pgdata:

@@ -1,0 +1,19 @@
+server:
+  address: ${MENU_HTTP_ADDRESS:127.0.0.1}
+  port: ${MENU_HTTP_PORT:8080}
+  error:
+    include-exception: false
+    include-message: never
+    include-stacktrace: never
+spring:
+  application:
+    name: menu-backend
+  flyway:
+    clean-disabled: true
+  jdbc:
+    template:
+      query-timeout: 2s
+menu:
+  version: "@projectVersion@"
+  database:
+    enabled: ${MENU_DB_ENABLED:false}

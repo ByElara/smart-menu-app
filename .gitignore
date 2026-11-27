@@ -1,0 +1,50 @@
+# Local credentials
+.env
+.env.*
+!.env.example
+*.local.env
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+secrets/
+credentials/
+tokens/
+*credentials*.json
+*token*.json
+*token*.txt
+
+# Local Android, JVM and IDE state
+local.properties
+build/
+.gradle/
+.kotlin/
+.deps/
+.idea/
+.vscode/
+*.iml
+out/
+*.apk
+*.aab
+
+# Local data and temporary artifacts
+pgdata/
+postgres-data/
+.pgdata/
+tmp/
+temp/
+tmp-images/
+test-cache/
+.test-cache/
+*.log
+*.db
+*.sqlite*
+
+# Local competitor APK and derived research caches
+/phase1-apktool/
+/phase1-decoded/
+/.phase1-framework/
+# Published research retained in canonically located reports and evidence
+/项目资料/第二阶段项目上传交付/
