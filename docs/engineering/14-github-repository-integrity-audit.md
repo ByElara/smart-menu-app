@@ -85,8 +85,8 @@ Git 历史核对了 28 个历史资料路径（产品原件、含副本的研究
 
 | 严重程度 | 问题及定位 | 状态 | 处理方式 |
 |---|---|---|---|
-| 中 | 原总索引将 `9f2858b` 阶段仅登记为 `866b39f` 后的工作区快照 | 已修复于审计分支 | 增补源码检查点、交付提交和快照一致性。保留原 ZIP 与标签 |
-| 中 | `PROJECT_STATUS.md`、`CHANGELOG.md` 缺失，AGENTS 无完整审阅与验证流程 | 已修复于审计分支 | 新增长期状态和变更日志，保留现有内容并补齐协作规范 |
+| 中 | 原总索引将 `9f2858b` 阶段仅登记为 `866b39f` 后的工作区快照 | 已修复并合并至 `main` | 增补源码检查点、交付提交和快照一致性。保留原 ZIP 与标签 |
+| 中 | `PROJECT_STATUS.md`、`CHANGELOG.md` 缺失，AGENTS 无完整审阅与验证流程 | 已修复并合并至 `main` | 新增长期状态和变更日志，保留现有内容并补齐协作规范 |
 | 中 | 191 处历史报告的相对文件／目录链接无法直接在 GitHub 树解析，涉及 117 个不同目标 | 已建立查阅路径，原链接保留 | 70 处可按原路径在 ZIP 查阅，另有 1 处环境 APK 改在 `Android安装包/`。其余指向本地竞品材料或含会话值的原联调包。审计工作区均可定位，详见阶段追溯与 Evidence ID。相对 `#` 锚和第三方站点可用性未逐一审计 |
 | 中 | `main` 的 GitHub `protected=false`。branch protection 与分支规则接口均返回 403 并说明私有仓库需要相应 GitHub 方案。Actions 工作流和运行均为 0 | 待处理 | 保持私有，先执行 PR 审阅流程。项目负责人确认方案后再安排强制审阅和构建状态检查 |
 | 中 | 三个本地原始 APK 内含开发会话值。路径为 `.deps/smart-menu-{central,image-import,recognition}-debug.apk` | 现有归档隔离已核验 | 共享包使用无会话值构建。确需处理本地会话值时，由负责人批准轮换和验证 |
@@ -102,4 +102,8 @@ ChatGPT 项目资料库仅为可选查阅副本。本次未找到可写入口，
 2. 先规划最小 CI，分别执行 Kt/Spring 测试、Android Debug 构建、文档相对链路检查、Flyway 迁移检查与敏感信息扫描。集成测试采用临时数据库与合成夹具，并在测例或产物中登记对应提交。GitHub 扫描功能可用性确认前，可将扫描安排为本地或 CI 任务。
 3. 继续发布无凭证 APK、SHA-256 清单和验收证据。预发行保留联调边界，正式版本在产品验收、签名和发布授权确认后另发。变更仓库安全设置、生产签名及历史数据处置均由项目负责人审批。
 
-本轮提案只改动项目档案及规则，保留 `main`、原报告、代码、历史 Git 对象和 Release 附件。审阅状态与合并决定见 [Pull Requests](https://github.com/ByElara/smart-menu-app/pulls)。
+## 最终合并记录
+
+审计已完成。[PR #1](https://github.com/ByElara/smart-menu-app/pull/1) 于 2026-11-28 21:18（北京时间）以普通 Merge Commit 合并至 `main`。合并提交为 [`4ba620396a08841f9b566e1eb28bd2bac1310cb1`](https://github.com/ByElara/smart-menu-app/commit/4ba620396a08841f9b566e1eb28bd2bac1310cb1)，两个父提交为合并前的 `main`（`48a2cee`）和已审核的 PR 分支头（`31b5ec8`）。
+
+合并后核对了六份文档的 Git blob、五个历史标签和两个 Release 附件的 SHA-256 元数据。原始 PRD、HTML 原型、Menu Schema、REA Evidence 和业务代码均保持原样。分支保护、CI 和平台侧密钥扫描仍按上文记录跟踪。
