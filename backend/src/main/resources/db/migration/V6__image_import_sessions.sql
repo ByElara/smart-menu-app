@@ -1,0 +1,41 @@
+CREATE TABLE import_session (
+    id uuid PRIMARY KEY,
+    merchant_id uuid NOT NULL REFERENCES merchant(id),
+    store_id uuid NOT NULL,
+    client_session_id uuid NOT NULL,
+    created_by uuid NOT NULL,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    updated_at timestamptz NOT NULL DEFAULT now(),
+    version bigint NOT NULL DEFAULT 1 CHECK (version > 0),
+    canceled_at timestamptz,
+    FOREIGN KEY (merchant_id, store_id) REFERENCES store(merchant_id, id),
+    FOREIGN KEY (merchant_id, created_by) REFERENCES tenant_user(merchant_id, id),
+    UNIQUE (merchant_id, store_id, id),
+    UNIQUE (merchant_id, store_id, client_session_id)
+);
+
+CREATE TABLE import_page (
+    id uuid PRIMARY KEY,
+    merchant_id uuid NOT NULL REFERENCES merchant(id),
+    store_id uuid NOT NULL,
+    import_session_id uuid NOT NULL,
+    client_resource_id uuid NOT NULL,
+    page_no integer NOT NULL CHECK (page_no > 0),
+    source text NOT NULL CHECK (source IN ('camera', 'gallery')),
+    mime_type text NOT NULL CHECK (mime_type IN ('image/jpeg', 'image/png')),
+    size_bytes bigint NOT NULL CHECK (size_bytes BETWEEN 1 AND 26214400),
+    width integer NOT NULL CHECK (width > 0),
+    height integer NOT NULL CHECK (height > 0),
+    orientation integer NOT NULL CHECK (orientation BETWEEN 1 AND 8),
+    sha256 text NOT NULL CHECK (sha256 ~ '^[a-f0-9]{64}$'),
+    added_at timestamptz NOT NULL,
+    source_asset_id uuid UNIQUE,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    updated_at timestamptz NOT NULL DEFAULT now(),
+    version bigint NOT NULL DEFAULT 1 CHECK (version > 0),
+    FOREIGN KEY (merchant_id, store_id, import_session_id) REFERENCES import_session(merchant_id, store_id, id),
+    FOREIGN KEY (merchant_id, store_id, source_asset_id) REFERENCES source_asset(merchant_id, store_id, id),
+    UNIQUE (import_session_id, client_resource_id),
+    UNIQUE (import_session_id, sha256),
+    UNIQUE (import_session_id, page_no)
+);

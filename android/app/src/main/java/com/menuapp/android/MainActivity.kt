@@ -5,12 +5,16 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.Color
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import com.menuapp.android.menu.MenuApp
 import com.menuapp.android.menu.MenuViewModel
+import com.menuapp.android.imageimport.ImportScreen
+import com.menuapp.android.imageimport.ImportViewModel
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -20,6 +24,7 @@ class MainActivity : ComponentActivity() {
             override fun <T : ViewModel> create(modelClass: Class<T>): T =
                 modelClass.cast(MenuViewModel(createMenuRepository()))!!
         })[MenuViewModel::class.java]
+        val imports = ViewModelProvider(this)[ImportViewModel::class.java]
         setContent {
             MaterialTheme(colorScheme = lightColorScheme(
                 primary = Color(0xff176b50), onPrimary = Color.White, primaryContainer = Color(0xffe8f3ed),
@@ -27,7 +32,9 @@ class MainActivity : ComponentActivity() {
                 surface = Color.White, onSurface = Color(0xff152b25), onSurfaceVariant = Color(0xff52645c),
                 outline = Color(0xff81938a), outlineVariant = Color(0xffe1e8e4), error = Color(0xffad3730),
             )) {
-                MenuApp(menu) { HealthPanel() }
+                val intake by imports.ui.collectAsState()
+                if (intake.page == null) MenuApp(menu, imports, intake) { HealthPanel() }
+                ImportScreen(imports, intake)
             }
         }
     }

@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -18,10 +19,14 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.menuapp.android.imageimport.ImportPage
+import com.menuapp.android.imageimport.ImportStatus
+import com.menuapp.android.imageimport.ImportUi
+import com.menuapp.android.imageimport.ImportViewModel
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-internal fun MenuApp(vm: MenuViewModel, localDiagnostics: @Composable () -> Unit) {
+internal fun MenuApp(vm: MenuViewModel, imports: ImportViewModel, intake: ImportUi, localDiagnostics: @Composable () -> Unit) {
     val ui by vm.state.collectAsState()
     var categoryDialog by remember { mutableStateOf(false) }
     var categoryToEdit by remember { mutableStateOf<Category?>(null) }
@@ -115,7 +120,7 @@ internal fun MenuApp(vm: MenuViewModel, localDiagnostics: @Composable () -> Unit
             ui.notice?.let { Text(it, Modifier.padding(start = 16.dp, top = 9.dp).testTag("menu-notice"),
                 color = MaterialTheme.colorScheme.primary) }
             when (ui.page) {
-                MenuPage.Home -> Home(ui.menu, vm.isLocalPreview, onMenu = { vm.page(MenuPage.Central) })
+                MenuPage.Home -> Home(ui.menu, vm.isLocalPreview, imports, intake, onMenu = { vm.page(MenuPage.Central) })
                 MenuPage.Central -> Central(ui, vm)
                 MenuPage.Categories -> CategoryList(ui, edit = { categoryToEdit = it; categoryDialog = true },
                     archive = { categoryToArchive = it })
@@ -162,8 +167,9 @@ internal fun MenuApp(vm: MenuViewModel, localDiagnostics: @Composable () -> Unit
 }
 
 @Composable
-private fun Home(menu: MenuSummary?, localPreview: Boolean, onMenu: () -> Unit) {
-    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+private fun Home(menu: MenuSummary?, localPreview: Boolean, imports: ImportViewModel, intake: ImportUi, onMenu: () -> Unit) {
+    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Text("当前门店", style = MaterialTheme.typography.labelMedium)
         Text(if (localPreview) "本地开发测试门店" else "未连接门店",
             style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
@@ -172,10 +178,15 @@ private fun Home(menu: MenuSummary?, localPreview: Boolean, onMenu: () -> Unit) 
                 Text("拍照识别菜单", color = Color.White, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                 Text("一次录入，自动整理菜名、价格和规格。", color = Color.White)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = {}, enabled = false) { Text("拍照识别") }
-                    OutlinedButton(onClick = {}, enabled = false) { Text("从相册导入") }
+                    Button(onClick = { imports.begin() }, enabled = !intake.working, modifier = Modifier.testTag("begin-import"),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = MaterialTheme.colorScheme.primary)) {
+                        Text("拍照识别")
+                    }
+                    OutlinedButton(onClick = { imports.begin(gallery = true) }, enabled = !intake.working,
+                        modifier = Modifier.testTag("begin-gallery"), colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)) {
+                        Text("从相册导入")
+                    }
                 }
-                Text("图片识别将在后续开放", color = Color.White, style = MaterialTheme.typography.bodySmall)
             }
         }
         Text("我的菜单", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
@@ -186,6 +197,25 @@ private fun Home(menu: MenuSummary?, localPreview: Boolean, onMenu: () -> Unit) 
                     menu?.let { Text("中央菜单 · V${it.version}") }
                 }
                 Button(onClick = onMenu, modifier = Modifier.testTag("view-menu")) { Text("查看菜单") }
+            }
+        }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("最近识别任务", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            if (intake.sessions.isNotEmpty()) TextButton(onClick = { imports.open(ImportPage.History) },
+                modifier = Modifier.testTag("import-history")) { Text("查看全部") }
+        }
+        val latest = intake.sessions.firstOrNull { it.state != ImportStatus.CANCELED }
+        Panel {
+            if (latest == null) Text("还没有菜单导入任务")
+            else Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("菜单导入任务", fontWeight = FontWeight.Bold)
+                    Text(latest.state.label)
+                }
+                TextButton(onClick = { imports.reopen(latest.id) }, enabled = !intake.working,
+                    modifier = Modifier.testTag("resume-import")) {
+                    Text(if (latest.state.editable) "继续导入" else "查看任务")
+                }
             }
         }
     }

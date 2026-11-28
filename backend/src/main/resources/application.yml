@@ -21,3 +21,5 @@ menu:
   version: "@projectVersion@"
   database:
     enabled: ${MENU_DB_ENABLED:false}
+  import:
+    enabled: ${MENU_IMPORT_ENABLED:false}

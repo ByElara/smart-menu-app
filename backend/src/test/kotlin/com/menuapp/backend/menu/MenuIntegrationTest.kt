@@ -1,5 +1,7 @@
 package com.menuapp.backend.menu
 
+import com.menuapp.backend.imageimport.ImportManifest
+import com.menuapp.backend.imageimport.ImportPageInput
 import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.fasterxml.jackson.databind.node.ObjectNode
@@ -21,6 +23,12 @@ import org.springframework.http.HttpMethod
 import java.nio.file.Files
 import java.nio.file.Path
 import java.util.UUID
+import java.awt.image.BufferedImage
+import java.io.ByteArrayOutputStream
+import java.security.MessageDigest
+import java.time.Instant
+import java.util.HexFormat
+import javax.imageio.ImageIO
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -263,6 +271,92 @@ internal class MenuIntegrationTest @Autowired constructor(
             entities["PublishItem"].filter { it["batch_id"].asText() == root(10) }.map { it["status"].asText() }.toSet())
     }
 
+    @Test
+    fun `import uploads real files preserves order and retries only missing assets`() {
+        val session = UUID.randomUUID()
+        val files = (1..3).map(::photo)
+        val manifest = ImportManifest(files.map { it.first })
+        val pending = importCall("PUT", "/$session", manifest)
+        assertEquals(manifest.pages.map { it.resourceId.toString() }, pending["pages"].map { it["resourceId"].asText() })
+        val (meta, bytes) = files.first()
+        val first = putPhoto(session, meta, bytes)
+        assertTrue(first["uploaded"].asBoolean())
+        assertEquals(first["assetId"], putPhoto(session, meta, bytes)["assetId"])
+        putPhoto(session, files[1].first, files[1].second.copyOf(10), 422)
+        val partial = importCall("GET", "/$session")
+        assertEquals(listOf(true, false, false), partial["pages"].map { it["uploaded"].asBoolean() })
+        // Retry after asking the server which assets already exist.
+        files.drop(1).forEach { (metadata, body) -> putPhoto(session, metadata, body) }
+        val finished = importCall("PUT", "/$session", manifest)
+        assertEquals("UPLOADED", finished["status"].asText())
+        assertEquals(3, finished["pages"].map { it["assetId"].asText() }.distinct().size)
+        val response = http.perform(request(HttpMethod.GET, "/api/v1/imports/$session/pages/${meta.resourceId}/image")
+            .header("Authorization", "Bearer $token")).andReturn().response
+        assertArrayEquals(bytes, response.contentAsByteArray)
+        assertEquals("image/png", response.contentType)
+        val central = call("GET", "")["products"]
+        assertFalse(central.any { it["id"].asText() == first["assetId"].asText() })
+        importCall("PUT", "/$session", ImportManifest(files.reversed().map { it.first }), 409)
+    }
+
+    @Test
+    fun `import authorizes merchant store and exact session and preserves uploaded bytes on cancel`() {
+        val first = UUID.randomUUID()
+        val later = UUID.randomUUID()
+        val (meta, bytes) = photo(9)
+        val (other, otherBytes) = photo(10)
+        importCall("PUT", "/$first", ImportManifest(listOf(meta, other)))
+        importCall("PUT", "/$later", ImportManifest(listOf(other)))
+        val uploaded = putPhoto(first, meta, bytes)
+        putPhoto(later, meta, bytes, 404)
+        for (wrong in listOf(secondToken, otherToken)) {
+            importCall("GET", "/$first", status = 404, bearer = wrong)
+            importCall("GET", "/$first/pages/${meta.resourceId}/image", status = 404, bearer = wrong)
+            putPhoto(first, meta, bytes, status = 404, bearer = wrong)
+        }
+        importCall("DELETE", "/$first", status = 204)
+        assertEquals("CANCELED", importCall("GET", "/$first")["status"].asText())
+        putPhoto(first, other, otherBytes, 409)
+        importCall("GET", "/$first/pages/${meta.resourceId}/image", status = 404)
+        val objectKey = db.queryForObject("SELECT object_key FROM source_asset WHERE id=?", String::class.java,
+            UUID.fromString(uploaded["assetId"].asText()))
+        assertArrayEquals(bytes, Files.readAllBytes(importRoot.resolve(objectKey!!)))
+    }
+
+    @Test
+    fun `import rejects duplicate bytes and restores missing blob with original source asset identity`() {
+        val session = UUID.randomUUID()
+        val (meta, body) = photo(20)
+        importCall("PUT", "/$session", ImportManifest(listOf(meta, meta.copy(resourceId = UUID.randomUUID()))), 400)
+        importCall("PUT", "/$session", ImportManifest(listOf(meta)))
+        putPhoto(session, meta.copy(sha256 = "0".repeat(64)), body, 409)
+        val before = putPhoto(session, meta, body)
+        val key = db.queryForObject("SELECT object_key FROM source_asset WHERE id=?", String::class.java,
+            UUID.fromString(before["assetId"].asText()))
+        Files.delete(importRoot.resolve(key!!))
+        assertFalse(importCall("GET", "/$session")["pages"].single()["uploaded"].asBoolean())
+        assertEquals(before["assetId"], putPhoto(session, meta, body)["assetId"])
+    }
+
+    private fun photo(offset: Int): Pair<ImportPageInput, ByteArray> {
+        val image = BufferedImage(640, 480, BufferedImage.TYPE_INT_RGB)
+        image.setRGB(7, 20, offset)
+        val bytes = ByteArrayOutputStream().also { ImageIO.write(image, "png", it) }.toByteArray()
+        val hash = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes))
+        return ImportPageInput(UUID.randomUUID(), "gallery", "image/png", bytes.size.toLong(), 640, 480, 1, hash,
+            Instant.now()) to bytes
+    }
+
+    private fun importCall(verb: String, path: String, body: Any? = null, status: Int = 200, bearer: String = token): JsonNode {
+        val req = request(HttpMethod.valueOf(verb), "/api/v1/imports$path")
+        if (body != null) req.contentType("application/json").content(json.writeValueAsString(body))
+        return response(req, status, bearer)
+    }
+
+    private fun putPhoto(session: UUID, meta: ImportPageInput, body: ByteArray, status: Int = 200, bearer: String = token) =
+        response(request(HttpMethod.PUT, "/api/v1/imports/$session/pages/${meta.resourceId}")
+            .header("X-Content-SHA256", meta.sha256).contentType("application/octet-stream").content(body), status, bearer)
+
     private fun root(case: Int) = cases.first { it["id"].asInt() == case }["root_id"].asText()
     private fun record(entity: String, id: String) = entities[entity].first { it["id"].asText() == id }
     private fun priceFor(product: String, sku: String?) = entities["ReferencePrice"].first {
@@ -310,11 +404,14 @@ internal class MenuIntegrationTest @Autowired constructor(
         private val otherStore = UUID.randomUUID()
         private val otherMenu = UUID.randomUUID()
         private val readerActor = UUID.randomUUID()
+        private val importRoot = Files.createTempDirectory("menu-import-integration-")
 
         @JvmStatic
         @DynamicPropertySource
         fun properties(registry: DynamicPropertyRegistry) {
             registry.add("menu.database.enabled") { true }
+            registry.add("menu.import.enabled") { true }
+            registry.add("MENU_IMPORT_STORAGE_ROOT") { importRoot.toString() }
             registry.add("MENU_DB_URL") { System.getenv("MENU_CENTRAL_TEST_DB_URL") }
             registry.add("MENU_DB_USER") { "menu_bootstrap" }
             registry.add("MENU_DB_PASSWORD") { System.getenv("MENU_DB_PASSWORD") ?: error("Set the isolated test DB password.") }
