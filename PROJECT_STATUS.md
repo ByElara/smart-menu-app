@@ -1,0 +1,48 @@
+# 智能识别菜单 APP 项目状态
+
+最近更新于 2026-11-28（北京时间）。GitHub 的 [`main`](https://github.com/ByElara/smart-menu-app/tree/main) 和对应 Releases 是正式主档案。状态文件随每轮交付更新。
+
+## 项目和版本
+
+帮助小餐馆商家将实体菜单图片转成可校对的中央菜品和规格，后续按商家确认的配置发布到美团外卖。产品当前为 **V1.0，Android only**。四个归档 APK 的 Android `versionName=0.1.0`、`versionCode=1`，各轮由 Git 提交、标签和文件 SHA-256 区分。
+
+- 当前研发基线是第四阶段第三轮「菜单识别与人工校对」。源码检查点为 [`9f2858b`](https://github.com/ByElara/smart-menu-app/commit/9f2858b)，交付记录提交为 [`312c189`](https://github.com/ByElara/smart-menu-app/commit/312c189)。
+- 审计开始时 GitHub `main` 最新提交为 [`48a2cee747381f4090b5936b6fe82808e45aed1e`](https://github.com/ByElara/smart-menu-app/commit/48a2cee747381f4090b5936b6fe82808e45aed1e)。实时分支头以 GitHub `main` 为准。审计文档在独立分支供审阅。
+- [Menu Schema V1.0](docs/data/menu-schema-v1.0.md) 对应 PostgreSQL 与 Flyway V1–V7。V7 为识别任务及人工校对。PostgreSQL 17.12 的历史演示库记录显示 V1–V7 已从空库执行。当前生产数据库状态待核实。[迁移 SQL](backend/src/main/resources/db/migration/) · [识别验收记录](docs/engineering/13-ai-menu-recognition-and-review.md)
+
+## 产品核心约束
+
+| 项目 | V1.0 范围 |
+|---|---|
+| 产品形态 | 独立 AI 菜单上传工具 |
+| 核心架构 | 中央菜单 + 平台独立配置。中央菜品数据与平台发布配置分别维护 |
+| V1 客户端 | Android |
+| V1 实际适配 | 仅美团外卖 |
+| 京东秒送 | 暂缓，仅保留适配入口 |
+| 淘宝闪购 | 暂缓，仅保留适配入口 |
+| 美团点餐小程序 | V2 |
+| 支付宝点餐小程序 | 不纳入 |
+
+真实 OCR 与美团外卖正式发布分别取得相应服务授权，完成各自的实际服务测试并通过验收后，方可正式启用。
+
+## 阶段和验收状态
+
+| 模块 | 开发和构建 | 测试状态 | 验收与授权状态 | 依据 |
+|---|---|---|---|---|
+| 后端、PostgreSQL、Flyway | 已开发、已构建 | 已测试本地健康接口及空库 V1 迁移 | 已验收本地运行 | [后端实测](docs/engineering/08-minimal-runtime-smoke-test.md) |
+| Android 最小工程 | 已开发、已构建 | 已测试 Pixel 7 API 36 安装、重启、健康检查和断线提示 | 已验收模拟器运行 | [Android 验收](docs/engineering/10-android-environment-verification.md) |
+| 中央菜单第一轮 | 已开发、已构建 | 后端 10 项通过。多规格、无价草稿和重启保留在模拟器已测 | 项目负责人已验收 | [中央菜单验收](docs/engineering/11-central-menu-round-one.md) |
+| 多图采集、可恢复导入 | 已开发、已构建 | 后端 13 项通过。多图采集、上传部分失败和恢复在模拟器已测 | 项目负责人已验收 | [图片导入验收](docs/engineering/12-image-capture-import-session.md) |
+| `RecognitionTask`、任务编排、候选配对和人工校对 | 已开发、Debug 与 Release 已构建 | 后端 18 项通过。通过明确标记的合成夹具验证部分失败重试、校对恢复、候选确认和中央菜单入库 | 项目负责人已验收夹具覆盖的工程流程 | [识别与校对报告](docs/engineering/13-ai-menu-recognition-and-review.md) |
+| 真实 OCR 服务 | Provider 接口已开发，真实服务尚未接入 | 待实际服务联调。真实 OCR 准确率及实拍配对指标尚未评估 | 服务商、预算和样本待审批，真实服务待授权及验收 | [审批材料与评估设计](docs/engineering/13-ai-menu-recognition-and-review.md#评估设计与批准材料) |
+| 复杂套餐和加料关系 | Schema、夹具识别和部分提示已具备，完整关系维护待开发 | 商家编辑、组合保存和边界场景待验证 | 完整关系维护待验收 | [数据模型](docs/data/menu-schema-v1.0.md) · [本轮边界](docs/engineering/13-ai-menu-recognition-and-review.md#未完成与下一步) |
+| 美团外卖正式发布 | 正式发布能力尚未完成 | 端到端发布、部分成功处理和安全重试待测试 | 美团外卖平台待授权，正式发布待验收 | [工程待确认项](docs/engineering/05-open-issues.md) |
+
+工程流程的验收结论来自项目负责人本次确认，测试依据来自原始报告、Git 和 Release 证据。历史预发行版继续保留原状态，当前无正式生产发行版。后端测试数量来自各轮 XML，Android 功能结果来自 Pixel 7 模拟器。Android JVM 测试任务记录为 `NO-SOURCE`，重建归档 APK 的设备复验仍待执行。
+
+## 待审批、已知边界与下一步
+
+- 等待项目负责人确认 OCR 服务商、预算、可用样本和授权范围。批准后再用有权样本评估中文小字、多栏、价格单位、折行及现场拍摄质量，并分别记录字符识别和配对指标。
+- 校对页在设备已有原图时支持预览，远端补图、坐标叠加、批量分类、同名合并和校对页手动新增待完善。真机和更多 Android 版本待复验。
+- 美团外卖正式接口申请和发布验收按产品计划单独推进。当前审计只管理工程档案。
+- [审计报告](docs/engineering/14-github-repository-integrity-audit.md)记录分支保护、自动化与历史证据缺口。[变更日志](CHANGELOG.md)和[阶段追溯表](交付资料库/项目交付版本总索引.md#阶段版本追溯)提供版本入口。
