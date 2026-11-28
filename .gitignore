@@ -48,3 +48,6 @@ test-cache/
 /.phase1-framework/
 # Published research retained in canonically located reports and evidence
 /项目资料/第二阶段项目上传交付/
+
+# Local delivery archives. Publish the verified ZIP and APKs as release assets.
+/交付资料库/*/待上传/
