@@ -1,0 +1,330 @@
+package com.menuapp.backend.menu
+
+import com.fasterxml.jackson.databind.JsonNode
+import com.fasterxml.jackson.databind.ObjectMapper
+import com.fasterxml.jackson.databind.node.ObjectNode
+import org.junit.jupiter.api.Assertions.*
+import org.junit.jupiter.api.BeforeAll
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.TestInstance
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc
+import org.springframework.boot.test.context.SpringBootTest
+import org.springframework.jdbc.core.JdbcTemplate
+import org.springframework.test.context.ActiveProfiles
+import org.springframework.test.context.DynamicPropertyRegistry
+import org.springframework.test.context.DynamicPropertySource
+import org.springframework.test.web.servlet.MockMvc
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request
+import org.springframework.http.HttpMethod
+import java.nio.file.Files
+import java.nio.file.Path
+import java.util.UUID
+
+@SpringBootTest
+@AutoConfigureMockMvc
+@ActiveProfiles("local-menu")
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
+@EnabledIfEnvironmentVariable(named = "MENU_CENTRAL_TEST_DB_URL",
+    matches = """jdbc:postgresql://127\.0\.0\.1:55432/menu_central_it_[a-z0-9_]+""")
+internal class MenuIntegrationTest @Autowired constructor(
+    private val http: MockMvc, private val db: JdbcTemplate, private val json: ObjectMapper,
+    private val repo: MenuRepository,
+) {
+    private lateinit var fixture: JsonNode
+    private val cases get() = fixture["cases"]
+    private val entities get() = fixture["entities"]
+
+    @BeforeAll
+    fun loadFixtures() {
+        val source = Files.readString(Path.of("../docs/data/menu-schema-v1.0-examples.json"))
+        fixture = json.readTree(uuidPattern.replace(source) { id(it.value).toString() })
+        val menu = entities["MasterMenu"].single()["id"].asText()
+        val binding = entities["PlatformStoreBinding"].single()["id"].asText()
+        val tableNames = linkedMapOf(
+            "Merchant" to "merchant", "TenantUser" to "tenant_user", "Store" to "store",
+            "MasterMenu" to "master_menu", "MenuCategory" to "menu_category",
+            "SourceAsset" to "source_asset", "RecognitionTask" to "recognition_task",
+            "RecognitionPage" to "recognition_page", "RecognitionRegion" to "recognition_region",
+            "Product" to "product", "ProductSKU" to "product_sku",
+            "RecognitionPriceCandidate" to "recognition_price_candidate", "ReferencePrice" to "reference_price",
+            "SaleRule" to "sale_rule", "CorrectionRecord" to "correction_record", "MenuRevision" to "menu_revision",
+            "PlatformConnection" to "platform_connection", "PlatformStoreBinding" to "platform_store_binding",
+            "PlatformMenuConfig" to "platform_menu_config", "PlatformCategoryMapping" to "platform_category_mapping",
+            "PlatformProductConfig" to "platform_product_config", "PlatformSKUConfig" to "platform_sku_config",
+            "PublishBatch" to "publish_batch", "PublishItem" to "publish_item",
+            "PublishAttempt" to "publish_attempt", "PublishResult" to "publish_result",
+        )
+        tableNames.forEach { (entity, table) ->
+            entities[entity].forEach { row ->
+                val values = row.deepCopy<ObjectNode>()
+                when (entity) {
+                    "MasterMenu" -> values.put("state", "draft").putNull("saved_revision_id")
+                    "SourceAsset" -> values.put("object_key", "integration/$merchant/${row["object_key"].asText()}")
+                    "PlatformCategoryMapping", "PublishBatch" -> values.put("menu_id", menu)
+                    "PlatformProductConfig" -> values.put("menu_id", menu).put("binding_id", binding)
+                    "PlatformSKUConfig" -> values.put("product_id", record("PlatformProductConfig", row["platform_product_id"].asText())["product_id"].asText())
+                    "PublishItem" -> values.put("config_id", record("PublishBatch", row["batch_id"].asText())["config_id"].asText())
+                }
+                db.update("INSERT INTO $table SELECT (jsonb_populate_record(NULL::$table, CAST(? AS jsonb))).*", values.toString())
+            }
+        }
+        val saved = entities["MasterMenu"].single()
+        db.update("UPDATE master_menu SET state='saved',saved_revision_id=? WHERE id=?",
+            UUID.fromString(saved["saved_revision_id"].asText()), UUID.fromString(menu))
+        db.update("INSERT INTO merchant(id,name) VALUES (?, 'Integration merchant 2')", otherMerchant)
+        db.update("INSERT INTO tenant_user(id,merchant_id,identity_id,role) VALUES (?,?,?,'owner')", otherActor, otherMerchant, UUID.randomUUID())
+        db.update("INSERT INTO tenant_user(id,merchant_id,identity_id,role) VALUES (?,?,?,'reader')", readerActor, merchant, UUID.randomUUID())
+        db.update("INSERT INTO store(id,merchant_id,name) VALUES (?,?,'Same merchant second store'), (?,?,'Other merchant store')",
+            secondStore, merchant, otherStore, otherMerchant)
+        db.update("INSERT INTO master_menu(id,merchant_id,store_id,name) VALUES (?,?,?,'Second menu'),(?,?,?,'Other menu')",
+            secondMenu, merchant, secondStore, otherMenu, otherMerchant, otherStore)
+    }
+
+    @Test
+    fun `category create list reorder rename archive keeps product association`() {
+        val category = call("POST", "/categories", mapOf("name" to "当季家常菜"), 201)
+        val id = category["id"].asText()
+        call("POST", "/categories", mapOf("name" to "菜品分类第二组", "sortOrder" to 44), 201)
+        val edited = call("PUT", "/categories/$id", mapOf("name" to "家常菜", "sortOrder" to 1, "expectedVersion" to 1))
+        assertEquals(2, edited["version"].asInt())
+        val ordered = call("GET", "/categories").map { it["id"].asText() }
+        assertTrue(ordered.indexOf(id) in 1 until ordered.lastIndex)
+        val product = create(ProductInput("家常青菜", UUID.fromString(id), amountMinor = 1500, billingUnit = "份"))
+        assertEquals(id, product["product"]["category_id"].asText())
+        call("POST", "/categories/$id/archive", ArchiveInput(2))
+        assertFalse(call("GET", "/categories").any { it["id"].asText() == id })
+        assertTrue(call("GET", "/categories?includeArchived=true").any { it["id"].asText() == id })
+        assertEquals(id, call("GET", "/products/${product["product"]["id"].asText()}")["product"]["category_id"].asText())
+        call("POST", "/products", ProductInput("误选归档分类", UUID.fromString(id)), 400)
+    }
+
+    @Test
+    fun `fixed product create search query edit version conflict and explicit zero`() {
+        val fixturePrice = priceFor(root(1), null)["amount_minor"].asLong()
+        val product = create(ProductInput("番茄蛋测试", description = "少油", billingUnit = "份", amountMinor = fixturePrice))
+        val id = product["product"]["id"].asText()
+        assertEquals(fixturePrice, product["reference_prices"].single()["amount_minor"].asLong())
+        assertTrue(product["price_blockers"].isEmpty)
+        assertEquals("番茄蛋测试", call("GET", "/products/$id")["product"]["name"].asText())
+        assertEquals(1, search("番茄蛋测试")["products"].size())
+        val edited = call("PUT", "/products/$id",
+            ProductInput("番茄蛋已修改", description = "加葱", billingUnit = "个", amountMinor = 0, expectedVersion = 1))
+        assertEquals(0L, edited["reference_prices"].single()["amount_minor"].asLong())
+        assertEquals("confirmed", edited["reference_prices"].single()["status"].asText())
+        assertEquals("加葱", edited["product"]["description"].asText())
+        val priceHistory = db.queryForList("SELECT after_value->>'amount_minor' FROM correction_record WHERE product_id=? ORDER BY created_at",
+            String::class.java, UUID.fromString(id))
+        assertEquals(listOf(fixturePrice.toString(), "0"), priceHistory)
+        call("PUT", "/products/$id", ProductInput("过时修改", expectedVersion = 1), 409)
+        call("POST", "/products", """{"name":"小数分","amountMinor":1.5,"billingUnit":"份"}""", 400)
+    }
+
+    @Test
+    fun `multiple SKUs keep independent prices edit names and disable without deleting`() {
+        val specs = entities["ProductSKU"].filter { it["product_id"].asText() == root(2) }.map {
+            SkuInput(name = it["name"].asText(), billingUnit = it["billing_unit"].asText(),
+                amountMinor = priceFor(root(2), it["id"].asText())["amount_minor"].asLong())
+        }
+        val created = create(ProductInput("南瓜饭", mode = "variant", skus = specs))
+        val id = created["product"]["id"].asText()
+        assertEquals("active", created["product"]["state"].asText())
+        assertEquals(specs.map { it.amountMinor }.toSet(), created["reference_prices"].map { it["amount_minor"].asLong() }.toSet())
+        val updatedInputs = specs.mapIndexed { index, sku ->
+            val previous = created["skus"].first { it["name"].asText() == sku.name }
+            sku.copy(id = UUID.fromString(previous["id"].asText()), name = specs[1 - index].name,
+                amountMinor = sku.amountMinor!! + 300, active = index == 0)
+        }
+        val changed = call("PUT", "/products/$id", ProductInput("南瓜饭", mode = "variant", skus = updatedInputs, expectedVersion = 1))
+        assertEquals(created["skus"].map { it["id"].asText() }.toSet(), changed["skus"].map { it["id"].asText() }.toSet())
+        assertEquals(1, changed["skus"].count { it["active"].asBoolean() })
+        updatedInputs.forEach { sku ->
+            assertEquals(sku.name, changed["skus"].first { it["id"].asText() == sku.id.toString() }["name"].asText())
+            assertEquals(sku.amountMinor, changed["reference_prices"].first { it["sku_id"].asText() == sku.id.toString() }["amount_minor"].asLong())
+        }
+    }
+
+    @Test
+    fun `missing pending and confirmed price are distinct and invalid states block publish`() {
+        val source = record("Product", root(6))
+        assertTrue(priceFor(root(6), null)["amount_minor"].isNull)
+        val draft = create(ProductInput(source["name"].asText() + "测试", description = "保留描述", saveAsDraft = true))
+        val id = draft["product"]["id"].asText()
+        assertEquals("draft", draft["product"]["state"].asText())
+        assertEquals("保留描述", draft["product"]["description"].asText())
+        assertTrue(draft["reference_prices"].single()["amount_minor"].isNull)
+        assertEquals("missing", draft["reference_prices"].single()["status"].asText())
+        assertEquals(setOf("PRODUCT_NOT_ACTIVE", "CONFIRMED_PRICE_REQUIRED"), draft["price_blockers"].map(JsonNode::asText).toSet())
+        val pending = call("PUT", "/products/$id",
+            ProductInput("保留待确认", billingUnit = "份", amountMinor = 1900, saveAsDraft = true, expectedVersion = 1))
+        assertEquals("pending", pending["reference_prices"].single()["status"].asText())
+        assertEquals(1900, pending["reference_prices"].single()["amount_minor"].asInt())
+        assertTrue(pending["price_blockers"].any { it.asText() == "CONFIRMED_PRICE_REQUIRED" })
+        val blocked = create(ProductInput("菜单待补充"))
+        assertEquals("incomplete", blocked["product"]["state"].asText())
+        assertTrue(blocked["price_blockers"].any { it.asText() == "CONFIRMED_PRICE_REQUIRED" })
+    }
+
+    @Test
+    fun `pending SKU inputs persist outside formal SKUs and only become formal on confirmation`() {
+        val pending = create(ProductInput("规格草稿测试", mode = "variant",
+            skus = listOf(SkuInput(name = "小份", billingUnit = "份"), SkuInput(name = "大份", billingUnit = "份", amountMinor = 4200)),
+            saveAsDraft = true))
+        val id = pending["product"]["id"].asText()
+        assertTrue(pending["skus"].isEmpty)
+        assertEquals(2, call("GET", "/products/$id")["draft_skus"].size())
+        val completed = call("PUT", "/products/$id", ProductInput("规格草稿测试", mode = "variant", expectedVersion = 1,
+            skus = listOf(SkuInput(name = "小份", billingUnit = "份", amountMinor = 3000), SkuInput(name = "大份", billingUnit = "份", amountMinor = 4200))))
+        assertEquals("active", completed["product"]["state"].asText())
+        assertEquals(2, completed["skus"].size())
+        assertTrue(completed["draft_skus"].isNull)
+    }
+
+    @Test
+    fun `recognition candidates remain separate immutable sources with no automatic promotion`() {
+        val id = root(7)
+        val seeded = call("GET", "/products/$id/price-candidates")
+        assertEquals(2, seeded.size())
+        val first = seeded.first()
+        repo.appendCandidate(MenuScope(merchant, store, menu, actor), UUID.fromString(id), RecognitionCandidateInput(
+            UUID.fromString(first["price_region_id"].asText()), UUID.fromString(first["name_region_id"].asText()),
+            first["raw_text"].asText(), null, null, null))
+        val candidates = call("GET", "/products/$id/price-candidates")
+        assertEquals(3, candidates.size())
+        assertTrue(candidates.any { it["amount_minor"].isNull })
+        val product = call("GET", "/products/$id")
+        assertTrue(product["skus"].isEmpty)
+        assertFalse(product["reference_prices"].any { it["status"].asText() == "confirmed" })
+    }
+
+    @Test
+    fun `archive warns for observed on sale and preserves configuration SKU and full publish history`() {
+        val platform = record("PlatformProductConfig", root(8))
+        val id = platform["product_id"].asText()
+        val before = db.queryForObject("""SELECT jsonb_build_object('product',to_jsonb(p),'skus',
+            (SELECT jsonb_agg(to_jsonb(s) ORDER BY s.id) FROM platform_sku_config s WHERE s.platform_product_id=p.id),
+            'history',(SELECT jsonb_agg(to_jsonb(i) ORDER BY i.id) FROM publish_item i WHERE i.platform_product_id=p.id),
+            'attempts',(SELECT jsonb_agg(to_jsonb(a) ORDER BY a.id) FROM publish_attempt a JOIN publish_item i ON a.item_id=i.id WHERE i.platform_product_id=p.id),
+            'results',(SELECT jsonb_agg(to_jsonb(r) ORDER BY r.id) FROM publish_result r JOIN publish_attempt a ON a.id=r.attempt_id
+                JOIN publish_item i ON a.item_id=i.id WHERE i.platform_product_id=p.id))::text FROM platform_product_config p WHERE p.id=?""",
+            String::class.java, UUID.fromString(root(8)))
+        assertTrue(before!!.contains("fixture-product-1"))
+        assertEquals("PLATFORM_STILL_ON_SALE", call("POST", "/products/$id/archive", ArchiveInput(1), 409)["code"].asText())
+        val archived = call("POST", "/products/$id/archive", ArchiveInput(1, true))
+        assertEquals("archived", archived["product"]["state"].asText())
+        assertEquals("on_sale", archived["platform_links"].single()["observed_state"].asText())
+        val beforeJson = json.readTree(before)
+        val currentRow = db.queryForObject("SELECT to_jsonb(p)::text FROM platform_product_config p WHERE p.id=?", String::class.java, UUID.fromString(root(8)))
+        assertEquals(beforeJson["product"], json.readTree(currentRow))
+        mapOf(
+            "skus" to "SELECT to_jsonb(s)::text FROM platform_sku_config s WHERE platform_product_id=? ORDER BY id",
+            "history" to "SELECT to_jsonb(i)::text FROM publish_item i WHERE platform_product_id=? ORDER BY id",
+            "attempts" to "SELECT to_jsonb(a)::text FROM publish_attempt a JOIN publish_item i ON i.id=a.item_id WHERE i.platform_product_id=? ORDER BY a.id",
+            "results" to "SELECT to_jsonb(r)::text FROM publish_result r JOIN publish_attempt a ON a.id=r.attempt_id JOIN publish_item i ON i.id=a.item_id WHERE i.platform_product_id=? ORDER BY r.id",
+        ).forEach { (key, sql) ->
+            assertEquals(beforeJson[key].toList(), db.queryForList(sql, String::class.java, UUID.fromString(root(8))).map(json::readTree))
+        }
+        val alreadyArchived = record("PlatformProductConfig", root(9))
+        assertEquals("on_sale", call("GET", "/products/${alreadyArchived["product_id"].asText()}")["platform_links"].single()["observed_state"].asText())
+        assertEquals(3, entities["PublishItem"].count { it["batch_id"].asText() == root(10) })
+    }
+
+    @Test
+    fun `same merchant other store and other merchant cannot access or use foreign records`() {
+        val product = create(ProductInput("仅第一门店", categoryId = id("00000000-0000-4000-8000-000000000006")))
+        val productId = product["product"]["id"].asText()
+        for (token in listOf(secondToken, otherToken)) {
+            assertTrue(call("GET", "", token = token)["products"].isEmpty)
+            call("GET", "/products/$productId", status = 404, token = token)
+            call("PUT", "/products/$productId", ProductInput("跨界", expectedVersion = 1), 404, token)
+            call("POST", "/products", ProductInput("跨界分类", categoryId = id("00000000-0000-4000-8000-000000000006")), 404, token)
+        }
+        call("GET", "", status = 401, token = null)
+        call("GET", "", token = readerToken)
+        call("POST", "/categories", CategoryInput("越权分类"), 403, readerToken)
+        val nonLocal = request(HttpMethod.GET, "/api/v1/menu").header("Authorization", "Bearer $token").with {
+            it.remoteAddr = "192.0.2.10"
+            it
+        }
+        assertEquals(401, http.perform(nonLocal).andReturn().response.status)
+    }
+
+    @Test
+    fun `deferred measured combo options and outcome scenarios stay identifiable in source fixtures`() {
+        assertEquals((1..10).toList(), cases.map { it["id"].asInt() })
+        val measured = entities["SaleRule"].first { it["product_id"].asText() == root(3) && it["kind"].asText() == "measured" }
+        assertNotEquals(measured["source_price_id"].asText(), measured["id"].asText())
+        assertTrue(measured["portion_quantity"].asText().toBigDecimal().signum() > 0)
+        assertTrue(entities["Combo"].any { it["product_id"].asText() == root(4) })
+        assertTrue(entities["ComboItem"].any { !it["replaces_item_id"].isNull })
+        assertTrue(entities["OptionGroup"].filter { it["product_id"].asText() == root(5) }.any { it["required"].asBoolean() })
+        assertEquals(setOf("succeeded", "failed", "pending_verification"),
+            entities["PublishItem"].filter { it["batch_id"].asText() == root(10) }.map { it["status"].asText() }.toSet())
+    }
+
+    private fun root(case: Int) = cases.first { it["id"].asInt() == case }["root_id"].asText()
+    private fun record(entity: String, id: String) = entities[entity].first { it["id"].asText() == id }
+    private fun priceFor(product: String, sku: String?) = entities["ReferencePrice"].first {
+        it["product_id"].asText() == product && it["sku_id"].asText(null) == sku
+    }
+    private fun create(input: ProductInput) = call("POST", "/products", input, 201)
+    private fun search(q: String) = response(request(HttpMethod.GET, "/api/v1/menu").param("q", q), 200, token)
+
+    private fun call(verb: String, path: String, body: Any? = null, status: Int = 200, token: String? = Companion.token): JsonNode {
+        val segments = path.split('?', limit = 2)
+        val req = request(HttpMethod.valueOf(verb), "/api/v1/menu" + segments[0])
+        if (segments.size == 2) {
+            val query = segments[1].split('=', limit = 2)
+            req.param(query[0], query[1])
+        }
+        if (body != null) req.contentType("application/json").content(if (body is String) body else json.writeValueAsString(body))
+        return response(req, status, token)
+    }
+
+    private fun response(req: org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder,
+        status: Int, token: String?): JsonNode {
+        if (token != null) req.header("Authorization", "Bearer $token")
+        val response = http.perform(req).andReturn().response
+        val body = response.getContentAsString(Charsets.UTF_8)
+        assertEquals(status, response.status, body)
+        return if (body.isBlank()) json.createObjectNode() else json.readTree(body)
+    }
+
+    companion object {
+        private val uuidPattern = Regex("[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}")
+        private val ids = mutableMapOf<String, UUID>()
+        private fun id(original: String) = ids.getOrPut(original) { UUID.randomUUID() }
+        private val merchant = id("00000000-0000-4000-8000-000000000001")
+        private val actor = id("00000000-0000-4000-8000-000000000003")
+        private val store = id("00000000-0000-4000-8000-000000000004")
+        private val menu = id("00000000-0000-4000-8000-000000000005")
+        private val token = UUID.randomUUID().toString()
+        private val secondToken = UUID.randomUUID().toString()
+        private val otherToken = UUID.randomUUID().toString()
+        private val readerToken = UUID.randomUUID().toString()
+        private val secondStore = UUID.randomUUID()
+        private val secondMenu = UUID.randomUUID()
+        private val otherMerchant = UUID.randomUUID()
+        private val otherActor = UUID.randomUUID()
+        private val otherStore = UUID.randomUUID()
+        private val otherMenu = UUID.randomUUID()
+        private val readerActor = UUID.randomUUID()
+
+        @JvmStatic
+        @DynamicPropertySource
+        fun properties(registry: DynamicPropertyRegistry) {
+            registry.add("menu.database.enabled") { true }
+            registry.add("MENU_DB_URL") { System.getenv("MENU_CENTRAL_TEST_DB_URL") }
+            registry.add("MENU_DB_USER") { "menu_bootstrap" }
+            registry.add("MENU_DB_PASSWORD") { System.getenv("MENU_DB_PASSWORD") ?: error("Set the isolated test DB password.") }
+            registry.add("MENU_DEV_SESSIONS") { listOf(
+                session(token, actor, store, menu), session(secondToken, actor, secondStore, secondMenu),
+                session(otherToken, otherActor, otherStore, otherMenu), session(readerToken, readerActor, store, menu),
+            ).joinToString(",", "[", "]") }
+        }
+
+        private fun session(token: String, actor: UUID, store: UUID, menu: UUID) =
+            """{"token":"$token","actorId":"$actor","storeId":"$store","menuId":"$menu"}"""
+    }
+}

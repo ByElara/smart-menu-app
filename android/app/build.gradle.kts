@@ -24,6 +24,16 @@ android {
         buildConfig = true
     }
 
+    buildTypes {
+        debug {
+            val token = providers.environmentVariable("MENU_DEV_ANDROID_TOKEN").orElse("").get()
+            require(token.isEmpty() || token.matches(Regex("[a-zA-Z0-9_-]{32,128}"))) {
+                "MENU_DEV_ANDROID_TOKEN must be an opaque local development token."
+            }
+            buildConfigField("String", "LOCAL_MENU_TOKEN", "\"$token\"")
+        }
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

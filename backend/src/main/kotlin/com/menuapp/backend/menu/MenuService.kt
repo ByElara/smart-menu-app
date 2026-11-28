@@ -1,0 +1,256 @@
+package com.menuapp.backend.menu
+
+import com.fasterxml.jackson.databind.JsonNode
+import com.fasterxml.jackson.databind.ObjectMapper
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
+import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Isolation
+import org.springframework.transaction.annotation.Transactional
+import java.util.UUID
+
+@Service
+@ConditionalOnProperty(name = ["menu.database.enabled"], havingValue = "true")
+internal class MenuService(private val repo: MenuRepository, private val json: ObjectMapper) {
+    private val db get() = repo.db
+
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    fun overview(scope: MenuScope, category: UUID?, query: String, includeArchived: Boolean): Map<String, Any> {
+        if (query.length > 120) invalid("搜索关键词最多 120 个字符。")
+        if (category != null) repo.category(scope, category)
+        return mapOf("menu" to repo.menu(scope), "categories" to repo.categories(scope, includeArchived),
+            "products" to repo.products(scope, category, query.trim(), includeArchived))
+    }
+
+    @Transactional(readOnly = true)
+    fun categories(scope: MenuScope, includeArchived: Boolean) = repo.categories(scope, includeArchived)
+
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    fun detail(scope: MenuScope, id: UUID) = repo.detail(scope, id)
+
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    fun candidates(scope: MenuScope, id: UUID) = repo.candidates(scope, id)
+
+    @Transactional
+    fun saveCategory(scope: MenuScope, existingId: UUID?, input: CategoryInput): JsonNode {
+        repo.menu(scope, lock = true)
+        val id = existingId ?: UUID.randomUUID()
+        val name = name(input.name, "分类名称")
+        val previous = existingId?.let { repo.category(scope, it) }
+        if (previous != null) {
+            requireVersion(previous["version"].asLong(), input.expectedVersion)
+            if (!previous["archived_at"].isNull) invalid("该分类已归档。")
+        }
+        val categories = repo.categories(scope, includeArchived = false)
+        if (categories.any { it["id"].asText() != id.toString() && it["name"].asText().equals(name, ignoreCase = true) }) {
+            conflict("CATEGORY_NAME_EXISTS", "分类名称已存在。")
+        }
+        val sort = input.sortOrder ?: previous?.get("sort_order")?.asInt() ?:
+            ((categories.maxOfOrNull { it["sort_order"].asInt() } ?: -10) + 10).coerceAtMost(1_000_000)
+        if (sort !in 0..1_000_000) invalid("排序值须在 0 到 1000000 之间。")
+        val args = scope.parameters + mapOf("id" to id, "name" to name, "sort" to sort)
+        if (previous == null) {
+            db.update("""INSERT INTO menu_category (id,merchant_id,store_id,menu_id,name,sort_order)
+                VALUES (:id,:merchant,:store,:menu,:name,:sort)""", args)
+        } else {
+            db.update("""UPDATE menu_category SET name=:name,sort_order=:sort,version=version+1,updated_at=now()
+                WHERE ${MenuRepository.menuFilter} AND id=:id""", args)
+        }
+        repo.revision(scope, saved = repo.menu(scope)["state"].asText() == "saved")
+        return repo.category(scope, id)
+    }
+
+    @Transactional
+    fun archiveCategory(scope: MenuScope, id: UUID, input: ArchiveInput): JsonNode {
+        val menu = repo.menu(scope, lock = true)
+        val previous = repo.category(scope, id)
+        requireVersion(previous["version"].asLong(), input.expectedVersion)
+        if (!previous["archived_at"].isNull) return previous
+        db.update("""UPDATE menu_category SET archived_at=now(),updated_at=now(),version=version+1
+            WHERE ${MenuRepository.menuFilter} AND id=:id""", scope.parameters + ("id" to id))
+        repo.revision(scope, saved = menu["state"].asText() == "saved")
+        return repo.category(scope, id)
+    }
+
+    @Transactional
+    fun saveProduct(scope: MenuScope, existingId: UUID?, input: ProductInput): Map<String, Any?> {
+        repo.menu(scope, lock = true)
+        val id = existingId ?: UUID.randomUUID()
+        val previous = existingId?.let { repo.product(scope, it) }
+        if (previous != null) {
+            requireVersion(previous["version"].asLong(), input.expectedVersion)
+            if (previous["state"].asText() == "archived") invalid("该菜品已归档。")
+        }
+
+        val title = name(input.name, "菜品名称")
+        val description = input.description?.trim()?.takeIf { it.isNotEmpty() }
+        if (description != null && description.length > 2000) invalid("菜品描述最多 2000 个字符。")
+        input.categoryId?.let {
+            val category = repo.category(scope, it)
+            if (!category["archived_at"].isNull && previous?.get("category_id")?.asText() != it.toString()) {
+                invalid("请选择有效分类。")
+            }
+        }
+        if (input.mode !in setOf("fixed", "variant")) invalid("本轮支持固定价和多规格。")
+        if (input.skus.size > 60) invalid("每道菜最多 60 个规格。")
+        if (input.mode == "fixed" && input.skus.isNotEmpty() ||
+            input.mode == "variant" && (input.amountMinor != null || input.billingUnit != null)) {
+            invalid("价格和规格须符合选择的销售方式。")
+        }
+        CentralPriceRules.validate(input.amountMinor)
+        val unit = unit(input.billingUnit)
+        val variants = input.skus.map { sku ->
+            CentralPriceRules.validate(sku.amountMinor)
+            val cleaned = sku.name?.trim()?.takeIf { it.isNotEmpty() }?.let { name(it, "规格名称") }
+            sku.copy(name = cleaned, billingUnit = unit(sku.billingUnit))
+        }
+        val ids = variants.mapNotNull { it.id }
+        if (ids.toSet().size != ids.size) invalid("规格不能重复提交。")
+        val activeNames = variants.filter { it.active }.mapNotNull { it.name?.lowercase() }
+        if (activeNames.toSet().size != activeNames.size) invalid("启用规格名称不能重复。")
+        val current = if (previous != null) repo.detail(scope, id) else emptyMap()
+        val oldSkus = jsonRows(current, "skus").associateBy { UUID.fromString(it["id"].asText()) }
+        val oldPrices = jsonRows(current, "reference_prices")
+        if (ids.any { !oldSkus.containsKey(it) }) missing()
+        if (variants.any { it.id != null && !complete(it) }) invalid("已确认规格须保留规格名、单位和价格。")
+        val draftSkus = variants.filter { it.id == null && (input.saveAsDraft || !complete(it)) }
+        val ready = when (input.mode) {
+            "fixed" -> CentralPriceRules.known(input.amountMinor, unit)
+            else -> draftSkus.none { it.active } && variants.any { it.active && complete(it) }
+        }
+        val state = when {
+            input.saveAsDraft -> "draft"
+            ready -> "active"
+            else -> "incomplete"
+        }
+        val args = scope.parameters + mapOf("id" to id, "name" to title, "description" to description,
+            "category" to input.categoryId, "state" to state)
+        if (previous == null) {
+            db.update("""INSERT INTO product (id,merchant_id,store_id,menu_id,category_id,name,description,state)
+                VALUES (:id,:merchant,:store,:menu,:category,:name,:description,:state)""", args)
+        } else {
+            db.update("""UPDATE product SET name=:name,description=:description,category_id=:category,
+                state=:state,updated_at=now(),version=version+1 WHERE ${MenuRepository.menuFilter} AND id=:id""", args)
+        }
+        saveMode(scope, id, input.mode, jsonRows(current, "sale_rules"))
+        if (input.mode == "fixed") {
+            val status = when {
+                input.amountMinor == null -> "missing"
+                state != "active" -> "pending"
+                else -> "confirmed"
+            }
+            savePrice(scope, id, null, input.amountMinor, unit, status, oldPrices.firstOrNull { it["sku_id"].isNull })
+        }
+        saveVariants(scope, id, variants - draftSkus.toSet(), oldSkus, oldPrices)
+        val editorDrafts = repo.editorDrafts(scope)
+        if (draftSkus.isEmpty()) editorDrafts.remove(id.toString())
+        else editorDrafts.set<JsonNode>(id.toString(), json.valueToTree(draftSkus))
+        repo.revision(scope, saved = state == "active", editorDrafts = editorDrafts)
+        return repo.detail(scope, id)
+    }
+
+    @Transactional
+    fun archiveProduct(scope: MenuScope, id: UUID, input: ArchiveInput): Map<String, Any?> {
+        val menu = repo.menu(scope, lock = true)
+        val previous = repo.product(scope, id)
+        requireVersion(previous["version"].asLong(), input.expectedVersion)
+        if (previous["state"].asText() == "archived") return repo.detail(scope, id)
+        val onSale = repo.platformLinks(scope, id).any { it["observed_state"].asText() == "on_sale" }
+        if (onSale && !input.acknowledgeOnSale) {
+            conflict("PLATFORM_STILL_ON_SALE", "关联的美团商品仍在售。归档只影响中央菜单，请确认。")
+        }
+        db.update("""UPDATE product SET state='archived',archived_at=now(),updated_at=now(),version=version+1
+            WHERE ${MenuRepository.menuFilter} AND id=:id""", scope.parameters + ("id" to id))
+        repo.revision(scope, saved = menu["state"].asText() == "saved")
+        return repo.detail(scope, id)
+    }
+
+    private fun saveMode(scope: MenuScope, product: UUID, mode: String, rules: List<JsonNode>) {
+        val previous = rules.firstOrNull { it["sku_id"].isNull && it["kind"].asText() in setOf("fixed", "variant") }
+        val args = scope.parameters + mapOf("product" to product, "kind" to mode)
+        if (previous == null) {
+            db.update("""INSERT INTO sale_rule (id,merchant_id,store_id,product_id,kind)
+                VALUES (:id,:merchant,:store,:product,:kind)""", args + ("id" to UUID.randomUUID()))
+        } else if (previous["kind"].asText() != mode) {
+            db.update("""UPDATE sale_rule SET kind=:kind,version=version+1,updated_at=now()
+                WHERE ${MenuRepository.scopeFilter} AND product_id=:product AND id=:id""",
+                args + ("id" to UUID.fromString(previous["id"].asText())))
+        }
+    }
+
+    private fun saveVariants(
+        scope: MenuScope, product: UUID, variants: List<SkuInput>,
+        oldSkus: Map<UUID, JsonNode>, oldPrices: List<JsonNode>,
+    ) {
+        val args = scope.parameters + ("product" to product)
+        // Temporarily release active-name keys so exchanging two names is atomic.
+        db.update("""UPDATE product_sku SET active=false WHERE ${MenuRepository.scopeFilter} AND product_id=:product AND active""", args)
+        val submitted = variants.mapNotNull { it.id }.toSet()
+        oldSkus.filter { (id, sku) -> id !in submitted && sku["active"].asBoolean() }.keys.forEach { id ->
+            db.update("""UPDATE product_sku SET version=version+1,updated_at=now()
+                WHERE ${MenuRepository.scopeFilter} AND product_id=:product AND id=:id""", args + ("id" to id))
+        }
+        variants.forEach { sku ->
+            val id = sku.id ?: UUID.randomUUID()
+            val skuArgs = args + mapOf("id" to id, "name" to sku.name, "unit" to sku.billingUnit, "active" to sku.active)
+            val previous = oldSkus[id]
+            if (previous == null) {
+                db.update("""INSERT INTO product_sku (id,merchant_id,store_id,product_id,name,billing_unit,active,confirmed_by,confirmed_at)
+                    VALUES (:id,:merchant,:store,:product,:name,:unit,:active,:actor,now())""", skuArgs)
+            } else {
+                val changed = previous["name"].asText() != sku.name || previous["billing_unit"].asText() != sku.billingUnit ||
+                    previous["active"].asBoolean() != sku.active
+                db.update("""UPDATE product_sku SET name=:name,billing_unit=:unit,active=:active,
+                    version=version+CASE WHEN :changed THEN 1 ELSE 0 END,
+                    updated_at=CASE WHEN :changed THEN now() ELSE updated_at END,
+                    confirmed_by=CASE WHEN :changed THEN :actor ELSE confirmed_by END,
+                    confirmed_at=CASE WHEN :changed THEN now() ELSE confirmed_at END
+                    WHERE ${MenuRepository.scopeFilter} AND product_id=:product AND id=:id""", skuArgs + ("changed" to changed))
+            }
+            val previousPrice = oldPrices.firstOrNull {
+                it["sku_id"].asText() == id.toString() && it["billing_unit"].asText() == sku.billingUnit
+            } ?: oldPrices.firstOrNull { it["sku_id"].asText() == id.toString() }
+            savePrice(scope, product, id, sku.amountMinor, sku.billingUnit, "confirmed", previousPrice)
+        }
+    }
+
+    private fun savePrice(
+        scope: MenuScope, product: UUID, sku: UUID?, amount: Long?, unit: String?, status: String, previous: JsonNode?,
+    ) {
+        if (previous != null && previous["amount_minor"].takeUnless { it.isNull }?.asLong() == amount &&
+            previous["billing_unit"].takeUnless { it.isNull }?.asText() == unit && previous["status"].asText() == status) return
+        val id = previous?.get("id")?.asText()?.let(UUID::fromString) ?: UUID.randomUUID()
+        val args = scope.parameters + mapOf("id" to id, "product" to product, "sku" to sku, "amount" to amount,
+            "unit" to unit, "status" to status, "actor" to scope.actorId.takeIf { status == "confirmed" })
+        if (previous == null) {
+            db.update("""INSERT INTO reference_price (id,merchant_id,store_id,product_id,sku_id,amount_minor,billing_unit,status,confirmed_by,confirmed_at)
+                VALUES (:id,:merchant,:store,:product,:sku,:amount,:unit,:status,:actor,
+                    CASE WHEN :status='confirmed' THEN now() END)""", args)
+        } else {
+            db.update("""UPDATE reference_price SET amount_minor=:amount,billing_unit=:unit,status=:status,candidate_id=NULL,
+                confirmed_by=:actor,confirmed_at=CASE WHEN :status='confirmed' THEN now() END,version=version+1,updated_at=now()
+                WHERE ${MenuRepository.scopeFilter} AND product_id=:product AND id=:id""", args)
+        }
+        val after = repo.rows("""
+            SELECT to_jsonb(p) FROM reference_price p WHERE ${MenuRepository.scopeFilter} AND product_id=:product AND id=:id
+        """.trimIndent(), args).single()
+        db.update("""
+            INSERT INTO correction_record (id,merchant_id,store_id,product_id,candidate_id,actor_id,field_path,before_value,after_value)
+            VALUES (:event,:merchant,:store,:product,:candidate,:changedBy,:field,CAST(:before AS jsonb),CAST(:after AS jsonb))
+        """.trimIndent(), args + mapOf("event" to UUID.randomUUID(), "field" to "reference_prices.$id",
+            "changedBy" to scope.actorId, "before" to previous?.toString(), "after" to after.toString(),
+            "candidate" to previous?.get("candidate_id")?.takeUnless(JsonNode::isNull)?.asText()?.let(UUID::fromString)))
+    }
+
+    private fun complete(sku: SkuInput) = sku.name != null && CentralPriceRules.known(sku.amountMinor, sku.billingUnit)
+
+    private fun name(value: String, field: String) = value.trim().also {
+        if (it.isEmpty() || it.length > 120) invalid("${field}须为 1 到 120 个字符。")
+    }
+
+    private fun unit(value: String?) = value?.trim()?.takeIf { it.isNotEmpty() }?.also {
+        if (it.length > 24) invalid("计价单位最多 24 个字符。")
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    private fun jsonRows(detail: Map<String, Any?>, key: String) = detail[key] as? List<JsonNode> ?: emptyList()
+}

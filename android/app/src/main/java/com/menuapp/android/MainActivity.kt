@@ -3,32 +3,31 @@ package com.menuapp.android
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.ui.graphics.Color
+import androidx.core.view.WindowCompat
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import com.menuapp.android.menu.MenuApp
+import com.menuapp.android.menu.MenuViewModel
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = true
+        val menu = ViewModelProvider(this, object : ViewModelProvider.Factory {
+            override fun <T : ViewModel> create(modelClass: Class<T>): T =
+                modelClass.cast(MenuViewModel(createMenuRepository()))!!
+        })[MenuViewModel::class.java]
         setContent {
-            MaterialTheme {
-                Surface(modifier = Modifier.fillMaxSize()) {
-                    Column(
-                        modifier = Modifier.safeDrawingPadding().padding(24.dp),
-                        verticalArrangement = Arrangement.spacedBy(16.dp),
-                    ) {
-                        Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineMedium)
-                        HealthPanel()
-                    }
-                }
+            MaterialTheme(colorScheme = lightColorScheme(
+                primary = Color(0xff176b50), onPrimary = Color.White, primaryContainer = Color(0xffe8f3ed),
+                onPrimaryContainer = Color(0xff164a38), background = Color(0xfff3f6f4), onBackground = Color(0xff152b25),
+                surface = Color.White, onSurface = Color(0xff152b25), onSurfaceVariant = Color(0xff52645c),
+                outline = Color(0xff81938a), outlineVariant = Color(0xffe1e8e4), error = Color(0xffad3730),
+            )) {
+                MenuApp(menu) { HealthPanel() }
             }
         }
     }

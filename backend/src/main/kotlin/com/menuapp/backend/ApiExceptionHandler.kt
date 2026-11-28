@@ -1,5 +1,7 @@
 package com.menuapp.backend
 
+import com.menuapp.backend.menu.MenuProblem
+
 import jakarta.servlet.http.HttpServletRequest
 import org.slf4j.LoggerFactory
 import org.springframework.http.HttpStatus
@@ -10,6 +12,11 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExcep
 
 @RestControllerAdvice
 class ApiExceptionHandler : ResponseEntityExceptionHandler() {
+    @ExceptionHandler(MenuProblem::class)
+    fun menuError(exception: MenuProblem): ResponseEntity<Map<String, String>> =
+        ResponseEntity.status(exception.status)
+            .body(mapOf("code" to exception.code, "message" to exception.message))
+
     @ExceptionHandler(Exception::class)
     fun unexpectedError(exception: Exception, request: HttpServletRequest): ResponseEntity<Map<String, String>> {
         log.warn("Unhandled API error (method={}, type={})", request.method, exception.javaClass.simpleName)

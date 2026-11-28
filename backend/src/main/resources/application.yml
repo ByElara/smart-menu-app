@@ -8,6 +8,10 @@ server:
 spring:
   application:
     name: menu-backend
+  jackson:
+    deserialization:
+      accept-float-as-int: false
+      fail-on-null-for-primitives: true
   flyway:
     clean-disabled: true
   jdbc:
