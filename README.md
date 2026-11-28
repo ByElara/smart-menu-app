@@ -6,6 +6,8 @@
 
 Android 使用 Kotlin 和 Jetpack Compose，后端使用 Kotlin、Spring Boot、PostgreSQL 和 Flyway。已验证中央菜单、多图采集、导入恢复以及使用标注夹具的识别任务和人工校对流程。真实 OCR 服务及美团外卖发布尚待联调。
 
+GitHub 的 `main` 和 Releases 是项目正式主档案。[项目状态](PROJECT_STATUS.md)记录当前研发进度与验收边界，[变更日志](CHANGELOG.md)按阶段记录源码提交和交付结果。
+
 ## 从哪里开始
 
 - [Android 工程](android/) 和 [后端工程](backend/)
