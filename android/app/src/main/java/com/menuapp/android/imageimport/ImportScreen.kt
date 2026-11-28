@@ -31,7 +31,7 @@ import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-internal fun ImportScreen(vm: ImportViewModel, ui: ImportUi) {
+internal fun ImportScreen(vm: ImportViewModel, ui: ImportUi, openRecognition: ((String) -> Unit)? = null) {
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(30), vm::addGallery)
     val page = ui.page ?: return
     val active = ui.session
@@ -172,7 +172,13 @@ internal fun ImportScreen(vm: ImportViewModel, ui: ImportUi) {
                                     val count = selected.count { it.state == "UPLOADED" }
                                     Text("已上传 $count / ${selected.size} 张")
                                     if (active?.state == ImportStatus.READY_TO_UPLOAD) Text("有可用网络后开始上传。")
-                                    if (active?.state == ImportStatus.UPLOADED) Text("所有原图已保存，等待 AI 识别。")
+                                    if (active?.state == ImportStatus.UPLOADED) {
+                                        Text("所有原图已保存，可查询识别任务。")
+                                        openRecognition?.let { action ->
+                                            Button(onClick = { action(active.id) }, enabled = !ui.working,
+                                                modifier = Modifier.testTag("open-recognition")) { Text("识别与校对") }
+                                        }
+                                    }
                                     active?.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                                     if (active?.state in listOf(ImportStatus.PARTIAL_FAILED, ImportStatus.UPLOAD_FAILED, ImportStatus.READY_TO_UPLOAD)) {
                                         TextButton(onClick = { confirmCancel = true }, enabled = !ui.working) { Text("取消导入任务") }

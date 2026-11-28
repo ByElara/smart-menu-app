@@ -1,0 +1,121 @@
+package com.menuapp.android.recognition
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.menuapp.android.menu.MenuRequestException
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import org.json.JSONException
+
+internal data class RecognitionUi(
+    val session: String? = null, val job: RecognitionJob? = null, val review: RecognitionReview? = null,
+    val editing: ReviewItem? = null, val form: ReviewForm? = null, val selected: Set<String> = emptySet(),
+    val busy: Boolean = false, val error: String? = null, val feedback: String? = null, val duplicate: Boolean = false,
+)
+
+internal class RecognitionViewModel(private val api: RecognitionApi?) : ViewModel() {
+    val available get() = api != null
+    private val state = MutableStateFlow(RecognitionUi())
+    val ui = state.asStateFlow()
+
+    fun open(session: String) {
+        state.value = RecognitionUi(session = session)
+        refresh()
+    }
+
+    fun refresh() = request { client ->
+        val session = state.value.session ?: return@request
+        val job = state.value.job?.let { client.status(it.id) } ?: client.find(session) ?: client.start(session)
+        state.update { it.copy(job = job) }
+    }
+
+    fun retry() = jobAction { client, job ->
+        val current = client.status(job.id)
+        val next = if (current.canRetry) client.retry(job.id) else current
+        state.update { it.copy(job = next) }
+    }
+
+    fun cancel() = jobAction { client, job ->
+        val canceled = client.cancel(job.id)
+        state.update { it.copy(job = canceled) }
+    }
+
+    fun showReview() = jobAction { client, job -> setReview(client.review(job.id)) }
+
+    fun edit(item: ReviewItem) = state.update { it.copy(editing = item, form = item.form, error = null, feedback = null) }
+
+    fun editForm(change: (ReviewForm) -> ReviewForm) =
+        state.update { it.copy(form = it.form?.let(change), error = null) }
+
+    fun change(action: String, item: ReviewItem? = state.value.editing) {
+        val row = item ?: return
+        val form = state.value.form.takeIf { state.value.editing?.id == row.id }
+        jobAction { client, job ->
+            val result = client.edit(job.id, row, action, form)
+            setReview(result)
+            state.update { it.copy(editing = null, form = null, feedback = if (action == "save") "校对草稿已保存" else "校对状态已更新") }
+        }
+    }
+
+    fun toggle(id: String) = state.update { it.copy(selected = if (id in it.selected) it.selected - id else it.selected + id) }
+
+    fun confirm() = jobAction { client, job ->
+        val selection = selected("draft").filter { it.reviewed }
+        if (selection.isEmpty()) throw RecognitionIssue("请勾选已保存校对草稿的菜品。")
+        setReview(client.confirm(job.id, selection))
+        state.update { it.copy(feedback = "所选条目已确认") }
+    }
+
+    fun save(keepDuplicates: Boolean = false) = jobAction { client, job ->
+        val selection = selected("confirmed")
+        if (selection.isEmpty()) throw RecognitionIssue("请勾选已确认的菜品。")
+        val count = client.save(job.id, selection, keepDuplicates)
+        setReview(client.review(job.id))
+        state.update { it.copy(feedback = "已保存 $count 道菜到中央菜单", duplicate = false) }
+    }
+
+    fun dismissDuplicate() = state.update { it.copy(duplicate = false) }
+
+    fun back() {
+        if (state.value.busy) return
+        state.update {
+            when {
+                it.editing != null -> it.copy(editing = null, form = null, error = null)
+                it.review != null -> it.copy(review = null, selected = emptySet(), error = null, feedback = null)
+                else -> RecognitionUi()
+            }
+        }
+    }
+
+    private fun selected(status: String) = state.value.let { s ->
+        s.review?.items.orEmpty().filter { it.id in s.selected && it.state == status }
+    }
+
+    private fun setReview(review: RecognitionReview) = state.update { old ->
+        val stillAvailable = review.items.filter { it.state in setOf("draft", "confirmed") }.map { it.id }.toSet()
+        old.copy(job = review.task, review = review, selected = old.selected.intersect(stillAvailable), error = null)
+    }
+
+    private fun jobAction(action: suspend (RecognitionApi, RecognitionJob) -> Unit) =
+        request { client -> state.value.job?.let { action(client, it) } }
+
+    private fun request(action: suspend (RecognitionApi) -> Unit) {
+        if (state.value.busy || api == null) return
+        state.update { it.copy(busy = true, error = null, duplicate = false) }
+        viewModelScope.launch {
+            try {
+                action(api)
+            } catch (e: RecognitionIssue) {
+                state.update { it.copy(error = e.message, duplicate = e.code == "RECOGNITION_DUPLICATE") }
+            } catch (e: MenuRequestException) {
+                state.update { it.copy(error = e.message) }
+            } catch (_: JSONException) {
+                state.update { it.copy(error = "识别服务响应异常，请刷新。") }
+            } finally {
+                state.update { it.copy(busy = false) }
+            }
+        }
+    }
+}

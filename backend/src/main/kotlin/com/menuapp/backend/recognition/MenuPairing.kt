@@ -1,0 +1,166 @@
+package com.menuapp.backend.recognition
+
+import java.text.Normalizer
+
+internal data class PairedPrice(
+    val region: Int, val text: String, val amount: Long?, val unit: String?,
+    val role: String, val spec: String?, val reason: String,
+)
+
+internal data class PairedDish(
+    val rawName: String, val name: String, val regions: List<Int>, val category: String?,
+    val hint: String, val reasons: List<String>, val prices: List<PairedPrice>,
+)
+
+internal object MenuPairing {
+    private data class Word(val index: Int, val text: String, val x: Double, val y: Double, val right: Double, val height: Double)
+    private val money = Regex("""(?<![0-9.])(?:[¥￥]\s*)?([0-9]{1,10}(?:\.[0-9]{1,2})?)\s*(?:元)?(?:\s*(?:[/／]|每)\s*(公斤|千克|100克|100g|kg|500g|斤|克|份|碗|例|个|人))?""", RegexOption.IGNORE_CASE)
+    private val weight = setOf("斤", "kg", "公斤", "千克", "克", "100克", "100g", "500g")
+    private val spec = Regex("""^(小份|大份|中份|小碗|大碗|中碗|单人份|双人份)$""")
+    private val category = Regex("""^(热菜|凉菜|小吃|主食|汤类|饮品|套餐|饮料|招牌菜|.{1,12}(?:系列|分类))[:：]?$""")
+    private val promoLabel = Regex("""原价|划线价|优惠价|折后价|会员价|现价""")
+
+    fun pair(input: List<OcrRegion>): List<PairedDish> {
+        val words = input.mapIndexedNotNull { index, region ->
+            if (region.polygon.size < 3 || region.text.isBlank()) return@mapIndexedNotNull null
+            val box = region.polygon
+            val top = box.minOf { it.y }
+            val bottom = box.maxOf { it.y }
+            Word(index, normalize(region.text), box.minOf { it.x }, (top + bottom) / 2,
+                box.maxOf { it.x }, bottom - top)
+        }
+        if (words.isEmpty()) return emptyList()
+        val typical = words.map { it.height }.sorted()[words.size / 2].coerceIn(.012, .11)
+        val rows = mutableListOf<MutableList<Word>>()
+        words.sortedBy { it.y }.forEach { word ->
+            val last = rows.lastOrNull()
+            if (last != null && word.y - last.first().y <= typical * .55) last.add(word)
+            else rows.add(mutableListOf(word))
+        }
+        val cuts = detectGutters(rows)
+        val out = mutableListOf<PairedDish>()
+        for (column in 0..cuts.size) {
+            var currentCategory: String? = null
+            var previousY = -1.0
+            var previousStart = 0.0
+            val columnStart = out.size
+            for (row in rows) {
+                val same = row.filter { w -> cuts.count { w.x > it } == column }.sortedBy { it.x }
+                if (same.isEmpty()) continue
+                val rowY = same.first().y
+                val text = same.joinToString(" ") { it.text }
+                val names = same.filter { cleanedName(it.text).isNotBlank() && !promoLabel.matches(it.text) }
+                val rawName = names.joinToString(" ") { cleanedName(it.text) }.trim()
+                val sameRowPrices = same.flatMap { word -> prices(word, text) }
+                if (sameRowPrices.isEmpty() && category.matches(text)) {
+                    currentCategory = text.trimEnd(':', '：')
+                    previousY = -1.0
+                    continue
+                }
+                val near = out.size > columnStart && previousY >= 0 && rowY - previousY <= typical * 2.6
+                if ((rawName.isEmpty() || spec.matches(rawName)) && sameRowPrices.isNotEmpty()) {
+                    if (near) {
+                        val previous = out.last()
+                        val explicit = rawName.takeIf { spec.matches(it) }
+                        out[out.lastIndex] = previous.copy(
+                            hint = when {
+                                previous.hint in setOf("combo","add_on","measured") -> previous.hint
+                                sameRowPrices.any { it.role == "weight" } -> "measured"
+                                explicit != null -> "variant"
+                                else -> previous.hint
+                            },
+                            prices = previous.prices + sameRowPrices.map { price ->
+                                price.copy(spec = explicit, reason = if (explicit == null) "BELOW_SAME_COLUMN" else "SPEC_ROW")
+                            },
+                            reasons = (previous.reasons + if (explicit == null) "PRICE_BELOW" else "SPEC_GROUP").distinct(),
+                        )
+                    }
+                    previousY = rowY
+                    continue
+                }
+                if (rawName.isBlank()) continue
+                val nameRegions = names.map { it.index }.distinct()
+                val previous = out.lastOrNull()
+                val start = names.first().x
+                val wrap = near && previous != null && previous.prices.isEmpty() && sameRowPrices.isNotEmpty() &&
+                    rowY - previousY < typical * 1.62 && start - previousStart in .018..0.11 &&
+                    previous.category == currentCategory && !rawName.contains("套餐")
+                val hint = when {
+                    sameRowPrices.any { it.unit in weight } -> "measured"
+                    rawName.contains("套餐") || rawName.contains("组合") -> "combo"
+                    rawName.startsWith("加料") || rawName in setOf("加蛋", "加饭", "加面", "加肉") -> "add_on"
+                    else -> "fixed"
+                }
+                val reasons = buildList {
+                    add(if (cuts.isEmpty()) "ROW" else "COLUMN_ROW")
+                    if (sameRowPrices.isEmpty()) add("NO_PRICE")
+                    if (sameRowPrices.size > 1) add("MULTIPLE_PRICES")
+                    if (names.size > 1 && sameRowPrices.size > 1) add("AMBIGUOUS_SPLIT")
+                    if (wrap) add("POSSIBLE_WRAP")
+                }
+                val raw = if (wrap) previous!!.rawName + "\n" + rawName else rawName
+                val dish = PairedDish(raw, raw.replace(Regex("\\s+"), " "),
+                    if (wrap) previous!!.regions + nameRegions else nameRegions, currentCategory, hint, reasons, sameRowPrices)
+                if (wrap) out[out.lastIndex] = dish else out.add(dish)
+                previousY = rowY
+                previousStart = start
+            }
+        }
+        return out
+    }
+
+    private fun detectGutters(rows: List<List<Word>>): List<Double> {
+        val evidence = mutableListOf<Pair<Double, Double>>()
+        rows.forEach { row ->
+            val sorted = row.sortedBy { it.x }
+            for (i in 1 until sorted.lastIndex) {
+                val left = sorted[i]
+                val right = sorted[i+1]
+                if (right.x - left.right >= .055 && prices(left, left.text).isNotEmpty() &&
+                    cleanedName(right.text).isNotBlank() && sorted.take(i).any { cleanedName(it.text).isNotBlank() } &&
+                    sorted.drop(i+1).any { prices(it, it.text).isNotEmpty() }) {
+                    evidence.add(left.right to right.x)
+                }
+            }
+        }
+        val cuts = mutableListOf<Double>()
+        evidence.sortedBy { it.first }.forEach { (left, right) ->
+            val midpoint = (left + right) / 2
+            if (cuts.none { kotlin.math.abs(it-midpoint) < .10 } && evidence.count { midpoint in it.first..it.second } >= 2) {
+                cuts.add(midpoint)
+            }
+        }
+        return cuts
+    }
+
+    private fun matches(text: String) = money.findAll(text).filter { match ->
+        val v = match.value.trim()
+        v.contains('元') || v.contains('¥') || v.contains('￥') || match.groups[2] != null ||
+            text.trim() == v || ((match.range.first == 0 || text[match.range.first-1].isWhitespace() ||
+            promoLabel.containsMatchIn(text.take(match.range.first))) &&
+            (match.range.last == text.lastIndex || text[match.range.last+1].isWhitespace()))
+    }.toList()
+
+    private fun cleanedName(text: String): String {
+        val builder = StringBuilder(text)
+        matches(text).asReversed().forEach { builder.delete(it.range.first, it.range.last+1) }
+        return promoLabel.replace(builder.toString(), "").trim(' ', '·', '.', ':', '：', '-', '/', '、')
+    }
+
+    private fun prices(word: Word, row: String): List<PairedPrice> = matches(word.text).mapNotNull {
+        val amount = runCatching { it.groupValues[1].toBigDecimal().movePointRight(2).longValueExact() }.getOrNull()
+            ?: return@mapNotNull null
+        val unit = it.groups[2]?.value?.lowercase()
+        val prefix = word.text.take(it.range.first)
+        val role = when {
+            unit in weight -> "weight"
+            promoLabel.findAll(prefix).lastOrNull()?.value in listOf("原价","划线价") -> "original"
+            promoLabel.containsMatchIn(prefix) -> "promotion"
+            word.text.contains("加料") || row.startsWith("加料") -> "add_on"
+            else -> "sale"
+        }
+        PairedPrice(word.index, it.value.trim(), amount, unit, role, null, "SAME_ROW")
+    }
+
+    private fun normalize(text: String) = Normalizer.normalize(text, Normalizer.Form.NFKC).trim()
+}

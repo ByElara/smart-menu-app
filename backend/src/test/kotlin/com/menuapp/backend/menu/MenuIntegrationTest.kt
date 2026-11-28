@@ -2,6 +2,7 @@ package com.menuapp.backend.menu
 
 import com.menuapp.backend.imageimport.ImportManifest
 import com.menuapp.backend.imageimport.ImportPageInput
+import com.menuapp.backend.recognition.*
 import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.fasterxml.jackson.databind.node.ObjectNode
@@ -39,6 +40,7 @@ import javax.imageio.ImageIO
 internal class MenuIntegrationTest @Autowired constructor(
     private val http: MockMvc, private val db: JdbcTemplate, private val json: ObjectMapper,
     private val repo: MenuRepository,
+    private val recognition: RecognitionTasks,
 ) {
     private lateinit var fixture: JsonNode
     private val cases get() = fixture["cases"]
@@ -338,6 +340,127 @@ internal class MenuIntegrationTest @Autowired constructor(
         assertEquals(before["assetId"], putPhoto(session, meta, body)["assetId"])
     }
 
+    @Test
+    fun `recognition waits when no approved provider and resumes page order with auditable review`() {
+        val session = UUID.randomUUID()
+        val fileA = photo(34)
+        val fileB = photo(35)
+        importCall("PUT", "/$session", ImportManifest(listOf(fileA.first, fileB.first)))
+        putPhoto(session, fileA.first, fileA.second)
+        recognitionCall("PUT", "/imports/$session", status = 409)
+        putPhoto(session, fileB.first, fileB.second)
+        val initial = recognitionCall("PUT", "/imports/$session")
+        val task = initial["task"].uid("id")
+        assertEquals("waiting_provider", initial["task"]["status"].asText())
+        assertEquals(listOf(fileA.first.sha256, fileB.first.sha256), initial["pages"].map { it["original_sha256"].asText() })
+        assertEquals(task, recognitionCall("PUT", "/imports/$session")["task"].uid("id"))
+        assertEquals(task, recognitionCall("GET", "/imports/$session")["task"].uid("id"))
+        assertEquals("waiting_provider", recognitionCall("POST", "/$task/retry")["task"]["status"].asText())
+        recognitionCall("GET", "/$task/review", status = 404, bearer = otherToken)
+        recognitionCall("GET", "/$task", status = 404, bearer = secondToken)
+        assertEquals(emptyList<JsonNode>(), recognitionCall("GET", "/$task/review")["items"].toList())
+
+        val provider = OcrIdentity("integration-coordinates", "1", "fixture")
+        db.update("UPDATE recognition_task SET status='queued',provider_name=?,engine_version=?,provider_kind=? WHERE id=?",
+            provider.name, provider.version, provider.kind, task)
+        val first = requireNotNull(recognition.claim(provider))
+        assertEquals(fileA.first.sha256, first.image.sha256)
+        val fixture = OcrReply("ordinary-fixture", """{"fixture":"ordinary"}""", listOf(
+            word("热菜", .05,.08), word("标注牛肉", .05,.18), word("大份", .08,.23), word("35元/份", .58,.23),
+            word("小份", .08,.28), word("24元/份", .58,.28), word("标注青菜", .05,.43),
+        ))
+        recognition.complete(first, fixture, null)
+        val second = requireNotNull(recognition.claim(provider))
+        assertEquals(fileB.first.sha256, second.image.sha256)
+        recognition.complete(second, null, OcrFailure("FIXTURE_TIMEOUT", true))
+        assertEquals("partial", recognitionCall("GET", "/$task")["task"]["status"].asText())
+        // Requeue under the test identity. The real API cannot retry until an approved or explicitly configured provider is present.
+        db.update("UPDATE recognition_task SET status='queued' WHERE id=?", task)
+        db.update("UPDATE recognition_page SET status='queued' WHERE id=?", second.page)
+        val retry = requireNotNull(recognition.claim(provider))
+        assertEquals(second.page, retry.page)
+        recognition.complete(retry, OcrReply("weighted-fixture", """{"fixture":"special"}""", listOf(
+            word("麻辣烫", .05,.11), word("32元/斤", .52,.11), word("加料", .05,.21), word("3元", .60,.21),
+        )), null)
+        assertEquals("succeeded", recognitionCall("GET", "/$task")["task"]["status"].asText())
+        assertEquals("""{"fixture":"ordinary"}""", db.queryForObject(
+            "SELECT raw_payload FROM recognition_ocr_attempt WHERE id=?", String::class.java, first.claim))
+        val rows = recognitionCall("GET", "/$task/review")["items"]
+        val dish = rows.first { it["normalized_name"].asText() == "标注牛肉" }
+        val missingPrice = rows.first { it["normalized_name"].asText() == "标注青菜" }
+        val weighted = rows.first { it["sales_hint"].asText() == "measured" }
+        assertEquals(2, dish["candidates"].size())
+        assertEquals("斤", weighted["candidates"].single()["billing_unit"].asText())
+        val selected = ReviewBatch(listOf(ReviewSelection(dish.uid("id"),1)))
+        recognitionCall("POST", "/$task/save", selected, 400)
+        val variants = dish["candidates"].map { c -> ReviewSku(
+            c["suggested_spec"].asText(), "份", c["amount_minor"].asLong(), c.uid("id"), true) }
+        val path = "/$task/review/${dish.uid("id")}"
+        val draft = ReviewEdit("校对牛肉", mode = "variant", skus = variants)
+        recognitionCall("PUT", path, ReviewAction(1,"save",draft))
+        val same = recognitionCall("GET", "/$task/review")["items"].first { it.uid("id") == dish.uid("id") }
+        assertEquals("校对牛肉", same["edit"]["name"].asText())
+        recognitionCall("PUT", path, ReviewAction(1,"confirm",draft),409)
+        recognitionCall("PUT", path, ReviewAction(2,"confirm",draft.copy(skus = variants.map { it.copy(confirmed = false) })),400)
+        recognitionCall("PUT", path, ReviewAction(2,"confirm",draft))
+        recognitionCall("PUT", "/$task/review/${missingPrice.uid("id")}", ReviewAction(1,"confirm",ReviewEdit("校对无价青菜",draftOnly = true)))
+        recognitionCall("PUT", "/$task/review/${weighted.uid("id")}", ReviewAction(1,"confirm",
+            ReviewEdit("校对麻辣烫", unit = "份", amount = 3200, candidateId = weighted["candidates"].single().uid("id"))),400)
+        val batch = ReviewBatch(listOf(ReviewSelection(dish.uid("id"),3),ReviewSelection(missingPrice.uid("id"),2)))
+        val receipt = recognitionCall("POST", "/$task/save", batch)
+        assertEquals(receipt, recognitionCall("POST", "/$task/save", batch))
+        val products = receipt["productIds"].map { call("GET", "/products/${it.asText()}") }
+        assertEquals(2, products[0]["skus"].size())
+        assertEquals(task.toString(), products[0]["product"]["recognition_task_id"].asText())
+        assertEquals("draft", products[1]["product"]["state"].asText())
+        assertTrue(products[1]["reference_prices"].single()["amount_minor"].isNull)
+        assertTrue(products[1]["price_blockers"].any { it.asText() == "CONFIRMED_PRICE_REQUIRED" })
+        assertEquals(3, db.queryForObject("SELECT count(*) FROM recognition_review_audit WHERE item_id=?", Int::class.java, dish.uid("id"))!!)
+        val measured = ReviewEdit("校对麻辣烫", unit = "份", amount = 1780,
+            portion = ReviewPortion("样例一份", "450".toBigDecimal(), "克"))
+        recognitionCall("PUT", "/$task/review/${weighted.uid("id")}", ReviewAction(1,"confirm",measured))
+        val weightResult = recognitionCall("POST", "/$task/save", ReviewBatch(listOf(ReviewSelection(weighted.uid("id"),2))))
+        val weightProduct = call("GET", "/products/${weightResult["productIds"].single().asText()}")
+        assertEquals(1780L, weightProduct["reference_prices"].single()["amount_minor"].asLong())
+        assertEquals("克", weightProduct["sale_rules"].first { it["kind"].asText() == "measured" }["portion_unit"].asText())
+        val offline = recognitionCall("GET", "/$task/review")["items"].first { it.uid("id") == weighted.uid("id") }
+        assertEquals(3200L, offline["candidates"].single()["amount_minor"].asLong())
+        assertEquals("斤", offline["candidates"].single()["billing_unit"].asText())
+
+        val existing = call("POST", "/products", ProductInput("校对同名小料", billingUnit = "份", amountMinor = 200), 201)
+        val addOn = rows.first { it["sales_hint"].asText() == "add_on" }
+        val deferAddon = ReviewEdit("校对同名小料", draftOnly = true)
+        recognitionCall("PUT", "/$task/review/${addOn.uid("id")}", ReviewAction(1, "confirm", deferAddon))
+        val duplicate = ReviewBatch(listOf(ReviewSelection(addOn.uid("id"), 2)))
+        assertEquals("RECOGNITION_DUPLICATE", recognitionCall("POST", "/$task/save", duplicate, 409)["code"].asText())
+        val newItem = recognitionCall("POST", "/$task/save", duplicate.copy(keepDuplicates = true))["productIds"].single()
+        assertNotEquals(existing["product"]["id"], newItem)
+        assertEquals("active", call("GET", "/products/${existing["product"]["id"].asText()}")["product"]["state"].asText())
+    }
+
+    @Test
+    fun `canceling the recognition task keeps its exact imported original`() {
+        val session = UUID.randomUUID()
+        val (meta, body) = photo(55)
+        importCall("PUT", "/$session", ImportManifest(listOf(meta)))
+        putPhoto(session, meta, body)
+        val task = recognitionCall("PUT", "/imports/$session")["task"].uid("id")
+        assertEquals("canceled", recognitionCall("POST", "/$task/cancel")["task"]["status"].asText())
+        assertEquals("canceled", recognitionCall("PUT", "/imports/$session")["task"]["status"].asText())
+        val original = http.perform(request(HttpMethod.GET, "/api/v1/imports/$session/pages/${meta.resourceId}/image")
+            .header("Authorization", "Bearer $token")).andReturn().response
+        assertArrayEquals(body, original.contentAsByteArray)
+    }
+
+    private fun word(text: String, x: Double, y: Double) = OcrRegion(text, listOf(OcrPoint(x,y),OcrPoint(x+.10,y),
+        OcrPoint(x+.10,y+.026),OcrPoint(x,y+.026)))
+
+    private fun recognitionCall(verb: String, path: String, body: Any? = null, status: Int = 200, bearer: String = token): JsonNode {
+        val req = request(HttpMethod.valueOf(verb), "/api/v1/recognition$path")
+        if (body != null) req.contentType("application/json").content(json.writeValueAsString(body))
+        return response(req, status, bearer)
+    }
+
     private fun photo(offset: Int): Pair<ImportPageInput, ByteArray> {
         val image = BufferedImage(640, 480, BufferedImage.TYPE_INT_RGB)
         image.setRGB(7, 20, offset)
@@ -411,6 +534,7 @@ internal class MenuIntegrationTest @Autowired constructor(
         fun properties(registry: DynamicPropertyRegistry) {
             registry.add("menu.database.enabled") { true }
             registry.add("menu.import.enabled") { true }
+            registry.add("menu.recognition.enabled") { true }
             registry.add("MENU_IMPORT_STORAGE_ROOT") { importRoot.toString() }
             registry.add("MENU_DB_URL") { System.getenv("MENU_CENTRAL_TEST_DB_URL") }
             registry.add("MENU_DB_USER") { "menu_bootstrap" }

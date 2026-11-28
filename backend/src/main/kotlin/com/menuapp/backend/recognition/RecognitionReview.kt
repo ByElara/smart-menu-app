@@ -1,0 +1,212 @@
+package com.menuapp.backend.recognition
+
+import com.fasterxml.jackson.databind.JsonNode
+import com.fasterxml.jackson.databind.ObjectMapper
+import com.menuapp.backend.menu.*
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
+import org.springframework.context.annotation.Profile
+import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Transactional
+import java.math.BigDecimal
+import java.text.Normalizer
+import java.util.Locale
+import java.util.UUID
+
+data class ReviewSku(val name: String, val unit: String, val amount: Long?, val candidateId: UUID? = null,
+    val confirmed: Boolean = false)
+data class ReviewPortion(val content: String, val quantity: BigDecimal?, val unit: String)
+data class ReviewEdit(
+    val name: String, val categoryId: UUID? = null, val mode: String = "fixed",
+    val unit: String? = null, val amount: Long? = null, val candidateId: UUID? = null,
+    val skus: List<ReviewSku> = emptyList(), val draftOnly: Boolean = false, val portion: ReviewPortion? = null,
+)
+data class ReviewAction(val version: Long, val action: String, val edit: ReviewEdit? = null)
+data class ReviewSelection(val id: UUID, val version: Long)
+data class ReviewBatch(val items: List<ReviewSelection>, val keepDuplicates: Boolean = false)
+
+@Service
+@Profile("local-menu & !prod & !production")
+@ConditionalOnProperty(name = ["menu.recognition.enabled", "menu.import.enabled", "menu.database.enabled"], havingValue = "true")
+internal class RecognitionReview(private val tasks: RecognitionTasks, private val repo: MenuRepository,
+    private val central: MenuService, private val json: ObjectMapper) {
+    private val db get() = repo.db
+
+    fun list(scope: MenuScope, task: UUID): Map<String, Any> {
+        val status = tasks.task(scope, task)
+        val args = scope.parameters + ("task" to task)
+        val items = repo.rows("""
+            SELECT to_jsonb(i) || jsonb_build_object('page_no',p.page_no,'import_resource_id',p.import_resource_id,
+              'candidates',COALESCE((SELECT jsonb_agg(to_jsonb(c) || jsonb_build_object(
+                    'polygon',r.polygon,'ocr_text',r.raw_text) ORDER BY r.reading_order,c.amount_minor,c.id)
+                FROM recognition_price_candidate c JOIN recognition_region r ON r.id=c.price_region_id
+                WHERE c.merchant_id=:merchant AND c.store_id=:store AND c.review_item_id=i.id),'[]'),
+              'source_spans',COALESCE((SELECT jsonb_agg(to_jsonb(r) ORDER BY r.reading_order)
+                FROM recognition_region r WHERE r.page_id=i.page_id AND i.source_regions @> jsonb_build_array(r.id::text)),'[]'),
+              'reviewed',EXISTS (SELECT 1 FROM recognition_review_audit a WHERE a.item_id=i.id AND a.action='save'))
+            FROM recognition_review_item i JOIN recognition_page p ON p.id=i.page_id
+            JOIN recognition_region sr ON sr.id=i.source_region_id
+            WHERE i.merchant_id=:merchant AND i.store_id=:store AND i.task_id=:task
+            ORDER BY p.page_no,sr.reading_order,i.id
+        """.trimIndent(), args)
+        return status + mapOf("items" to items, "categories" to repo.categories(scope, false))
+    }
+
+    @Transactional
+    fun change(scope: MenuScope, task: UUID, id: UUID, input: ReviewAction): Map<String, Any> {
+        requireOpen(scope, task)
+        val row = item(scope, task, id)
+        requireVersion(row.path("version").asLong(), input.version)
+        if (row.path("state").asText() in setOf("saved", "deleted")) invalid("该条目已归档或进入中央菜单。")
+        val next = when (input.action) {
+            "save" -> "draft"
+            "confirm" -> "confirmed"
+            "defer" -> "deferred"
+            "unreadable" -> "unreadable"
+            "delete" -> "deleted"
+            else -> invalid("不支持的校对操作。")
+        }
+        val edit = input.edit ?: edit(row)
+        validate(scope, row, edit, next == "confirmed")
+        write(scope, task, row, next, edit, input.action)
+        return list(scope, task)
+    }
+
+    @Transactional
+    fun save(scope: MenuScope, task: UUID, request: ReviewBatch): Map<String, Any> {
+        requireOpen(scope, task)
+        selections(request.items)
+        repo.menu(scope, lock = true)
+        val rows = request.items.map { selection ->
+            val row = item(scope, task, selection.id)
+            if (row.path("state").asText() != "saved") {
+                requireVersion(row.path("version").asLong(), selection.version)
+                if (row.path("state").asText() != "confirmed") invalid("只可保存已确认菜品。")
+            }
+            row
+        }
+        val names = if (!request.keepDuplicates) repo.rows("""
+            SELECT to_jsonb(name) FROM product WHERE ${MenuRepository.menuFilter} AND state<>'archived'
+        """.trimIndent(), scope.parameters).map { nameKey(it.asText()) }.toMutableSet() else mutableSetOf()
+        val productIds = rows.map { row ->
+            if (row.path("state").asText() == "saved") return@map row.uid("product_id")
+            val data = edit(row)
+            validate(scope, row, data, true)
+            if (!request.keepDuplicates && !names.add(nameKey(data.name))) {
+                conflict("RECOGNITION_DUPLICATE", "发现同名菜品，请改名、暂缓或明确选择保留为新菜品。")
+            }
+            val portion = data.portion?.takeIf { row.path("sales_hint").asText() == "measured" && !data.draftOnly }
+            val description = portion?.let { "商家确认每份内容：${it.content}；份量：${it.quantity} ${it.unit}" }
+            val input = ProductInput(data.name, data.categoryId, description, data.mode, data.unit, data.amount,
+                data.skus.map { SkuInput(name = it.name, billingUnit = it.unit, amountMinor = it.amount) }, data.draftOnly)
+            val origin = RecognizedOrigin(task, row.uid("source_region_id"), portion?.let {
+                ConfirmedPortion(requireNotNull(it.quantity), it.unit)
+            })
+            val product = central.saveProduct(scope, null, input, origin)["product"] as JsonNode
+            val id = product.uid("id")
+            db.update("""
+                UPDATE recognition_price_candidate SET product_id=:product
+                WHERE merchant_id=:merchant AND store_id=:store AND review_item_id=:id
+            """.trimIndent(), scope.parameters + mapOf("id" to row.uid("id"), "product" to id))
+            write(scope, task, row, "saved", data, "save_central", id)
+            id
+        }
+        return mapOf("productIds" to productIds)
+    }
+
+    @Transactional
+    fun confirm(scope: MenuScope, task: UUID, request: ReviewBatch): Map<String, Any> {
+        requireOpen(scope, task)
+        selections(request.items)
+        request.items.forEach { selection ->
+            val row = item(scope, task, selection.id)
+            requireVersion(row.path("version").asLong(), selection.version)
+            val reviewed = db.queryForObject("""
+                SELECT EXISTS (SELECT 1 FROM recognition_review_audit
+                    WHERE merchant_id=:merchant AND store_id=:store AND item_id=:id AND action='save')
+            """.trimIndent(), scope.parameters + ("id" to selection.id), Boolean::class.java)
+            if (row.path("state").asText() != "draft" || reviewed != true) invalid("批量确认仅接受已保存校对草稿的条目。")
+            val data = edit(row)
+            validate(scope, row, data, true)
+            write(scope, task, row, "confirmed", data, "batch_confirm")
+        }
+        return list(scope, task)
+    }
+
+    private fun selections(items: List<ReviewSelection>) {
+        if (items.isEmpty() || items.size > 100 || items.map { it.id }.distinct().size != items.size) {
+            invalid("请选择 1–100 条不同的菜品。")
+        }
+    }
+
+    private fun validate(scope: MenuScope, row: JsonNode, edit: ReviewEdit, confirming: Boolean) {
+        if (edit.name.length > 120 || edit.skus.size > 60 || edit.mode !in setOf("fixed","variant") ||
+            edit.unit.orEmpty().length > 24 || edit.portion?.content.orEmpty().length > 1000 ||
+            edit.skus.any { it.name.length > 120 || it.unit.length > 24 }) invalid("校对内容长度或规格模式无效。")
+        edit.categoryId?.let { if (!repo.category(scope, it).path("archived_at").isNull) invalid("请选择有效分类。") }
+        CentralPriceRules.validate(edit.amount)
+        edit.skus.forEach { CentralPriceRules.validate(it.amount) }
+        val candidates = repo.rows("""
+            SELECT to_jsonb(c) FROM recognition_price_candidate c WHERE merchant_id=:merchant AND store_id=:store AND review_item_id=:id
+        """.trimIndent(), scope.parameters + ("id" to row.uid("id"))).associateBy { it.uid("id") }
+        val choices = listOfNotNull(edit.candidateId) + edit.skus.mapNotNull { it.candidateId }
+        if (choices.distinct().size != choices.size || choices.any { it !in candidates }) invalid("请选用本菜品不同的候选价格。")
+        if (choices.any { candidates[it]?.path("price_role")?.asText() in setOf("weight","add_on") }) {
+            invalid("原始称重价或附加价不可用作线上按份售价，请手动录入。")
+        }
+        if (!confirming) return
+        if (edit.name.isBlank()) invalid("请填写菜名。")
+        if (edit.mode == "fixed" && edit.skus.isNotEmpty() || edit.mode == "variant" &&
+            (edit.unit != null || edit.amount != null || edit.candidateId != null)) invalid("销售方式与价格栏不一致。")
+        if (edit.draftOnly) {
+            if (edit.amount != null || edit.skus.any { it.amount != null }) invalid("待补充草稿请留空线上售价。")
+            return
+        }
+        val hint = row.path("sales_hint").asText()
+        if (hint in setOf("combo","add_on")) invalid("套餐和加料关系需另行校对，目前可暂缓或仅保存待补充草稿。")
+        if (hint == "measured") {
+            val p = edit.portion ?: invalid("请确认线上每份内容和份量。")
+            val q = p.quantity
+            if (p.content.isBlank() || p.unit.isBlank() || p.unit.length > 24 || q == null || q.signum() <= 0 ||
+                q.scale() > 6 || q.precision() - q.scale() > 12 || choices.isNotEmpty() ||
+                (if (edit.mode == "fixed") edit.unit !in servingUnits else edit.skus.any { it.unit !in servingUnits })) {
+                invalid("请手动确认每份内容、份量、单位及线上售价。")
+            }
+        }
+        if (edit.mode == "fixed" && !CentralPriceRules.known(edit.amount, edit.unit)) invalid("请确认线上价格和计价单位，或保存为待补充。")
+        if (edit.mode == "variant" && (edit.skus.isEmpty() || edit.skus.any {
+                !it.confirmed || it.name.isBlank() || !CentralPriceRules.known(it.amount, it.unit)
+            } || edit.skus.map { nameKey(it.name) }.distinct().size != edit.skus.size)) {
+            invalid("每个规格请分别确认名称、单位和价格，规格名称不得重复。")
+        }
+    }
+
+    private fun item(scope: MenuScope, task: UUID, id: UUID) = repo.rows("""
+        SELECT to_jsonb(r) FROM recognition_review_item r
+        WHERE merchant_id=:merchant AND store_id=:store AND task_id=:task AND id=:id
+    """.trimIndent(), scope.parameters + mapOf("task" to task, "id" to id)).singleOrNull() ?: missing()
+
+    private fun requireOpen(scope: MenuScope, task: UUID) {
+        if (tasks.entry(scope, task, lock = true).path("status").asText() == "canceled") {
+            conflict("RECOGNITION_CANCELED", "识别任务已取消，已有校对证据仍可查看。")
+        }
+    }
+
+    private fun edit(row: JsonNode) = json.treeToValue(row.path("edit"), ReviewEdit::class.java)
+
+    private fun write(scope: MenuScope, task: UUID, row: JsonNode, state: String, edit: ReviewEdit, action: String, product: UUID? = null) {
+        val args = scope.parameters + mapOf("task" to task, "id" to row.uid("id"), "state" to state,
+            "edit" to json.writeValueAsString(edit), "product" to product)
+        db.update("""
+            UPDATE recognition_review_item SET state=:state,edit=CAST(:edit AS jsonb),product_id=:product,
+              updated_at=now(),version=version+1 WHERE merchant_id=:merchant AND store_id=:store AND task_id=:task AND id=:id
+        """.trimIndent(), args)
+        val after = item(scope, task, row.uid("id"))
+        db.update("""
+            INSERT INTO recognition_review_audit (id,merchant_id,store_id,item_id,actor_id,action,before_value,after_value)
+            VALUES (:event,:merchant,:store,:id,:actor,:action,CAST(:before AS jsonb),CAST(:after AS jsonb))
+        """.trimIndent(), args + mapOf("event" to UUID.randomUUID(), "action" to action, "before" to row.toString(), "after" to after.toString()))
+    }
+
+    private fun nameKey(value: String) = Normalizer.normalize(value, Normalizer.Form.NFKC).filterNot(Char::isWhitespace).lowercase(Locale.ROOT)
+    private val servingUnits = setOf("份","碗","盒","例")
+}

@@ -15,6 +15,8 @@ import com.menuapp.android.menu.MenuApp
 import com.menuapp.android.menu.MenuViewModel
 import com.menuapp.android.imageimport.ImportScreen
 import com.menuapp.android.imageimport.ImportViewModel
+import com.menuapp.android.recognition.RecognitionScreen
+import com.menuapp.android.recognition.RecognitionViewModel
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -25,6 +27,10 @@ class MainActivity : ComponentActivity() {
                 modelClass.cast(MenuViewModel(createMenuRepository()))!!
         })[MenuViewModel::class.java]
         val imports = ViewModelProvider(this)[ImportViewModel::class.java]
+        val recognition = ViewModelProvider(this, object : ViewModelProvider.Factory {
+            override fun <T : ViewModel> create(modelClass: Class<T>): T =
+                modelClass.cast(RecognitionViewModel(createRecognitionApi()))!!
+        })[RecognitionViewModel::class.java]
         setContent {
             MaterialTheme(colorScheme = lightColorScheme(
                 primary = Color(0xff176b50), onPrimary = Color.White, primaryContainer = Color(0xffe8f3ed),
@@ -33,8 +39,13 @@ class MainActivity : ComponentActivity() {
                 outline = Color(0xff81938a), outlineVariant = Color(0xffe1e8e4), error = Color(0xffad3730),
             )) {
                 val intake by imports.ui.collectAsState()
-                if (intake.page == null) MenuApp(menu, imports, intake) { HealthPanel() }
-                ImportScreen(imports, intake)
+                val review by recognition.ui.collectAsState()
+                if (review.session != null) {
+                    RecognitionScreen(recognition, review, intake.images, imports::file)
+                } else {
+                    if (intake.page == null) MenuApp(menu, imports, intake) { HealthPanel() }
+                    ImportScreen(imports, intake, if (recognition.available) recognition::open else null)
+                }
             }
         }
     }

@@ -72,7 +72,7 @@ internal class MenuService(private val repo: MenuRepository, private val json: O
     }
 
     @Transactional
-    fun saveProduct(scope: MenuScope, existingId: UUID?, input: ProductInput): Map<String, Any?> {
+    fun saveProduct(scope: MenuScope, existingId: UUID?, input: ProductInput, origin: RecognizedOrigin? = null): Map<String, Any?> {
         repo.menu(scope, lock = true)
         val id = existingId ?: UUID.randomUUID()
         val previous = existingId?.let { repo.product(scope, it) }
@@ -125,8 +125,9 @@ internal class MenuService(private val repo: MenuRepository, private val json: O
         val args = scope.parameters + mapOf("id" to id, "name" to title, "description" to description,
             "category" to input.categoryId, "state" to state)
         if (previous == null) {
-            db.update("""INSERT INTO product (id,merchant_id,store_id,menu_id,category_id,name,description,state)
-                VALUES (:id,:merchant,:store,:menu,:category,:name,:description,:state)""", args)
+            db.update("""INSERT INTO product (id,merchant_id,store_id,menu_id,category_id,name,description,state,recognition_task_id,source_region_id)
+                VALUES (:id,:merchant,:store,:menu,:category,:name,:description,:state,:originTask,:originRegion)""",
+                args + mapOf("originTask" to origin?.taskId, "originRegion" to origin?.regionId))
         } else {
             db.update("""UPDATE product SET name=:name,description=:description,category_id=:category,
                 state=:state,updated_at=now(),version=version+1 WHERE ${MenuRepository.menuFilter} AND id=:id""", args)
@@ -141,6 +142,14 @@ internal class MenuService(private val repo: MenuRepository, private val json: O
             savePrice(scope, id, null, input.amountMinor, unit, status, oldPrices.firstOrNull { it["sku_id"].isNull })
         }
         saveVariants(scope, id, variants - draftSkus.toSet(), oldSkus, oldPrices)
+        origin?.portion?.let { portion ->
+            db.update("""
+                INSERT INTO sale_rule (id,merchant_id,store_id,product_id,kind,portion_quantity,portion_unit,
+                    portion_price_minor,confirmed_by,confirmed_at)
+                VALUES (:rule,:merchant,:store,:id,'measured',:quantity,:unit,:amount,:actor,now())
+            """.trimIndent(), args + mapOf("rule" to UUID.randomUUID(), "quantity" to portion.quantity, "unit" to portion.unit,
+                "amount" to input.amountMinor))
+        }
         val editorDrafts = repo.editorDrafts(scope)
         if (draftSkus.isEmpty()) editorDrafts.remove(id.toString())
         else editorDrafts.set<JsonNode>(id.toString(), json.valueToTree(draftSkus))
