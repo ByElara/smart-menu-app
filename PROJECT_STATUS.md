@@ -7,7 +7,7 @@
 帮助小餐馆商家将实体菜单图片转成可校对的中央菜品和规格，后续按商家确认的配置发布到美团外卖。产品当前为 **V1.0，Android only**。四个归档 APK 的 Android `versionName=0.1.0`、`versionCode=1`，各轮由 Git 提交、标签和文件 SHA-256 区分。
 
 - 当前研发基线是第四阶段第三轮「菜单识别与人工校对」。源码检查点为 [`9f2858b`](https://github.com/ByElara/smart-menu-app/commit/9f2858b)，交付记录提交为 [`312c189`](https://github.com/ByElara/smart-menu-app/commit/312c189)。
-- 审计开始时 GitHub `main` 最新提交为 [`48a2cee747381f4090b5936b6fe82808e45aed1e`](https://github.com/ByElara/smart-menu-app/commit/48a2cee747381f4090b5936b6fe82808e45aed1e)。实时分支头以 GitHub `main` 为准。审计文档在独立分支供审阅。
+- 仓库完整性审计已完成。[PR #1](https://github.com/ByElara/smart-menu-app/pull/1) 于 2026-11-28 合并至 `main`，Merge Commit 为 [`4ba620396a08841f9b566e1eb28bd2bac1310cb1`](https://github.com/ByElara/smart-menu-app/commit/4ba620396a08841f9b566e1eb28bd2bac1310cb1)。
 - [Menu Schema V1.0](docs/data/menu-schema-v1.0.md) 对应 PostgreSQL 与 Flyway V1–V7。V7 为识别任务及人工校对。PostgreSQL 17.12 的历史演示库记录显示 V1–V7 已从空库执行。当前生产数据库状态待核实。[迁移 SQL](backend/src/main/resources/db/migration/) · [识别验收记录](docs/engineering/13-ai-menu-recognition-and-review.md)
 
 ## 产品核心约束
@@ -44,5 +44,5 @@
 
 - 等待项目负责人确认 OCR 服务商、预算、可用样本和授权范围。批准后再用有权样本评估中文小字、多栏、价格单位、折行及现场拍摄质量，并分别记录字符识别和配对指标。
 - 校对页在设备已有原图时支持预览，远端补图、坐标叠加、批量分类、同名合并和校对页手动新增待完善。真机和更多 Android 版本待复验。
-- 美团外卖正式接口申请和发布验收按产品计划单独推进。当前审计只管理工程档案。
+- 美团外卖正式接口申请和发布验收按产品计划单独推进。
 - [审计报告](docs/engineering/14-github-repository-integrity-audit.md)记录分支保护、自动化与历史证据缺口。[变更日志](CHANGELOG.md)和[阶段追溯表](交付资料库/项目交付版本总索引.md#阶段版本追溯)提供版本入口。
