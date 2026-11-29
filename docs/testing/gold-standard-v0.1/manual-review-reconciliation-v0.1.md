@@ -4,7 +4,7 @@
 
 ## 来源与归档
 
-- 原始复核表是本地 UTF-8 Markdown 文件 `.deps/gold-standard-review-v0.1/final-review-checklist.md`。复核结论来自表内逐图记录。复核人签名栏为空。逐项记录保留源行号、原话和文件 SHA-256 `f9b0dfe842e6ae4db6aaf06bac5e96df66654ef4a9214e8d64b7963d5242b24e`，便于在本地重查。
+- [原始人工复核表](source-materials/final-review-checklist.md)已逐字节归档。本地来源为 UTF-8 Markdown 文件 `.deps/gold-standard-review-v0.1/final-review-checklist.md`。复核人签名栏为空，原件与归档件的 SHA-256 均为 `f9b0dfe842e6ae4db6aaf06bac5e96df66654ef4a9214e8d64b7963d5242b24e`。结构化记录中的源行号和原话可直接与归档表核对。`worksheet_repository_status`保留结构化时的来源状态。
 - 原始复核表保存在本地。结构化工作从 `main` 的 `5ed1350` 开始，证据继续使用 [PR #3 清点清单](https://github.com/ByElara/smart-menu-app/blob/109cbae91af009c78057177c0723fa3e35f1b26c/docs/testing/menu-dataset-inventory-v0.1.csv)、[PR #4 原始草稿](https://github.com/ByElara/smart-menu-app/tree/bb505bebcdd4901bca673499c9dc881bed0948ea/docs/testing/gold-standard-v0.1)、[标注规范](https://github.com/ByElara/smart-menu-app/blob/bb505bebcdd4901bca673499c9dc881bed0948ea/docs/testing/menu-gold-standard-annotation-v0.1.md)和 [Menu Schema V1.0](../../data/menu-schema-v1.0.md)的固定版本。负责人审核通过的 PR #3 和 PR #4 已分别以 [`44db25e`](https://github.com/ByElara/smart-menu-app/commit/44db25ed085a9d921efe21bcadc71e21906cbf1e) 和 [`f66f883`](https://github.com/ByElara/smart-menu-app/commit/f66f883b27dcab7848773af9c386510806092490) 合并。PR #5 已同步该 `main`。
 - 逐项结果见 [结构化复核 JSON](manual-review-reconciliation-v0.1.json)。共 52 项，确认正确 42 项，指定修订 9 项，选区确认缺失 1 项。数字统计的是复核表条目数。条目内部还有未确认字段，见各图的待确认事项。
 
@@ -12,7 +12,7 @@
 
 - 对照 JSON 的 `before` 保存原始草稿字段，包括原文、区域多边形、状态和现有菜价、规格引用。坐标以原图左上为原点，单位为像素。人工结论在 `after` 和 `history` 中独立保存。补充聊天确认与本地原图复查分别保存在 `supplemental_sources` 和 `local_visual_observations`。虾栏第三行新增三个复核层区域，原草稿区域 ID 仍为空。
 - 金额以整数分表示。仅记录复核明确给出的人民币金额或人工指定默认币种的报价。半斤、半只、5 串、2 只均保留印刷报价档。销售单位的草稿值保留在 `before`，未单独复核。所有原始 JSON 仍为 `draft / unverified / partial`。
-- [图片授权台账](https://github.com/ByElara/smart-menu-app/blob/bb505bebcdd4901bca673499c9dc881bed0948ea/docs/testing/dataset-permission-ledger.csv)单独管理。这 12 张的审批均为 `pending`，`cloud_ocr_allowed=false`。原图、PDF 与本地原始复核表留在本地。
+- [图片授权台账](https://github.com/ByElara/smart-menu-app/blob/bb505bebcdd4901bca673499c9dc881bed0948ea/docs/testing/dataset-permission-ledger.csv)单独管理。这 12 张的审批均为 `pending`，`cloud_ocr_allowed=false`。原表内的 PDF 和预标注速览链接原样保留，指向本地工作材料。原图、PDF 和速览留在本地。
 
 ## 逐图差异
 
