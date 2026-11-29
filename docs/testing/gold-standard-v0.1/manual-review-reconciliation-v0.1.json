@@ -25,6 +25,18 @@
     "menu_schema": {"commit": "5ed135070281ff9cecb37c591f2e2bfb706ad6d4", "path": "docs/data/menu-schema-v1.0.md"}
   },
   "counts": {"images": 12, "worksheet_rows": 52, "review_statuses": {"confirmed": 42, "corrected": 9, "absent_in_reviewed_region": 1}},
+  "supplemental_sources": [
+    {
+      "source_id": "owner-chat-r04-final",
+      "source_type": "project_owner_chat",
+      "message": "「原图也记 98」",
+      "scope": "M01-I01 r04 草鱼的原图金额转录",
+      "reviewed_displayed_number": "98",
+      "amount_minor": 9800,
+      "prior_visual_reading": "85",
+      "resolution": "use_owner_confirmed_transcription_keep_prior_visual_reading_in_history"
+    }
+  ],
   "images": [
     {
       "image_id": "M01-I01",
@@ -49,7 +61,18 @@
         "shared_price_options": "not_reviewed"
       },
       "original_category_names": [],
-      "limitations": "鱼价小字的完整印刷原文未逐字确认。梭边鱼只确认按公斤，金额留空。r04 草鱼人工确认 98，初读疑似 85 的图像差异仍留待转录复核。",
+      "limitations": "两行梭边鱼的 98 元/公斤由本地原图复查补齐。r04 草鱼按负责人最终确认转录为 98，早先视觉读数疑似 85 留在历史记录。鱼价小字的完整原始字串仍保留草稿空值。",
+      "local_visual_observations": [
+        {
+          "observation_id": "original-photo-m01-fish",
+          "source_type": "local_original_visual_check",
+          "record_ids": ["M01-I01-R02", "M01-I01-R04"],
+          "findings": [
+            {"region_id": "r02", "label": "梭边鱼", "local_visual_text": "98元/公斤"},
+            {"region_id": "r04", "label": "梭边鱼", "local_visual_text": "98元/公斤"}
+          ]
+        }
+      ],
       "records": [
         {
           "record_id": "M01-I01-R01",
@@ -160,33 +183,39 @@
               {
                 "label": "草鱼",
                 "raw_text": null,
+                "reviewed_displayed_number": "98",
                 "amount_minor": 9800,
                 "currency": "CNY",
                 "sales_unit": null,
                 "billing_unit": "公斤",
-                "price_region_id": "r02"
+                "price_region_id": "r02",
+                "amount_source": "worksheet"
               },
               {
                 "label": "梭边鱼",
                 "raw_text": null,
-                "amount_minor": null,
-                "currency": null,
-                "sales_unit": null,
-                "billing_unit": "公斤",
-                "price_region_id": "r02"
-              },
-              {
-                "label": "黑鱼",
-                "raw_text": null,
+                "reviewed_displayed_number": "98",
                 "amount_minor": 9800,
                 "currency": "CNY",
                 "sales_unit": null,
                 "billing_unit": "公斤",
-                "price_region_id": "r02"
+                "price_region_id": "r02",
+                "amount_source": "local_original_visual_check"
+              },
+              {
+                "label": "黑鱼",
+                "raw_text": null,
+                "reviewed_displayed_number": "98",
+                "amount_minor": 9800,
+                "currency": "CNY",
+                "sales_unit": null,
+                "billing_unit": "公斤",
+                "price_region_id": "r02",
+                "amount_source": "worksheet"
               }
             ]
           },
-          "pending": ["verbatim_price_text", "梭边鱼 amount_minor", "正式规格与SKU"],
+          "pending": ["verbatim_full_price_row", "正式规格与SKU"],
           "history": [
             {"stage": "draft", "commit": "bb505bebcdd4901bca673499c9dc881bed0948ea", "record": "before"},
             {
@@ -194,7 +223,8 @@
               "source_line": 36,
               "statement": "两行首次人工反馈原文为「草鱼98元一公斤，梭边鱼98公元一斤，黑鱼98元一公斤」。2026-11-30 补充确认以表中记录为准。"
             },
-            {"stage": "registered_human_review", "source_line": 31, "record": "source.statement"}
+            {"stage": "registered_human_review", "source_line": 31, "record": "source.statement"},
+            {"stage": "local_visual_evidence", "observation_id": "original-photo-m01-fish", "record": "local_visual_observations"}
           ]
         },
         {
@@ -306,33 +336,39 @@
               {
                 "label": "草鱼",
                 "raw_text": null,
+                "reviewed_displayed_number": "98",
                 "amount_minor": 9800,
                 "currency": "CNY",
                 "sales_unit": null,
                 "billing_unit": "公斤",
-                "price_region_id": "r04"
+                "price_region_id": "r04",
+                "amount_source": "owner-chat-r04-final"
               },
               {
                 "label": "梭边鱼",
                 "raw_text": null,
-                "amount_minor": null,
-                "currency": null,
-                "sales_unit": null,
-                "billing_unit": "公斤",
-                "price_region_id": "r04"
-              },
-              {
-                "label": "黑鱼",
-                "raw_text": null,
+                "reviewed_displayed_number": "98",
                 "amount_minor": 9800,
                 "currency": "CNY",
                 "sales_unit": null,
                 "billing_unit": "公斤",
-                "price_region_id": "r04"
+                "price_region_id": "r04",
+                "amount_source": "local_original_visual_check"
+              },
+              {
+                "label": "黑鱼",
+                "raw_text": null,
+                "reviewed_displayed_number": "98",
+                "amount_minor": 9800,
+                "currency": "CNY",
+                "sales_unit": null,
+                "billing_unit": "公斤",
+                "price_region_id": "r04",
+                "amount_source": "worksheet"
               }
             ]
           },
-          "pending": ["verbatim_price_text", "梭边鱼 amount_minor", "正式规格与SKU", "r04 草鱼的图像初读与人工金额存在差异"],
+          "pending": ["verbatim_full_price_row", "正式规格与SKU"],
           "history": [
             {"stage": "draft", "commit": "bb505bebcdd4901bca673499c9dc881bed0948ea", "record": "before"},
             {
@@ -340,7 +376,9 @@
               "source_line": 36,
               "statement": "两行首次人工反馈原文为「草鱼98元一公斤，梭边鱼98公元一斤，黑鱼98元一公斤」。2026-11-30 补充确认以表中记录为准。"
             },
-            {"stage": "registered_human_review", "source_line": 33, "record": "source.statement"}
+            {"stage": "registered_human_review", "source_line": 33, "record": "source.statement"},
+            {"stage": "local_visual_evidence", "observation_id": "original-photo-m01-fish", "record": "local_visual_observations"},
+            {"stage": "owner_final_transcription", "source_id": "owner-chat-r04-final", "record": "supplemental_sources"}
           ]
         },
         {
@@ -456,6 +494,7 @@
       },
       "original_category_names": [],
       "limitations": "酱牛肉选区确实只见「元」，金额为 null。锅的大小已核对，未覆盖套餐组成。",
+      "local_visual_observations": [],
       "records": [
         {
           "record_id": "M02-I02-R01",
@@ -995,6 +1034,7 @@
       },
       "original_category_names": ["本店招牌菜"],
       "limitations": "只核对列出的四道菜及其价格；分类原值只供对照。",
+      "local_visual_observations": [],
       "records": [
         {
           "record_id": "M03-I01-R01",
@@ -1370,6 +1410,7 @@
       },
       "original_category_names": ["特色主食", "碳烤荤菜"],
       "limitations": "15 元对应 5 串的报价保留为原档，未拆成单串。分类和其他区域未覆盖。",
+      "local_visual_observations": [],
       "records": [
         {
           "record_id": "M04-I01-R01",
@@ -1744,7 +1785,20 @@
         "shared_price_options": "selected_relation_confirmed"
       },
       "original_category_names": ["火锅类"],
-      "limitations": "猪脚火锅共享价已确认。牛肉火锅口味的实际印刷分隔符、三种口味是否共享 65 元/斤、是否有加料或加价均未确认。",
+      "limitations": "猪脚火锅共享价经人工确认。原图复查显示牛肉火锅的清汤、酸汤、麻辣同列一行，只有一个 65 元/斤的展示报价。印刷分隔符未逐字标注，加价和平台销售规则未覆盖。",
+      "local_visual_observations": [
+        {
+          "observation_id": "original-photo-m05-beef-line",
+          "source_type": "local_original_visual_check",
+          "record_ids": ["M05-I02-R02", "M05-I02-R03"],
+          "region_ids": ["r04", "r05", "r06"],
+          "dish_id": "d02",
+          "price_id": "p02",
+          "option_names": ["清汤", "酸汤", "麻辣"],
+          "local_visual_text": "65元/斤",
+          "association_scope": "single_printed_quote_for_same_menu_line"
+        }
+      ],
       "records": [
         {
           "record_id": "M05-I02-R01",
@@ -1908,10 +1962,11 @@
             "relations": {}
           },
           "after": {"dish_id": "d02", "name_prefix_options": ["清汤", "酸汤", "麻辣"]},
-          "pending": ["verbatim_separator", "shared_price_options", "base_add_ons", "extra_minor"],
+          "pending": ["verbatim_separator", "online_option_rules", "base_add_ons", "extra_minor"],
           "history": [
             {"stage": "draft", "commit": "bb505bebcdd4901bca673499c9dc881bed0948ea", "record": "before"},
-            {"stage": "registered_human_review", "source_line": 71, "record": "source.statement"}
+            {"stage": "registered_human_review", "source_line": 71, "record": "source.statement"},
+            {"stage": "local_visual_evidence", "observation_id": "original-photo-m05-beef-line", "record": "local_visual_observations"}
           ]
         },
         {
@@ -1986,7 +2041,8 @@
           "pending": [],
           "history": [
             {"stage": "draft", "commit": "bb505bebcdd4901bca673499c9dc881bed0948ea", "record": "before"},
-            {"stage": "registered_human_review", "source_line": 72, "record": "source.statement"}
+            {"stage": "registered_human_review", "source_line": 72, "record": "source.statement"},
+            {"stage": "local_visual_evidence", "observation_id": "original-photo-m05-beef-line", "record": "local_visual_observations"}
           ]
         },
         {
@@ -2189,6 +2245,7 @@
       },
       "original_category_names": ["主食", "特色菜"],
       "limitations": "反光处菜名采用人工确认值，草稿区域原文仍为 null。水饺币种来自人工给出的「元」，原草稿价格框仍仅记录 15、20。",
+      "local_visual_observations": [],
       "records": [
         {
           "record_id": "M07-I01-R01",
@@ -2703,6 +2760,7 @@
       },
       "original_category_names": [],
       "limitations": "只确认列出的四项及按份报价，其他手写区域未覆盖。",
+      "local_visual_observations": [],
       "records": [
         {
           "record_id": "M09-I01-R01",
@@ -3078,6 +3136,7 @@
       },
       "original_category_names": ["甜品 Dessert"],
       "limitations": "48、48、38 与三道菜的对应已确认。人民币仅来自本页人工默认，英文别名、分类文字和印刷币种标记未另外确认。",
+      "local_visual_observations": [],
       "records": [
         {
           "record_id": "M14-I01-R01",
@@ -3594,6 +3653,7 @@
       },
       "original_category_names": [],
       "limitations": "三个菜号保留为文字证据，不进入菜价结构。半只及整只报价各自保留。",
+      "local_visual_observations": [],
       "records": [
         {
           "record_id": "M16-I01-R01",
@@ -3921,6 +3981,7 @@
       },
       "original_category_names": ["主食"],
       "limitations": "10 元/半斤保持半斤报价，未改为按斤或按份。",
+      "local_visual_observations": [],
       "records": [
         {
           "record_id": "M17-I01-R01",
@@ -4209,6 +4270,7 @@
       },
       "original_category_names": ["快 餐 类"],
       "limitations": "四项菜价已确认，销售单位与计价单位没有新增证据，保留 null。",
+      "local_visual_observations": [],
       "records": [
         {
           "record_id": "M18-I02-R01",
@@ -4583,7 +4645,38 @@
         "shared_price_options": "not_reviewed"
       },
       "original_category_names": ["红鲟", "虾"],
-      "limitations": "虾栏第三行菜名及小、大报价已人工确认，仍缺像素框及现有区域 ID。人民币仅对本页登记的八个报价档人工默认；分类、加料及套餐组成未覆盖。",
+      "limitations": "虾栏第三行的菜名及两档价格已人工确认，已在复核层补录三个原图像素框。人民币仅对本页登记的八个报价档人工默认。分类、加料及套餐组成未覆盖。",
+      "local_visual_observations": [
+        {
+          "observation_id": "original-photo-m19-third-shrimp",
+          "source_type": "local_original_visual_check",
+          "record_ids": ["M19-I02-R03", "M19-I02-R04", "M19-I02-R06"],
+          "review_dish_id": "review-new-shrimp-03",
+          "coordinate_space": "original_pixel_top_left",
+          "review_regions": [
+            {
+              "review_region_id": "m19-review-name",
+              "region_type": "name",
+              "local_visual_text": "喼汁韭菜煎斑节虾",
+              "polygon": [[225, 374], [393, 374], [393, 399], [225, 399]]
+            },
+            {
+              "review_region_id": "m19-review-small",
+              "review_price_id": "review-new-shrimp-03-1",
+              "region_type": "price",
+              "local_visual_text": "369/小",
+              "polygon": [[422, 374], [482, 374], [482, 399], [422, 399]]
+            },
+            {
+              "review_region_id": "m19-review-large",
+              "review_price_id": "review-new-shrimp-03-2",
+              "region_type": "price",
+              "local_visual_text": "499/大",
+              "polygon": [[486, 374], [544, 374], [544, 399], [486, 399]]
+            }
+          ]
+        }
+      ],
       "records": [
         {
           "record_id": "M19-I02-R01",
@@ -4935,10 +5028,11 @@
             "spec_names": ["小", "大"],
             "dish_prices": ["review-new-shrimp-03-1", "review-new-shrimp-03-2"]
           },
-          "pending": ["name_and_price_regions_need_original_pixel_polygons"],
+          "pending": [],
           "history": [
             {"stage": "draft", "commit": "bb505bebcdd4901bca673499c9dc881bed0948ea", "record": "before"},
-            {"stage": "registered_human_review", "source_line": 135, "record": "source.statement"}
+            {"stage": "registered_human_review", "source_line": 135, "record": "source.statement"},
+            {"stage": "local_visual_evidence", "observation_id": "original-photo-m19-third-shrimp", "record": "local_visual_observations"}
           ]
         },
         {
@@ -4961,10 +5055,11 @@
             "polygon": null,
             "visual_anchor": "虾栏第三行"
           },
-          "pending": ["name_and_price_regions_need_original_pixel_polygons"],
+          "pending": [],
           "history": [
             {"stage": "draft", "commit": "bb505bebcdd4901bca673499c9dc881bed0948ea", "record": "before"},
-            {"stage": "registered_human_review", "source_line": 136, "record": "source.statement"}
+            {"stage": "registered_human_review", "source_line": 136, "record": "source.statement"},
+            {"stage": "local_visual_evidence", "observation_id": "original-photo-m19-third-shrimp", "record": "local_visual_observations"}
           ]
         },
         {
@@ -5497,7 +5592,8 @@
           "pending": ["printed_currency_marker"],
           "history": [
             {"stage": "draft", "commit": "bb505bebcdd4901bca673499c9dc881bed0948ea", "record": "before"},
-            {"stage": "registered_human_review", "source_line": 138, "record": "source.statement"}
+            {"stage": "registered_human_review", "source_line": 138, "record": "source.statement"},
+            {"stage": "local_visual_evidence", "observation_id": "original-photo-m19-third-shrimp", "record": "local_visual_observations"}
           ]
         }
       ]
