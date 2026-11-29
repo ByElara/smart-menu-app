@@ -7,7 +7,7 @@
 帮助小餐馆商家将实体菜单图片转成可校对的中央菜品和规格，后续按商家确认的配置发布到美团外卖。产品当前为 **V1.0，Android only**。四个归档 APK 的 Android `versionName=0.1.0`、`versionCode=1`，各轮由 Git 提交、标签和文件 SHA-256 区分。
 
 - 当前研发基线是第四阶段第三轮「菜单识别与人工校对」。源码检查点为 [`9f2858b`](https://github.com/ByElara/smart-menu-app/commit/9f2858b)，交付记录提交为 [`312c189`](https://github.com/ByElara/smart-menu-app/commit/312c189)。
-- 第五阶段第一轮「人工复核结果结构化」已完成 12 张候选图的选区对照和结构校验，交付待审核。[逐图对照报告](docs/testing/gold-standard-v0.1/manual-review-reconciliation-v0.1.md)
+- 第五阶段第一轮「人工复核结果结构化」已完成 12 张候选图的选区对照和结构校验，[PR #5](https://github.com/ByElara/smart-menu-app/pull/5) 已同步最新 `main`，交付待审核。[逐图对照报告](docs/testing/gold-standard-v0.1/manual-review-reconciliation-v0.1.md)
 - 仓库完整性审计已完成。[PR #1](https://github.com/ByElara/smart-menu-app/pull/1) 于 2026-11-28 合并至 `main`，Merge Commit 为 [`4ba620396a08841f9b566e1eb28bd2bac1310cb1`](https://github.com/ByElara/smart-menu-app/commit/4ba620396a08841f9b566e1eb28bd2bac1310cb1)。
 - [Menu Schema V1.0](docs/data/menu-schema-v1.0.md) 对应 PostgreSQL 与 Flyway V1–V7。V7 为识别任务及人工校对。PostgreSQL 17.12 的历史演示库记录显示 V1–V7 已从空库执行。当前生产数据库状态待核实。[迁移 SQL](backend/src/main/resources/db/migration/) · [识别验收记录](docs/engineering/13-ai-menu-recognition-and-review.md)
 
@@ -44,6 +44,8 @@
 
 ## 待审批、已知边界与下一步
 
+- 真实菜单清点 v0.1 已通过 [PR #3](https://github.com/ByElara/smart-menu-app/pull/3) 合并。21 个编号样本目录共 37 张原图，按文件字节去重为 35 张，排除已确认近重复后为 34 张。全部图片仍在本地，来源及使用授权待确认。[清点报告](docs/testing/menu-dataset-inventory-v0.1.md) · [逐图清单](docs/testing/menu-dataset-inventory-v0.1.csv)
+- 人工标准测试集 v0.1 的 12 张图选区预标注已通过 [PR #4](https://github.com/ByElara/smart-menu-app/pull/4) 合并。原始草稿保留 112 个文字区域和 49 个价格候选。授权台账覆盖 37 张，云 OCR 发送许可均未开通。[标注规范](docs/testing/menu-gold-standard-annotation-v0.1.md) · [草稿和核验](docs/testing/gold-standard-v0.1/README.md) · [授权登记](docs/testing/dataset-permission-ledger.csv)
 - 等待项目负责人确认 OCR 服务商、预算、可用样本和授权范围。批准后再用有权样本评估中文小字、多栏、价格单位、折行及现场拍摄质量，并分别记录字符识别和配对指标。
 - Gold Standard V0.1 本轮选区追问已收齐。整页未覆盖内容和云 OCR 使用授权分别管理。
 - 校对页在设备已有原图时支持预览，远端补图、坐标叠加、批量分类、同名合并和校对页手动新增待完善。真机和更多 Android 版本待复验。

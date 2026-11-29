@@ -1,0 +1,594 @@
+{
+  "format_version": "0.1",
+  "annotation_status": "draft",
+  "verification_status": "unverified",
+  "scope": "partial",
+  "image": {
+    "image_id": "M19-I02",
+    "sample_group_id": "SG-19",
+    "source_type": "camera_style",
+    "quality_flags": [
+      "菜单裁边",
+      "光照不均",
+      "透视倾斜",
+      "水印"
+    ],
+    "permission_status": "pending",
+    "cloud_ocr_allowed": false,
+    "sha256": "039bbf85945cd9a083e032d69fb70a1e00041365dec316f86d33e0840c3a644a",
+    "width_px": 1280,
+    "height_px": 1706,
+    "coordinate_space": "original_pixel_top_left",
+    "content_group_id": "RC-03",
+    "related_image_ids": [
+      "M19-I01",
+      "M19-I03"
+    ],
+    "split": null
+  },
+  "regions": [
+    {
+      "region_id": "r01",
+      "region_type": "other",
+      "raw_text": "虾",
+      "polygon": [
+        [
+          228,
+          180
+        ],
+        [
+          268,
+          180
+        ],
+        [
+          268,
+          206
+        ],
+        [
+          228,
+          206
+        ]
+      ],
+      "reading_order": 1,
+      "legibility": "legible",
+      "confidence": null,
+      "field_status": "draft"
+    },
+    {
+      "region_id": "r02",
+      "region_type": "name",
+      "raw_text": "白灼斑节虾",
+      "polygon": [
+        [
+          226,
+          246
+        ],
+        [
+          337,
+          246
+        ],
+        [
+          337,
+          274
+        ],
+        [
+          226,
+          274
+        ]
+      ],
+      "reading_order": 2,
+      "legibility": "legible",
+      "confidence": null,
+      "field_status": "needs_review"
+    },
+    {
+      "region_id": "r03",
+      "region_type": "price",
+      "raw_text": "369/小",
+      "polygon": [
+        [
+          421,
+          246
+        ],
+        [
+          481,
+          246
+        ],
+        [
+          481,
+          277
+        ],
+        [
+          421,
+          277
+        ]
+      ],
+      "reading_order": 3,
+      "legibility": "legible",
+      "confidence": null,
+      "field_status": "needs_review"
+    },
+    {
+      "region_id": "r04",
+      "region_type": "price",
+      "raw_text": "499/大",
+      "polygon": [
+        [
+          482,
+          246
+        ],
+        [
+          546,
+          246
+        ],
+        [
+          546,
+          277
+        ],
+        [
+          482,
+          277
+        ]
+      ],
+      "reading_order": 4,
+      "legibility": "legible",
+      "confidence": null,
+      "field_status": "needs_review"
+    },
+    {
+      "region_id": "r05",
+      "region_type": "name",
+      "raw_text": "酱油水斑节虾",
+      "polygon": [
+        [
+          225,
+          310
+        ],
+        [
+          355,
+          310
+        ],
+        [
+          355,
+          336
+        ],
+        [
+          225,
+          336
+        ]
+      ],
+      "reading_order": 5,
+      "legibility": "legible",
+      "confidence": null,
+      "field_status": "needs_review"
+    },
+    {
+      "region_id": "r06",
+      "region_type": "price",
+      "raw_text": "369/小",
+      "polygon": [
+        [
+          421,
+          308
+        ],
+        [
+          481,
+          308
+        ],
+        [
+          481,
+          339
+        ],
+        [
+          421,
+          339
+        ]
+      ],
+      "reading_order": 6,
+      "legibility": "legible",
+      "confidence": null,
+      "field_status": "needs_review"
+    },
+    {
+      "region_id": "r07",
+      "region_type": "price",
+      "raw_text": "499/大",
+      "polygon": [
+        [
+          482,
+          308
+        ],
+        [
+          546,
+          308
+        ],
+        [
+          546,
+          339
+        ],
+        [
+          482,
+          339
+        ]
+      ],
+      "reading_order": 7,
+      "legibility": "legible",
+      "confidence": null,
+      "field_status": "needs_review"
+    },
+    {
+      "region_id": "r08",
+      "region_type": "other",
+      "raw_text": "红鲟",
+      "polygon": [
+        [
+          615,
+          184
+        ],
+        [
+          675,
+          184
+        ],
+        [
+          675,
+          216
+        ],
+        [
+          615,
+          216
+        ]
+      ],
+      "reading_order": 8,
+      "legibility": "legible",
+      "confidence": null,
+      "field_status": "draft"
+    },
+    {
+      "region_id": "r09",
+      "region_type": "name",
+      "raw_text": "同安米血烧漳港红鲟",
+      "polygon": [
+        [
+          615,
+          254
+        ],
+        [
+          794,
+          254
+        ],
+        [
+          794,
+          284
+        ],
+        [
+          615,
+          284
+        ]
+      ],
+      "reading_order": 9,
+      "legibility": "legible",
+      "confidence": null,
+      "field_status": "needs_review"
+    },
+    {
+      "region_id": "r10",
+      "region_type": "price",
+      "raw_text": "329/只",
+      "polygon": [
+        [
+          803,
+          263
+        ],
+        [
+          853,
+          263
+        ],
+        [
+          853,
+          293
+        ],
+        [
+          803,
+          293
+        ]
+      ],
+      "reading_order": 10,
+      "legibility": "legible",
+      "confidence": null,
+      "field_status": "needs_review"
+    },
+    {
+      "region_id": "r11",
+      "region_type": "price",
+      "raw_text": "629/2只",
+      "polygon": [
+        [
+          856,
+          264
+        ],
+        [
+          918,
+          264
+        ],
+        [
+          918,
+          293
+        ],
+        [
+          856,
+          293
+        ]
+      ],
+      "reading_order": 11,
+      "legibility": "legible",
+      "confidence": null,
+      "field_status": "needs_review"
+    }
+  ],
+  "dishes": [
+    {
+      "dish_id": "d01",
+      "name": "白灼斑节虾",
+      "category_name": "虾",
+      "name_region_id": "r02",
+      "category_region_id": "r01",
+      "pricing_method": "variant",
+      "price_missing": false,
+      "is_free": null,
+      "has_multiple_prices": true,
+      "field_status": "needs_review"
+    },
+    {
+      "dish_id": "d02",
+      "name": "酱油水斑节虾",
+      "category_name": "虾",
+      "name_region_id": "r05",
+      "category_region_id": "r01",
+      "pricing_method": "variant",
+      "price_missing": false,
+      "is_free": null,
+      "has_multiple_prices": true,
+      "field_status": "needs_review"
+    },
+    {
+      "dish_id": "d03",
+      "name": "同安米血烧漳港红鲟",
+      "category_name": "红鲟",
+      "name_region_id": "r09",
+      "category_region_id": "r08",
+      "pricing_method": "variant",
+      "price_missing": false,
+      "is_free": null,
+      "has_multiple_prices": true,
+      "field_status": "needs_review"
+    }
+  ],
+  "specs": [
+    {
+      "spec_id": "s01",
+      "name": "小",
+      "role": "variant",
+      "spec_region_id": "r03",
+      "price_id": "p01",
+      "extra_minor": null,
+      "field_status": "draft"
+    },
+    {
+      "spec_id": "s02",
+      "name": "大",
+      "role": "variant",
+      "spec_region_id": "r04",
+      "price_id": "p02",
+      "extra_minor": null,
+      "field_status": "draft"
+    },
+    {
+      "spec_id": "s03",
+      "name": "小",
+      "role": "variant",
+      "spec_region_id": "r06",
+      "price_id": "p03",
+      "extra_minor": null,
+      "field_status": "draft"
+    },
+    {
+      "spec_id": "s04",
+      "name": "大",
+      "role": "variant",
+      "spec_region_id": "r07",
+      "price_id": "p04",
+      "extra_minor": null,
+      "field_status": "draft"
+    },
+    {
+      "spec_id": "s05",
+      "name": "只",
+      "role": "variant",
+      "spec_region_id": "r10",
+      "price_id": "p05",
+      "extra_minor": null,
+      "field_status": "draft"
+    },
+    {
+      "spec_id": "s06",
+      "name": "2只",
+      "role": "variant",
+      "spec_region_id": "r11",
+      "price_id": "p06",
+      "extra_minor": null,
+      "field_status": "draft"
+    }
+  ],
+  "prices": [
+    {
+      "price_id": "p01",
+      "price_region_id": "r03",
+      "raw_text": "369/小",
+      "displayed_number": "369",
+      "amount_minor": null,
+      "currency": null,
+      "sales_unit": null,
+      "billing_unit": "小",
+      "pricing_method": "variant",
+      "pricing_quantity": null,
+      "pricing_quantity_unit": null,
+      "price_status": "currency_unknown",
+      "is_free": null,
+      "field_status": "needs_review"
+    },
+    {
+      "price_id": "p02",
+      "price_region_id": "r04",
+      "raw_text": "499/大",
+      "displayed_number": "499",
+      "amount_minor": null,
+      "currency": null,
+      "sales_unit": null,
+      "billing_unit": "大",
+      "pricing_method": "variant",
+      "pricing_quantity": null,
+      "pricing_quantity_unit": null,
+      "price_status": "currency_unknown",
+      "is_free": null,
+      "field_status": "needs_review"
+    },
+    {
+      "price_id": "p03",
+      "price_region_id": "r06",
+      "raw_text": "369/小",
+      "displayed_number": "369",
+      "amount_minor": null,
+      "currency": null,
+      "sales_unit": null,
+      "billing_unit": "小",
+      "pricing_method": "variant",
+      "pricing_quantity": null,
+      "pricing_quantity_unit": null,
+      "price_status": "currency_unknown",
+      "is_free": null,
+      "field_status": "needs_review"
+    },
+    {
+      "price_id": "p04",
+      "price_region_id": "r07",
+      "raw_text": "499/大",
+      "displayed_number": "499",
+      "amount_minor": null,
+      "currency": null,
+      "sales_unit": null,
+      "billing_unit": "大",
+      "pricing_method": "variant",
+      "pricing_quantity": null,
+      "pricing_quantity_unit": null,
+      "price_status": "currency_unknown",
+      "is_free": null,
+      "field_status": "needs_review"
+    },
+    {
+      "price_id": "p05",
+      "price_region_id": "r10",
+      "raw_text": "329/只",
+      "displayed_number": "329",
+      "amount_minor": null,
+      "currency": null,
+      "sales_unit": "只",
+      "billing_unit": "只",
+      "pricing_method": "variant",
+      "pricing_quantity": "1",
+      "pricing_quantity_unit": "只",
+      "price_status": "currency_unknown",
+      "is_free": null,
+      "field_status": "needs_review"
+    },
+    {
+      "price_id": "p06",
+      "price_region_id": "r11",
+      "raw_text": "629/2只",
+      "displayed_number": "629",
+      "amount_minor": null,
+      "currency": null,
+      "sales_unit": "只",
+      "billing_unit": "2只",
+      "pricing_method": "variant",
+      "pricing_quantity": "2",
+      "pricing_quantity_unit": "只",
+      "price_status": "currency_unknown",
+      "is_free": null,
+      "field_status": "needs_review"
+    }
+  ],
+  "relations": {
+    "dish_prices": [
+      {
+        "dish_id": "d01",
+        "price_id": "p01",
+        "field_status": "draft"
+      },
+      {
+        "dish_id": "d01",
+        "price_id": "p02",
+        "field_status": "draft"
+      },
+      {
+        "dish_id": "d02",
+        "price_id": "p03",
+        "field_status": "draft"
+      },
+      {
+        "dish_id": "d02",
+        "price_id": "p04",
+        "field_status": "draft"
+      },
+      {
+        "dish_id": "d03",
+        "price_id": "p05",
+        "field_status": "draft"
+      },
+      {
+        "dish_id": "d03",
+        "price_id": "p06",
+        "field_status": "draft"
+      }
+    ],
+    "dish_specs": [
+      {
+        "dish_id": "d01",
+        "spec_id": "s01",
+        "field_status": "draft"
+      },
+      {
+        "dish_id": "d01",
+        "spec_id": "s02",
+        "field_status": "draft"
+      },
+      {
+        "dish_id": "d02",
+        "spec_id": "s03",
+        "field_status": "draft"
+      },
+      {
+        "dish_id": "d02",
+        "spec_id": "s04",
+        "field_status": "draft"
+      },
+      {
+        "dish_id": "d03",
+        "spec_id": "s05",
+        "field_status": "draft"
+      },
+      {
+        "dish_id": "d03",
+        "spec_id": "s06",
+        "field_status": "draft"
+      }
+    ],
+    "combo_components": [],
+    "base_add_ons": [],
+    "shared_price_options": [],
+    "name_aliases": []
+  },
+  "review_notes": [
+    "RC-03 折页片段存在跨页重叠，未来按组切分。",
+    "大小档和一只、两只均为可辨的规格，金额未标币种。"
+  ]
+}

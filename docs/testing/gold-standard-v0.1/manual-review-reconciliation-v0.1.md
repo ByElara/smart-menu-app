@@ -5,7 +5,7 @@
 ## 来源与归档
 
 - 原始复核表是本地 UTF-8 Markdown 文件 `.deps/gold-standard-review-v0.1/final-review-checklist.md`。复核结论来自表内逐图记录。复核人签名栏为空。逐项记录保留源行号、原话和文件 SHA-256 `f9b0dfe842e6ae4db6aaf06bac5e96df66654ef4a9214e8d64b7963d5242b24e`，便于在本地重查。
-- GitHub 的 `main` 和 PR #3/#4 对应树未找到该复核表。以 `main` 的 `5ed135070281ff9cecb37c591f2e2bfb706ad6d4` 建立独立分支，引用 [PR #3 清点清单](https://github.com/ByElara/smart-menu-app/blob/109cbae91af009c78057177c0723fa3e35f1b26c/docs/testing/menu-dataset-inventory-v0.1.csv)、[PR #4 原始草稿](https://github.com/ByElara/smart-menu-app/tree/bb505bebcdd4901bca673499c9dc881bed0948ea/docs/testing/gold-standard-v0.1)、[标注规范](https://github.com/ByElara/smart-menu-app/blob/bb505bebcdd4901bca673499c9dc881bed0948ea/docs/testing/menu-gold-standard-annotation-v0.1.md) 与 [Menu Schema V1.0](../../data/menu-schema-v1.0.md)。PR #3/#4 审核通过的负责人反馈已收到，结构化时两份 PR 尚未合并。
+- 原始复核表保存在本地。结构化工作从 `main` 的 `5ed1350` 开始，证据继续使用 [PR #3 清点清单](https://github.com/ByElara/smart-menu-app/blob/109cbae91af009c78057177c0723fa3e35f1b26c/docs/testing/menu-dataset-inventory-v0.1.csv)、[PR #4 原始草稿](https://github.com/ByElara/smart-menu-app/tree/bb505bebcdd4901bca673499c9dc881bed0948ea/docs/testing/gold-standard-v0.1)、[标注规范](https://github.com/ByElara/smart-menu-app/blob/bb505bebcdd4901bca673499c9dc881bed0948ea/docs/testing/menu-gold-standard-annotation-v0.1.md)和 [Menu Schema V1.0](../../data/menu-schema-v1.0.md)的固定版本。负责人审核通过的 PR #3 和 PR #4 已分别以 [`44db25e`](https://github.com/ByElara/smart-menu-app/commit/44db25ed085a9d921efe21bcadc71e21906cbf1e) 和 [`f66f883`](https://github.com/ByElara/smart-menu-app/commit/f66f883b27dcab7848773af9c386510806092490) 合并。PR #5 已同步该 `main`。
 - 逐项结果见 [结构化复核 JSON](manual-review-reconciliation-v0.1.json)。共 52 项，确认正确 42 项，指定修订 9 项，选区确认缺失 1 项。数字统计的是复核表条目数。条目内部还有未确认字段，见各图的待确认事项。
 
 ## 数据口径
@@ -181,3 +181,9 @@
 - 12 个本地原件重新计算 SHA-256，与固定提交的清点 CSV、原始 JSON 及本地复核清单逐项一致。原图尺寸、格式、字节数和 JPEG 文件可读性全部通过。
 - 结构化 JSON 严格解析。52 个原表复核条目可追溯到复核表行号。原草稿实体引用、最终人工确认来源、复核层区域和价格引用均通过检查。
 - 第一轮选区复核的追问已收齐。第 1 页 `r04` 草鱼按负责人最终确认转录为 98 元/公斤，先前视觉读数疑似 85 保留在历史中。第 5 页已记录三口味同一展示报价，第 12 页已补录菜名与两档价格的原图范围。其余未覆盖区域、分类、别名、套餐与加料保留未验证状态。
+
+## 后续 Gold Standard 建设要求
+
+- **完整原始价格文字**按原图价格区域逐字转录，保留币种符号、单位、数量、斜线、大小规格和同一行的多档报价。保留原图 SHA-256 与区域引用。仅能辨认数字或部分文字时，记录可见部分和缺失范围，完整字串保持待确认。
+- **标准化金额**单独记录整数分、币种、计价单位和规格关系，并附确认来源。原图的 `65元/斤` 可对应 6500 分、CNY、按斤。原图只写 `369/小` 时，保留该字串，币种仅在有明示证据或人工确认规则时归一。
+- 验收时分别检查原文转录与金额归一。保留两者的证据和修订记录，金额已确认的条目仍可保留完整原文待确认。本轮沿用现有字段与标注状态。
