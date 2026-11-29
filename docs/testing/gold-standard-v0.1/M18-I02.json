@@ -1,0 +1,424 @@
+{
+  "format_version": "0.1",
+  "annotation_status": "draft",
+  "verification_status": "unverified",
+  "scope": "partial",
+  "image": {
+    "image_id": "M18-I02",
+    "sample_group_id": "SG-18",
+    "source_type": "camera_style",
+    "quality_flags": [
+      "透视倾斜",
+      "反光",
+      "水印",
+      "小字密集",
+      "复杂背景"
+    ],
+    "permission_status": "pending",
+    "cloud_ocr_allowed": false,
+    "sha256": "c532b924b7e4063ee216dc807351870fb20966521c256305116e7dc6be0000ad",
+    "width_px": 1706,
+    "height_px": 1280,
+    "coordinate_space": "original_pixel_top_left",
+    "content_group_id": null,
+    "related_image_ids": [
+      "M18-I01"
+    ],
+    "split": null
+  },
+  "regions": [
+    {
+      "region_id": "r01",
+      "region_type": "other",
+      "raw_text": "快 餐 类",
+      "polygon": [
+        [
+          691,
+          134
+        ],
+        [
+          917,
+          134
+        ],
+        [
+          917,
+          184
+        ],
+        [
+          691,
+          184
+        ]
+      ],
+      "reading_order": 1,
+      "legibility": "legible",
+      "confidence": null,
+      "field_status": "draft"
+    },
+    {
+      "region_id": "r02",
+      "region_type": "name",
+      "raw_text": "空 心 菜",
+      "polygon": [
+        [
+          62,
+          229
+        ],
+        [
+          177,
+          229
+        ],
+        [
+          177,
+          263
+        ],
+        [
+          62,
+          263
+        ]
+      ],
+      "reading_order": 2,
+      "legibility": "legible",
+      "confidence": null,
+      "field_status": "draft"
+    },
+    {
+      "region_id": "r03",
+      "region_type": "price",
+      "raw_text": "9元",
+      "polygon": [
+        [
+          261,
+          221
+        ],
+        [
+          307,
+          221
+        ],
+        [
+          307,
+          251
+        ],
+        [
+          261,
+          251
+        ]
+      ],
+      "reading_order": 3,
+      "legibility": "legible",
+      "confidence": null,
+      "field_status": "draft"
+    },
+    {
+      "region_id": "r04",
+      "region_type": "name",
+      "raw_text": "红 薯 叶",
+      "polygon": [
+        [
+          59,
+          272
+        ],
+        [
+          175,
+          272
+        ],
+        [
+          175,
+          303
+        ],
+        [
+          59,
+          303
+        ]
+      ],
+      "reading_order": 4,
+      "legibility": "legible",
+      "confidence": null,
+      "field_status": "draft"
+    },
+    {
+      "region_id": "r05",
+      "region_type": "price",
+      "raw_text": "9元",
+      "polygon": [
+        [
+          260,
+          260
+        ],
+        [
+          307,
+          260
+        ],
+        [
+          307,
+          292
+        ],
+        [
+          260,
+          292
+        ]
+      ],
+      "reading_order": 5,
+      "legibility": "legible",
+      "confidence": null,
+      "field_status": "draft"
+    },
+    {
+      "region_id": "r06",
+      "region_type": "name",
+      "raw_text": "酸辣大白菜",
+      "polygon": [
+        [
+          56,
+          312
+        ],
+        [
+          200,
+          312
+        ],
+        [
+          200,
+          346
+        ],
+        [
+          56,
+          346
+        ]
+      ],
+      "reading_order": 6,
+      "legibility": "legible",
+      "confidence": null,
+      "field_status": "draft"
+    },
+    {
+      "region_id": "r07",
+      "region_type": "price",
+      "raw_text": "9元",
+      "polygon": [
+        [
+          260,
+          302
+        ],
+        [
+          307,
+          302
+        ],
+        [
+          307,
+          333
+        ],
+        [
+          260,
+          333
+        ]
+      ],
+      "reading_order": 7,
+      "legibility": "legible",
+      "confidence": null,
+      "field_status": "draft"
+    },
+    {
+      "region_id": "r08",
+      "region_type": "name",
+      "raw_text": "香 菇 炒 肉",
+      "polygon": [
+        [
+          348,
+          216
+        ],
+        [
+          480,
+          216
+        ],
+        [
+          480,
+          248
+        ],
+        [
+          348,
+          248
+        ]
+      ],
+      "reading_order": 8,
+      "legibility": "legible",
+      "confidence": null,
+      "field_status": "draft"
+    },
+    {
+      "region_id": "r09",
+      "region_type": "price",
+      "raw_text": "13元",
+      "polygon": [
+        [
+          563,
+          209
+        ],
+        [
+          622,
+          209
+        ],
+        [
+          622,
+          239
+        ],
+        [
+          563,
+          239
+        ]
+      ],
+      "reading_order": 9,
+      "legibility": "legible",
+      "confidence": null,
+      "field_status": "draft"
+    }
+  ],
+  "dishes": [
+    {
+      "dish_id": "d01",
+      "name": "空心菜",
+      "category_name": "快 餐 类",
+      "name_region_id": "r02",
+      "category_region_id": "r01",
+      "pricing_method": "fixed",
+      "price_missing": false,
+      "is_free": false,
+      "has_multiple_prices": false,
+      "field_status": "draft"
+    },
+    {
+      "dish_id": "d02",
+      "name": "红薯叶",
+      "category_name": "快 餐 类",
+      "name_region_id": "r04",
+      "category_region_id": "r01",
+      "pricing_method": "fixed",
+      "price_missing": false,
+      "is_free": false,
+      "has_multiple_prices": false,
+      "field_status": "draft"
+    },
+    {
+      "dish_id": "d03",
+      "name": "酸辣大白菜",
+      "category_name": "快 餐 类",
+      "name_region_id": "r06",
+      "category_region_id": "r01",
+      "pricing_method": "fixed",
+      "price_missing": false,
+      "is_free": false,
+      "has_multiple_prices": false,
+      "field_status": "draft"
+    },
+    {
+      "dish_id": "d04",
+      "name": "香菇炒肉",
+      "category_name": "快 餐 类",
+      "name_region_id": "r08",
+      "category_region_id": "r01",
+      "pricing_method": "fixed",
+      "price_missing": false,
+      "is_free": false,
+      "has_multiple_prices": false,
+      "field_status": "draft"
+    }
+  ],
+  "specs": [],
+  "prices": [
+    {
+      "price_id": "p01",
+      "price_region_id": "r03",
+      "raw_text": "9元",
+      "displayed_number": "9",
+      "amount_minor": 900,
+      "currency": "CNY",
+      "sales_unit": null,
+      "billing_unit": null,
+      "pricing_method": "fixed",
+      "pricing_quantity": null,
+      "pricing_quantity_unit": null,
+      "price_status": "shown",
+      "is_free": false,
+      "field_status": "draft"
+    },
+    {
+      "price_id": "p02",
+      "price_region_id": "r05",
+      "raw_text": "9元",
+      "displayed_number": "9",
+      "amount_minor": 900,
+      "currency": "CNY",
+      "sales_unit": null,
+      "billing_unit": null,
+      "pricing_method": "fixed",
+      "pricing_quantity": null,
+      "pricing_quantity_unit": null,
+      "price_status": "shown",
+      "is_free": false,
+      "field_status": "draft"
+    },
+    {
+      "price_id": "p03",
+      "price_region_id": "r07",
+      "raw_text": "9元",
+      "displayed_number": "9",
+      "amount_minor": 900,
+      "currency": "CNY",
+      "sales_unit": null,
+      "billing_unit": null,
+      "pricing_method": "fixed",
+      "pricing_quantity": null,
+      "pricing_quantity_unit": null,
+      "price_status": "shown",
+      "is_free": false,
+      "field_status": "draft"
+    },
+    {
+      "price_id": "p04",
+      "price_region_id": "r09",
+      "raw_text": "13元",
+      "displayed_number": "13",
+      "amount_minor": 1300,
+      "currency": "CNY",
+      "sales_unit": null,
+      "billing_unit": null,
+      "pricing_method": "fixed",
+      "pricing_quantity": null,
+      "pricing_quantity_unit": null,
+      "price_status": "shown",
+      "is_free": false,
+      "field_status": "draft"
+    }
+  ],
+  "relations": {
+    "dish_prices": [
+      {
+        "dish_id": "d01",
+        "price_id": "p01",
+        "field_status": "draft"
+      },
+      {
+        "dish_id": "d02",
+        "price_id": "p02",
+        "field_status": "draft"
+      },
+      {
+        "dish_id": "d03",
+        "price_id": "p03",
+        "field_status": "draft"
+      },
+      {
+        "dish_id": "d04",
+        "price_id": "p04",
+        "field_status": "draft"
+      }
+    ],
+    "dish_specs": [],
+    "combo_components": [],
+    "base_add_ons": [],
+    "shared_price_options": [],
+    "name_aliases": []
+  },
+  "review_notes": [
+    "点线是菜名和价格的视觉引导，不转录进菜品命名。",
+    "字间有印刷空隙。"
+  ]
+}

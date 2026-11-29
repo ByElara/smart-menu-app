@@ -1,0 +1,379 @@
+{
+  "format_version": "0.1",
+  "annotation_status": "draft",
+  "verification_status": "unverified",
+  "scope": "partial",
+  "image": {
+    "image_id": "M16-I01",
+    "sample_group_id": "SG-16",
+    "source_type": "camera_style",
+    "quality_flags": [
+      "页弯曲",
+      "透视倾斜",
+      "小字密集",
+      "水印"
+    ],
+    "permission_status": "pending",
+    "cloud_ocr_allowed": false,
+    "sha256": "c257265aadbdbee834d7001d3fc700906c4f3b9d94231d31e33e7a1c8f4bff62",
+    "width_px": 1285,
+    "height_px": 1280,
+    "coordinate_space": "original_pixel_top_left",
+    "content_group_id": null,
+    "related_image_ids": [],
+    "split": null
+  },
+  "regions": [
+    {
+      "region_id": "r01",
+      "region_type": "other",
+      "raw_text": "1001",
+      "polygon": [
+        [
+          72,
+          237
+        ],
+        [
+          116,
+          237
+        ],
+        [
+          116,
+          252
+        ],
+        [
+          72,
+          252
+        ]
+      ],
+      "reading_order": 1,
+      "legibility": "legible",
+      "confidence": null,
+      "field_status": "draft"
+    },
+    {
+      "region_id": "r02",
+      "region_type": "name",
+      "raw_text": "招牌烧鹅皇",
+      "polygon": [
+        [
+          69,
+          258
+        ],
+        [
+          165,
+          258
+        ],
+        [
+          165,
+          281
+        ],
+        [
+          69,
+          281
+        ]
+      ],
+      "reading_order": 2,
+      "legibility": "legible",
+      "confidence": null,
+      "field_status": "draft"
+    },
+    {
+      "region_id": "r03",
+      "region_type": "price",
+      "raw_text": "68元/例",
+      "polygon": [
+        [
+          70,
+          279
+        ],
+        [
+          131,
+          279
+        ],
+        [
+          131,
+          300
+        ],
+        [
+          70,
+          300
+        ]
+      ],
+      "reading_order": 3,
+      "legibility": "legible",
+      "confidence": null,
+      "field_status": "draft"
+    },
+    {
+      "region_id": "r04",
+      "region_type": "name",
+      "raw_text": "红葱头淋走地鸡",
+      "polygon": [
+        [
+          263,
+          236
+        ],
+        [
+          400,
+          236
+        ],
+        [
+          400,
+          261
+        ],
+        [
+          263,
+          261
+        ]
+      ],
+      "reading_order": 4,
+      "legibility": "legible",
+      "confidence": null,
+      "field_status": "draft"
+    },
+    {
+      "region_id": "r05",
+      "region_type": "other",
+      "raw_text": "1024",
+      "polygon": [
+        [
+          264,
+          260
+        ],
+        [
+          305,
+          260
+        ],
+        [
+          305,
+          280
+        ],
+        [
+          264,
+          280
+        ]
+      ],
+      "reading_order": 5,
+      "legibility": "legible",
+      "confidence": null,
+      "field_status": "draft"
+    },
+    {
+      "region_id": "r06",
+      "region_type": "price",
+      "raw_text": "69元/半只",
+      "polygon": [
+        [
+          309,
+          260
+        ],
+        [
+          384,
+          260
+        ],
+        [
+          384,
+          282
+        ],
+        [
+          309,
+          282
+        ]
+      ],
+      "reading_order": 6,
+      "legibility": "legible",
+      "confidence": null,
+      "field_status": "draft"
+    },
+    {
+      "region_id": "r07",
+      "region_type": "other",
+      "raw_text": "1025",
+      "polygon": [
+        [
+          264,
+          280
+        ],
+        [
+          305,
+          280
+        ],
+        [
+          305,
+          302
+        ],
+        [
+          264,
+          302
+        ]
+      ],
+      "reading_order": 7,
+      "legibility": "legible",
+      "confidence": null,
+      "field_status": "draft"
+    },
+    {
+      "region_id": "r08",
+      "region_type": "price",
+      "raw_text": "138元/只",
+      "polygon": [
+        [
+          308,
+          282
+        ],
+        [
+          384,
+          282
+        ],
+        [
+          384,
+          303
+        ],
+        [
+          308,
+          303
+        ]
+      ],
+      "reading_order": 8,
+      "legibility": "legible",
+      "confidence": null,
+      "field_status": "draft"
+    }
+  ],
+  "dishes": [
+    {
+      "dish_id": "d01",
+      "name": "招牌烧鹅皇",
+      "category_name": null,
+      "name_region_id": "r02",
+      "category_region_id": null,
+      "pricing_method": "fixed",
+      "price_missing": false,
+      "is_free": false,
+      "has_multiple_prices": false,
+      "field_status": "draft"
+    },
+    {
+      "dish_id": "d02",
+      "name": "红葱头淋走地鸡",
+      "category_name": null,
+      "name_region_id": "r04",
+      "category_region_id": null,
+      "pricing_method": "variant",
+      "price_missing": false,
+      "is_free": false,
+      "has_multiple_prices": true,
+      "field_status": "draft"
+    }
+  ],
+  "specs": [
+    {
+      "spec_id": "s01",
+      "name": "半只",
+      "role": "variant",
+      "spec_region_id": "r06",
+      "price_id": "p02",
+      "extra_minor": null,
+      "field_status": "draft"
+    },
+    {
+      "spec_id": "s02",
+      "name": "只",
+      "role": "variant",
+      "spec_region_id": "r08",
+      "price_id": "p03",
+      "extra_minor": null,
+      "field_status": "draft"
+    }
+  ],
+  "prices": [
+    {
+      "price_id": "p01",
+      "price_region_id": "r03",
+      "raw_text": "68元/例",
+      "displayed_number": "68",
+      "amount_minor": 6800,
+      "currency": "CNY",
+      "sales_unit": "例",
+      "billing_unit": "例",
+      "pricing_method": "fixed",
+      "pricing_quantity": "1",
+      "pricing_quantity_unit": "例",
+      "price_status": "shown",
+      "is_free": false,
+      "field_status": "draft"
+    },
+    {
+      "price_id": "p02",
+      "price_region_id": "r06",
+      "raw_text": "69元/半只",
+      "displayed_number": "69",
+      "amount_minor": 6900,
+      "currency": "CNY",
+      "sales_unit": "只",
+      "billing_unit": "半只",
+      "pricing_method": "variant",
+      "pricing_quantity": "0.5",
+      "pricing_quantity_unit": "只",
+      "price_status": "shown",
+      "is_free": false,
+      "field_status": "draft"
+    },
+    {
+      "price_id": "p03",
+      "price_region_id": "r08",
+      "raw_text": "138元/只",
+      "displayed_number": "138",
+      "amount_minor": 13800,
+      "currency": "CNY",
+      "sales_unit": "只",
+      "billing_unit": "只",
+      "pricing_method": "variant",
+      "pricing_quantity": "1",
+      "pricing_quantity_unit": "只",
+      "price_status": "shown",
+      "is_free": false,
+      "field_status": "draft"
+    }
+  ],
+  "relations": {
+    "dish_prices": [
+      {
+        "dish_id": "d01",
+        "price_id": "p01",
+        "field_status": "draft"
+      },
+      {
+        "dish_id": "d02",
+        "price_id": "p02",
+        "field_status": "draft"
+      },
+      {
+        "dish_id": "d02",
+        "price_id": "p03",
+        "field_status": "draft"
+      }
+    ],
+    "dish_specs": [
+      {
+        "dish_id": "d02",
+        "spec_id": "s01",
+        "field_status": "draft"
+      },
+      {
+        "dish_id": "d02",
+        "spec_id": "s02",
+        "field_status": "draft"
+      }
+    ],
+    "combo_components": [],
+    "base_add_ons": [],
+    "shared_price_options": [],
+    "name_aliases": []
+  },
+  "review_notes": [
+    "菜号用 other 标注，金额只来自独立价格行。",
+    "半只是件数规格，整只与半只独立保留。"
+  ]
+}

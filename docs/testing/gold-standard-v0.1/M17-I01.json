@@ -1,0 +1,333 @@
+{
+  "format_version": "0.1",
+  "annotation_status": "draft",
+  "verification_status": "unverified",
+  "scope": "partial",
+  "image": {
+    "image_id": "M17-I01",
+    "sample_group_id": "SG-17",
+    "source_type": "camera_style",
+    "quality_flags": [
+      "反光",
+      "透视倾斜",
+      "水印",
+      "小字密集"
+    ],
+    "permission_status": "pending",
+    "cloud_ocr_allowed": false,
+    "sha256": "192ff3897b557c038b9fa0b007a0d3f34aaa100cc4ae3e5200060306614db529",
+    "width_px": 1706,
+    "height_px": 1280,
+    "coordinate_space": "original_pixel_top_left",
+    "content_group_id": null,
+    "related_image_ids": [],
+    "split": null
+  },
+  "regions": [
+    {
+      "region_id": "r01",
+      "region_type": "other",
+      "raw_text": "主食",
+      "polygon": [
+        [
+          1294,
+          811
+        ],
+        [
+          1379,
+          811
+        ],
+        [
+          1379,
+          853
+        ],
+        [
+          1294,
+          853
+        ]
+      ],
+      "reading_order": 1,
+      "legibility": "legible",
+      "confidence": null,
+      "field_status": "draft"
+    },
+    {
+      "region_id": "r02",
+      "region_type": "name",
+      "raw_text": "米饭",
+      "polygon": [
+        [
+          1246,
+          871
+        ],
+        [
+          1308,
+          871
+        ],
+        [
+          1308,
+          906
+        ],
+        [
+          1246,
+          906
+        ]
+      ],
+      "reading_order": 2,
+      "legibility": "legible",
+      "confidence": null,
+      "field_status": "draft"
+    },
+    {
+      "region_id": "r03",
+      "region_type": "price",
+      "raw_text": "2元/碗",
+      "polygon": [
+        [
+          1434,
+          868
+        ],
+        [
+          1530,
+          868
+        ],
+        [
+          1530,
+          905
+        ],
+        [
+          1434,
+          905
+        ]
+      ],
+      "reading_order": 3,
+      "legibility": "legible",
+      "confidence": null,
+      "field_status": "draft"
+    },
+    {
+      "region_id": "r04",
+      "region_type": "name",
+      "raw_text": "馒头",
+      "polygon": [
+        [
+          1246,
+          908
+        ],
+        [
+          1308,
+          908
+        ],
+        [
+          1308,
+          942
+        ],
+        [
+          1246,
+          942
+        ]
+      ],
+      "reading_order": 4,
+      "legibility": "legible",
+      "confidence": null,
+      "field_status": "draft"
+    },
+    {
+      "region_id": "r05",
+      "region_type": "price",
+      "raw_text": "1元/个",
+      "polygon": [
+        [
+          1434,
+          906
+        ],
+        [
+          1531,
+          906
+        ],
+        [
+          1531,
+          943
+        ],
+        [
+          1434,
+          943
+        ]
+      ],
+      "reading_order": 5,
+      "legibility": "legible",
+      "confidence": null,
+      "field_status": "draft"
+    },
+    {
+      "region_id": "r06",
+      "region_type": "name",
+      "raw_text": "三鲜水饺",
+      "polygon": [
+        [
+          1243,
+          944
+        ],
+        [
+          1369,
+          944
+        ],
+        [
+          1369,
+          978
+        ],
+        [
+          1243,
+          978
+        ]
+      ],
+      "reading_order": 6,
+      "legibility": "legible",
+      "confidence": null,
+      "field_status": "draft"
+    },
+    {
+      "region_id": "r07",
+      "region_type": "price",
+      "raw_text": "10元/半斤",
+      "polygon": [
+        [
+          1392,
+          945
+        ],
+        [
+          1528,
+          945
+        ],
+        [
+          1528,
+          978
+        ],
+        [
+          1392,
+          978
+        ]
+      ],
+      "reading_order": 7,
+      "legibility": "legible",
+      "confidence": null,
+      "field_status": "draft"
+    }
+  ],
+  "dishes": [
+    {
+      "dish_id": "d01",
+      "name": "米饭",
+      "category_name": "主食",
+      "name_region_id": "r02",
+      "category_region_id": "r01",
+      "pricing_method": "fixed",
+      "price_missing": false,
+      "is_free": false,
+      "has_multiple_prices": false,
+      "field_status": "draft"
+    },
+    {
+      "dish_id": "d02",
+      "name": "馒头",
+      "category_name": "主食",
+      "name_region_id": "r04",
+      "category_region_id": "r01",
+      "pricing_method": "fixed",
+      "price_missing": false,
+      "is_free": false,
+      "has_multiple_prices": false,
+      "field_status": "draft"
+    },
+    {
+      "dish_id": "d03",
+      "name": "三鲜水饺",
+      "category_name": "主食",
+      "name_region_id": "r06",
+      "category_region_id": "r01",
+      "pricing_method": "measured",
+      "price_missing": false,
+      "is_free": false,
+      "has_multiple_prices": false,
+      "field_status": "draft"
+    }
+  ],
+  "specs": [],
+  "prices": [
+    {
+      "price_id": "p01",
+      "price_region_id": "r03",
+      "raw_text": "2元/碗",
+      "displayed_number": "2",
+      "amount_minor": 200,
+      "currency": "CNY",
+      "sales_unit": "碗",
+      "billing_unit": "碗",
+      "pricing_method": "fixed",
+      "pricing_quantity": "1",
+      "pricing_quantity_unit": "碗",
+      "price_status": "shown",
+      "is_free": false,
+      "field_status": "draft"
+    },
+    {
+      "price_id": "p02",
+      "price_region_id": "r05",
+      "raw_text": "1元/个",
+      "displayed_number": "1",
+      "amount_minor": 100,
+      "currency": "CNY",
+      "sales_unit": "个",
+      "billing_unit": "个",
+      "pricing_method": "fixed",
+      "pricing_quantity": "1",
+      "pricing_quantity_unit": "个",
+      "price_status": "shown",
+      "is_free": false,
+      "field_status": "draft"
+    },
+    {
+      "price_id": "p03",
+      "price_region_id": "r07",
+      "raw_text": "10元/半斤",
+      "displayed_number": "10",
+      "amount_minor": 1000,
+      "currency": "CNY",
+      "sales_unit": "斤",
+      "billing_unit": "半斤",
+      "pricing_method": "measured",
+      "pricing_quantity": "0.5",
+      "pricing_quantity_unit": "斤",
+      "price_status": "shown",
+      "is_free": false,
+      "field_status": "draft"
+    }
+  ],
+  "relations": {
+    "dish_prices": [
+      {
+        "dish_id": "d01",
+        "price_id": "p01",
+        "field_status": "draft"
+      },
+      {
+        "dish_id": "d02",
+        "price_id": "p02",
+        "field_status": "draft"
+      },
+      {
+        "dish_id": "d03",
+        "price_id": "p03",
+        "field_status": "draft"
+      }
+    ],
+    "dish_specs": [],
+    "combo_components": [],
+    "base_add_ons": [],
+    "shared_price_options": [],
+    "name_aliases": []
+  },
+  "review_notes": [
+    "半斤重量计价保持原印刷金额，不转换为每斤、每份或线上售价。"
+  ]
+}

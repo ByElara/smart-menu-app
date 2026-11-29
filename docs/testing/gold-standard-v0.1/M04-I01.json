@@ -1,0 +1,450 @@
+{
+  "format_version": "0.1",
+  "annotation_status": "draft",
+  "verification_status": "unverified",
+  "scope": "partial",
+  "image": {
+    "image_id": "M04-I01",
+    "sample_group_id": "SG-04",
+    "source_type": "camera_style",
+    "quality_flags": [
+      "透视倾斜",
+      "遮挡",
+      "小字密集",
+      "水印",
+      "复杂背景",
+      "低分辨率"
+    ],
+    "permission_status": "pending",
+    "cloud_ocr_allowed": false,
+    "sha256": "3d50bfa1fdca068014786c14637e987e51b8aae3d58a490fee9bd3176599cd53",
+    "width_px": 800,
+    "height_px": 800,
+    "coordinate_space": "original_pixel_top_left",
+    "content_group_id": null,
+    "related_image_ids": [],
+    "split": null
+  },
+  "regions": [
+    {
+      "region_id": "r01",
+      "region_type": "other",
+      "raw_text": "特色主食",
+      "polygon": [
+        [
+          212,
+          86
+        ],
+        [
+          291,
+          86
+        ],
+        [
+          291,
+          108
+        ],
+        [
+          212,
+          108
+        ]
+      ],
+      "reading_order": 1,
+      "legibility": "legible",
+      "confidence": null,
+      "field_status": "draft"
+    },
+    {
+      "region_id": "r02",
+      "region_type": "name",
+      "raw_text": "小锅米线",
+      "polygon": [
+        [
+          133,
+          173
+        ],
+        [
+          194,
+          173
+        ],
+        [
+          194,
+          192
+        ],
+        [
+          133,
+          192
+        ]
+      ],
+      "reading_order": 2,
+      "legibility": "legible",
+      "confidence": null,
+      "field_status": "draft"
+    },
+    {
+      "region_id": "r03",
+      "region_type": "price",
+      "raw_text": "15元/份",
+      "polygon": [
+        [
+          301,
+          183
+        ],
+        [
+          357,
+          183
+        ],
+        [
+          357,
+          198
+        ],
+        [
+          301,
+          198
+        ]
+      ],
+      "reading_order": 3,
+      "legibility": "legible",
+      "confidence": null,
+      "field_status": "draft"
+    },
+    {
+      "region_id": "r04",
+      "region_type": "name",
+      "raw_text": "炒米线",
+      "polygon": [
+        [
+          131,
+          188
+        ],
+        [
+          175,
+          188
+        ],
+        [
+          175,
+          205
+        ],
+        [
+          131,
+          205
+        ]
+      ],
+      "reading_order": 4,
+      "legibility": "legible",
+      "confidence": null,
+      "field_status": "draft"
+    },
+    {
+      "region_id": "r05",
+      "region_type": "price",
+      "raw_text": "15元/份",
+      "polygon": [
+        [
+          300,
+          197
+        ],
+        [
+          355,
+          197
+        ],
+        [
+          355,
+          212
+        ],
+        [
+          300,
+          212
+        ]
+      ],
+      "reading_order": 5,
+      "legibility": "legible",
+      "confidence": null,
+      "field_status": "draft"
+    },
+    {
+      "region_id": "r06",
+      "region_type": "name",
+      "raw_text": "香肠炒饭",
+      "polygon": [
+        [
+          131,
+          204
+        ],
+        [
+          190,
+          204
+        ],
+        [
+          190,
+          220
+        ],
+        [
+          131,
+          220
+        ]
+      ],
+      "reading_order": 6,
+      "legibility": "legible",
+      "confidence": null,
+      "field_status": "draft"
+    },
+    {
+      "region_id": "r07",
+      "region_type": "price",
+      "raw_text": "21.8元/份",
+      "polygon": [
+        [
+          283,
+          211
+        ],
+        [
+          355,
+          211
+        ],
+        [
+          355,
+          228
+        ],
+        [
+          283,
+          228
+        ]
+      ],
+      "reading_order": 7,
+      "legibility": "legible",
+      "confidence": null,
+      "field_status": "draft"
+    },
+    {
+      "region_id": "r08",
+      "region_type": "other",
+      "raw_text": "碳烤荤菜",
+      "polygon": [
+        [
+          151,
+          425
+        ],
+        [
+          246,
+          425
+        ],
+        [
+          246,
+          449
+        ],
+        [
+          151,
+          449
+        ]
+      ],
+      "reading_order": 8,
+      "legibility": "legible",
+      "confidence": null,
+      "field_status": "draft"
+    },
+    {
+      "region_id": "r09",
+      "region_type": "name",
+      "raw_text": "秘制黄金肉串",
+      "polygon": [
+        [
+          112,
+          445
+        ],
+        [
+          192,
+          445
+        ],
+        [
+          192,
+          465
+        ],
+        [
+          112,
+          465
+        ]
+      ],
+      "reading_order": 9,
+      "legibility": "legible",
+      "confidence": null,
+      "field_status": "draft"
+    },
+    {
+      "region_id": "r10",
+      "region_type": "price",
+      "raw_text": "15元/5串",
+      "polygon": [
+        [
+          224,
+          453
+        ],
+        [
+          283,
+          453
+        ],
+        [
+          283,
+          468
+        ],
+        [
+          224,
+          468
+        ]
+      ],
+      "reading_order": 10,
+      "legibility": "legible",
+      "confidence": null,
+      "field_status": "draft"
+    }
+  ],
+  "dishes": [
+    {
+      "dish_id": "d01",
+      "name": "小锅米线",
+      "category_name": "特色主食",
+      "name_region_id": "r02",
+      "category_region_id": "r01",
+      "pricing_method": "fixed",
+      "price_missing": false,
+      "is_free": false,
+      "has_multiple_prices": false,
+      "field_status": "draft"
+    },
+    {
+      "dish_id": "d02",
+      "name": "炒米线",
+      "category_name": "特色主食",
+      "name_region_id": "r04",
+      "category_region_id": "r01",
+      "pricing_method": "fixed",
+      "price_missing": false,
+      "is_free": false,
+      "has_multiple_prices": false,
+      "field_status": "draft"
+    },
+    {
+      "dish_id": "d03",
+      "name": "香肠炒饭",
+      "category_name": "特色主食",
+      "name_region_id": "r06",
+      "category_region_id": "r01",
+      "pricing_method": "fixed",
+      "price_missing": false,
+      "is_free": false,
+      "has_multiple_prices": false,
+      "field_status": "draft"
+    },
+    {
+      "dish_id": "d04",
+      "name": "秘制黄金肉串",
+      "category_name": "碳烤荤菜",
+      "name_region_id": "r09",
+      "category_region_id": "r08",
+      "pricing_method": "fixed",
+      "price_missing": false,
+      "is_free": false,
+      "has_multiple_prices": false,
+      "field_status": "draft"
+    }
+  ],
+  "specs": [],
+  "prices": [
+    {
+      "price_id": "p01",
+      "price_region_id": "r03",
+      "raw_text": "15元/份",
+      "displayed_number": "15",
+      "amount_minor": 1500,
+      "currency": "CNY",
+      "sales_unit": "份",
+      "billing_unit": "份",
+      "pricing_method": "fixed",
+      "pricing_quantity": "1",
+      "pricing_quantity_unit": "份",
+      "price_status": "shown",
+      "is_free": false,
+      "field_status": "draft"
+    },
+    {
+      "price_id": "p02",
+      "price_region_id": "r05",
+      "raw_text": "15元/份",
+      "displayed_number": "15",
+      "amount_minor": 1500,
+      "currency": "CNY",
+      "sales_unit": "份",
+      "billing_unit": "份",
+      "pricing_method": "fixed",
+      "pricing_quantity": "1",
+      "pricing_quantity_unit": "份",
+      "price_status": "shown",
+      "is_free": false,
+      "field_status": "draft"
+    },
+    {
+      "price_id": "p03",
+      "price_region_id": "r07",
+      "raw_text": "21.8元/份",
+      "displayed_number": "21.8",
+      "amount_minor": 2180,
+      "currency": "CNY",
+      "sales_unit": "份",
+      "billing_unit": "份",
+      "pricing_method": "fixed",
+      "pricing_quantity": "1",
+      "pricing_quantity_unit": "份",
+      "price_status": "shown",
+      "is_free": false,
+      "field_status": "draft"
+    },
+    {
+      "price_id": "p04",
+      "price_region_id": "r10",
+      "raw_text": "15元/5串",
+      "displayed_number": "15",
+      "amount_minor": 1500,
+      "currency": "CNY",
+      "sales_unit": "串",
+      "billing_unit": "5串",
+      "pricing_method": "fixed",
+      "pricing_quantity": "5",
+      "pricing_quantity_unit": "串",
+      "price_status": "shown",
+      "is_free": false,
+      "field_status": "draft"
+    }
+  ],
+  "relations": {
+    "dish_prices": [
+      {
+        "dish_id": "d01",
+        "price_id": "p01",
+        "field_status": "draft"
+      },
+      {
+        "dish_id": "d02",
+        "price_id": "p02",
+        "field_status": "draft"
+      },
+      {
+        "dish_id": "d03",
+        "price_id": "p03",
+        "field_status": "draft"
+      },
+      {
+        "dish_id": "d04",
+        "price_id": "p04",
+        "field_status": "draft"
+      }
+    ],
+    "dish_specs": [],
+    "combo_components": [],
+    "base_add_ons": [],
+    "shared_price_options": [],
+    "name_aliases": []
+  },
+  "review_notes": [
+    "原图有叠放和倾斜。座标准确性与小数字需人工复核。",
+    "5 串固定报价保留计数单位。"
+  ]
+}

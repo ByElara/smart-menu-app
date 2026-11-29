@@ -1,0 +1,335 @@
+{
+  "format_version": "0.1",
+  "annotation_status": "draft",
+  "verification_status": "unverified",
+  "scope": "partial",
+  "image": {
+    "image_id": "M01-I01",
+    "sample_group_id": "SG-01",
+    "source_type": "flat_menu",
+    "quality_flags": [
+      "小字密集",
+      "水印",
+      "低分辨率"
+    ],
+    "permission_status": "pending",
+    "cloud_ocr_allowed": false,
+    "sha256": "9a502723d3405d621042411ac52d20efa333107a5d138dd1cf0fd6ffe5b29e02",
+    "width_px": 1403,
+    "height_px": 998,
+    "coordinate_space": "original_pixel_top_left",
+    "content_group_id": null,
+    "related_image_ids": [
+      "M01-I02"
+    ],
+    "split": null
+  },
+  "regions": [
+    {
+      "region_id": "r01",
+      "region_type": "name",
+      "raw_text": "万州烤鱼",
+      "polygon": [
+        [
+          32,
+          332
+        ],
+        [
+          132,
+          332
+        ],
+        [
+          132,
+          358
+        ],
+        [
+          32,
+          358
+        ]
+      ],
+      "reading_order": 1,
+      "legibility": "legible",
+      "confidence": null,
+      "field_status": "needs_review"
+    },
+    {
+      "region_id": "r02",
+      "region_type": "price",
+      "raw_text": null,
+      "polygon": [
+        [
+          30,
+          360
+        ],
+        [
+          232,
+          360
+        ],
+        [
+          232,
+          381
+        ],
+        [
+          30,
+          381
+        ]
+      ],
+      "reading_order": 2,
+      "legibility": "partial",
+      "confidence": null,
+      "field_status": "needs_review"
+    },
+    {
+      "region_id": "r03",
+      "region_type": "name",
+      "raw_text": "酸菜鱼",
+      "polygon": [
+        [
+          32,
+          734
+        ],
+        [
+          104,
+          734
+        ],
+        [
+          104,
+          759
+        ],
+        [
+          32,
+          759
+        ]
+      ],
+      "reading_order": 3,
+      "legibility": "legible",
+      "confidence": null,
+      "field_status": "needs_review"
+    },
+    {
+      "region_id": "r04",
+      "region_type": "price",
+      "raw_text": null,
+      "polygon": [
+        [
+          31,
+          760
+        ],
+        [
+          230,
+          760
+        ],
+        [
+          230,
+          780
+        ],
+        [
+          31,
+          780
+        ]
+      ],
+      "reading_order": 4,
+      "legibility": "partial",
+      "confidence": null,
+      "field_status": "needs_review"
+    },
+    {
+      "region_id": "r05",
+      "region_type": "name",
+      "raw_text": "深海大黄鱼",
+      "polygon": [
+        [
+          241,
+          733
+        ],
+        [
+          363,
+          733
+        ],
+        [
+          363,
+          759
+        ],
+        [
+          241,
+          759
+        ]
+      ],
+      "reading_order": 5,
+      "legibility": "legible",
+      "confidence": null,
+      "field_status": "draft"
+    },
+    {
+      "region_id": "r06",
+      "region_type": "price",
+      "raw_text": "68元/条",
+      "polygon": [
+        [
+          368,
+          734
+        ],
+        [
+          456,
+          734
+        ],
+        [
+          456,
+          761
+        ],
+        [
+          368,
+          761
+        ]
+      ],
+      "reading_order": 6,
+      "legibility": "legible",
+      "confidence": null,
+      "field_status": "draft"
+    },
+    {
+      "region_id": "r07",
+      "region_type": "note",
+      "raw_text": "清蒸、红烧",
+      "polygon": [
+        [
+          242,
+          759
+        ],
+        [
+          303,
+          759
+        ],
+        [
+          303,
+          779
+        ],
+        [
+          242,
+          779
+        ]
+      ],
+      "reading_order": 7,
+      "legibility": "legible",
+      "confidence": null,
+      "field_status": "needs_review"
+    }
+  ],
+  "dishes": [
+    {
+      "dish_id": "d01",
+      "name": "万州烤鱼",
+      "category_name": null,
+      "name_region_id": "r01",
+      "category_region_id": null,
+      "pricing_method": "unknown",
+      "price_missing": null,
+      "is_free": null,
+      "has_multiple_prices": null,
+      "field_status": "needs_review"
+    },
+    {
+      "dish_id": "d02",
+      "name": "酸菜鱼",
+      "category_name": null,
+      "name_region_id": "r03",
+      "category_region_id": null,
+      "pricing_method": "unknown",
+      "price_missing": null,
+      "is_free": null,
+      "has_multiple_prices": null,
+      "field_status": "needs_review"
+    },
+    {
+      "dish_id": "d03",
+      "name": "深海大黄鱼",
+      "category_name": null,
+      "name_region_id": "r05",
+      "category_region_id": null,
+      "pricing_method": "fixed",
+      "price_missing": false,
+      "is_free": false,
+      "has_multiple_prices": false,
+      "field_status": "draft"
+    }
+  ],
+  "specs": [],
+  "prices": [
+    {
+      "price_id": "p01",
+      "price_region_id": "r02",
+      "raw_text": null,
+      "displayed_number": null,
+      "amount_minor": null,
+      "currency": null,
+      "sales_unit": null,
+      "billing_unit": null,
+      "pricing_method": "unknown",
+      "pricing_quantity": null,
+      "pricing_quantity_unit": null,
+      "price_status": "unreadable",
+      "is_free": null,
+      "field_status": "needs_review"
+    },
+    {
+      "price_id": "p02",
+      "price_region_id": "r04",
+      "raw_text": null,
+      "displayed_number": null,
+      "amount_minor": null,
+      "currency": null,
+      "sales_unit": null,
+      "billing_unit": null,
+      "pricing_method": "unknown",
+      "pricing_quantity": null,
+      "pricing_quantity_unit": null,
+      "price_status": "unreadable",
+      "is_free": null,
+      "field_status": "needs_review"
+    },
+    {
+      "price_id": "p03",
+      "price_region_id": "r06",
+      "raw_text": "68元/条",
+      "displayed_number": "68",
+      "amount_minor": 6800,
+      "currency": "CNY",
+      "sales_unit": "条",
+      "billing_unit": "条",
+      "pricing_method": "fixed",
+      "pricing_quantity": "1",
+      "pricing_quantity_unit": "条",
+      "price_status": "shown",
+      "is_free": false,
+      "field_status": "draft"
+    }
+  ],
+  "relations": {
+    "dish_prices": [
+      {
+        "dish_id": "d01",
+        "price_id": "p01",
+        "field_status": "needs_review"
+      },
+      {
+        "dish_id": "d02",
+        "price_id": "p02",
+        "field_status": "needs_review"
+      },
+      {
+        "dish_id": "d03",
+        "price_id": "p03",
+        "field_status": "draft"
+      }
+    ],
+    "dish_specs": [],
+    "combo_components": [],
+    "base_add_ons": [],
+    "shared_price_options": [],
+    "name_aliases": []
+  },
+  "review_notes": [
+    "鱼类小字中的规格、金额及计量方式待逐字复核。",
+    "覆盖左侧图卡节选。"
+  ]
+}

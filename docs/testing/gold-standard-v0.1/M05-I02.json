@@ -1,0 +1,490 @@
+{
+  "format_version": "0.1",
+  "annotation_status": "draft",
+  "verification_status": "unverified",
+  "scope": "partial",
+  "image": {
+    "image_id": "M05-I02",
+    "sample_group_id": "SG-05",
+    "source_type": "flat_menu",
+    "quality_flags": [
+      "小字密集",
+      "水印",
+      "低分辨率"
+    ],
+    "permission_status": "pending",
+    "cloud_ocr_allowed": false,
+    "sha256": "03e9beadc6cfef264c177e7bb3deb5a96ab9f3879d92338c1d2b42b3d27959ca",
+    "width_px": 800,
+    "height_px": 570,
+    "coordinate_space": "original_pixel_top_left",
+    "content_group_id": null,
+    "related_image_ids": [
+      "M05-I01"
+    ],
+    "split": null
+  },
+  "regions": [
+    {
+      "region_id": "r01",
+      "region_type": "other",
+      "raw_text": "火锅类",
+      "polygon": [
+        [
+          175,
+          41
+        ],
+        [
+          278,
+          41
+        ],
+        [
+          278,
+          67
+        ],
+        [
+          175,
+          67
+        ]
+      ],
+      "reading_order": 1,
+      "legibility": "legible",
+      "confidence": null,
+      "field_status": "draft"
+    },
+    {
+      "region_id": "r02",
+      "region_type": "name",
+      "raw_text": "清汤/酸汤猪脚火锅",
+      "polygon": [
+        [
+          101,
+          80
+        ],
+        [
+          222,
+          80
+        ],
+        [
+          222,
+          98
+        ],
+        [
+          101,
+          98
+        ]
+      ],
+      "reading_order": 2,
+      "legibility": "legible",
+      "confidence": null,
+      "field_status": "draft"
+    },
+    {
+      "region_id": "r03",
+      "region_type": "price",
+      "raw_text": "118元/锅",
+      "polygon": [
+        [
+          251,
+          80
+        ],
+        [
+          312,
+          80
+        ],
+        [
+          312,
+          98
+        ],
+        [
+          251,
+          98
+        ]
+      ],
+      "reading_order": 3,
+      "legibility": "legible",
+      "confidence": null,
+      "field_status": "draft"
+    },
+    {
+      "region_id": "r04",
+      "region_type": "spec",
+      "raw_text": null,
+      "polygon": [
+        [
+          101,
+          105
+        ],
+        [
+          198,
+          105
+        ],
+        [
+          198,
+          127
+        ],
+        [
+          101,
+          127
+        ]
+      ],
+      "reading_order": 4,
+      "legibility": "partial",
+      "confidence": null,
+      "field_status": "needs_review"
+    },
+    {
+      "region_id": "r05",
+      "region_type": "name",
+      "raw_text": "牛肉火锅",
+      "polygon": [
+        [
+          198,
+          105
+        ],
+        [
+          254,
+          105
+        ],
+        [
+          254,
+          128
+        ],
+        [
+          198,
+          128
+        ]
+      ],
+      "reading_order": 5,
+      "legibility": "legible",
+      "confidence": null,
+      "field_status": "draft"
+    },
+    {
+      "region_id": "r06",
+      "region_type": "price",
+      "raw_text": "65元/斤",
+      "polygon": [
+        [
+          259,
+          106
+        ],
+        [
+          312,
+          106
+        ],
+        [
+          312,
+          128
+        ],
+        [
+          259,
+          128
+        ]
+      ],
+      "reading_order": 6,
+      "legibility": "legible",
+      "confidence": null,
+      "field_status": "draft"
+    },
+    {
+      "region_id": "r07",
+      "region_type": "name",
+      "raw_text": "贵州辣子鸡火锅",
+      "polygon": [
+        [
+          101,
+          162
+        ],
+        [
+          205,
+          162
+        ],
+        [
+          205,
+          183
+        ],
+        [
+          101,
+          183
+        ]
+      ],
+      "reading_order": 7,
+      "legibility": "legible",
+      "confidence": null,
+      "field_status": "draft"
+    },
+    {
+      "region_id": "r08",
+      "region_type": "price",
+      "raw_text": "99元/锅",
+      "polygon": [
+        [
+          258,
+          161
+        ],
+        [
+          312,
+          161
+        ],
+        [
+          312,
+          181
+        ],
+        [
+          258,
+          181
+        ]
+      ],
+      "reading_order": 8,
+      "legibility": "legible",
+      "confidence": null,
+      "field_status": "draft"
+    },
+    {
+      "region_id": "r09",
+      "region_type": "name",
+      "raw_text": "麻辣干锅牛肉火锅",
+      "polygon": [
+        [
+          100,
+          189
+        ],
+        [
+          220,
+          189
+        ],
+        [
+          220,
+          209
+        ],
+        [
+          100,
+          209
+        ]
+      ],
+      "reading_order": 9,
+      "legibility": "legible",
+      "confidence": null,
+      "field_status": "draft"
+    },
+    {
+      "region_id": "r10",
+      "region_type": "price",
+      "raw_text": "38元/人",
+      "polygon": [
+        [
+          258,
+          189
+        ],
+        [
+          312,
+          189
+        ],
+        [
+          312,
+          208
+        ],
+        [
+          258,
+          208
+        ]
+      ],
+      "reading_order": 10,
+      "legibility": "legible",
+      "confidence": null,
+      "field_status": "draft"
+    }
+  ],
+  "dishes": [
+    {
+      "dish_id": "d01",
+      "name": "猪脚火锅",
+      "category_name": "火锅类",
+      "name_region_id": "r02",
+      "category_region_id": "r01",
+      "pricing_method": "options",
+      "price_missing": false,
+      "is_free": false,
+      "has_multiple_prices": false,
+      "field_status": "draft"
+    },
+    {
+      "dish_id": "d02",
+      "name": "牛肉火锅",
+      "category_name": "火锅类",
+      "name_region_id": "r05",
+      "category_region_id": "r01",
+      "pricing_method": "measured",
+      "price_missing": false,
+      "is_free": false,
+      "has_multiple_prices": false,
+      "field_status": "draft"
+    },
+    {
+      "dish_id": "d03",
+      "name": "贵州辣子鸡火锅",
+      "category_name": "火锅类",
+      "name_region_id": "r07",
+      "category_region_id": "r01",
+      "pricing_method": "fixed",
+      "price_missing": false,
+      "is_free": false,
+      "has_multiple_prices": false,
+      "field_status": "draft"
+    },
+    {
+      "dish_id": "d04",
+      "name": "麻辣干锅牛肉火锅",
+      "category_name": "火锅类",
+      "name_region_id": "r09",
+      "category_region_id": "r01",
+      "pricing_method": "fixed",
+      "price_missing": false,
+      "is_free": false,
+      "has_multiple_prices": false,
+      "field_status": "draft"
+    }
+  ],
+  "specs": [
+    {
+      "spec_id": "s01",
+      "name": "清汤",
+      "role": "option",
+      "spec_region_id": "r02",
+      "price_id": null,
+      "extra_minor": null,
+      "field_status": "draft"
+    },
+    {
+      "spec_id": "s02",
+      "name": "酸汤",
+      "role": "option",
+      "spec_region_id": "r02",
+      "price_id": null,
+      "extra_minor": null,
+      "field_status": "draft"
+    }
+  ],
+  "prices": [
+    {
+      "price_id": "p01",
+      "price_region_id": "r03",
+      "raw_text": "118元/锅",
+      "displayed_number": "118",
+      "amount_minor": 11800,
+      "currency": "CNY",
+      "sales_unit": "锅",
+      "billing_unit": "锅",
+      "pricing_method": "fixed",
+      "pricing_quantity": "1",
+      "pricing_quantity_unit": "锅",
+      "price_status": "shown",
+      "is_free": false,
+      "field_status": "draft"
+    },
+    {
+      "price_id": "p02",
+      "price_region_id": "r06",
+      "raw_text": "65元/斤",
+      "displayed_number": "65",
+      "amount_minor": 6500,
+      "currency": "CNY",
+      "sales_unit": "斤",
+      "billing_unit": "斤",
+      "pricing_method": "measured",
+      "pricing_quantity": "1",
+      "pricing_quantity_unit": "斤",
+      "price_status": "shown",
+      "is_free": false,
+      "field_status": "draft"
+    },
+    {
+      "price_id": "p03",
+      "price_region_id": "r08",
+      "raw_text": "99元/锅",
+      "displayed_number": "99",
+      "amount_minor": 9900,
+      "currency": "CNY",
+      "sales_unit": "锅",
+      "billing_unit": "锅",
+      "pricing_method": "fixed",
+      "pricing_quantity": "1",
+      "pricing_quantity_unit": "锅",
+      "price_status": "shown",
+      "is_free": false,
+      "field_status": "draft"
+    },
+    {
+      "price_id": "p04",
+      "price_region_id": "r10",
+      "raw_text": "38元/人",
+      "displayed_number": "38",
+      "amount_minor": 3800,
+      "currency": "CNY",
+      "sales_unit": "人",
+      "billing_unit": "人",
+      "pricing_method": "fixed",
+      "pricing_quantity": "1",
+      "pricing_quantity_unit": "人",
+      "price_status": "shown",
+      "is_free": false,
+      "field_status": "draft"
+    }
+  ],
+  "relations": {
+    "dish_prices": [
+      {
+        "dish_id": "d01",
+        "price_id": "p01",
+        "field_status": "draft"
+      },
+      {
+        "dish_id": "d02",
+        "price_id": "p02",
+        "field_status": "draft"
+      },
+      {
+        "dish_id": "d03",
+        "price_id": "p03",
+        "field_status": "draft"
+      },
+      {
+        "dish_id": "d04",
+        "price_id": "p04",
+        "field_status": "draft"
+      }
+    ],
+    "dish_specs": [
+      {
+        "dish_id": "d01",
+        "spec_id": "s01",
+        "field_status": "draft"
+      },
+      {
+        "dish_id": "d01",
+        "spec_id": "s02",
+        "field_status": "draft"
+      }
+    ],
+    "combo_components": [],
+    "base_add_ons": [],
+    "shared_price_options": [
+      {
+        "dish_id": "d01",
+        "price_id": "p01",
+        "spec_ids": [
+          "s01",
+          "s02"
+        ],
+        "field_status": "needs_review"
+      }
+    ],
+    "name_aliases": []
+  },
+  "review_notes": [
+    "锅、人和斤是不同计价基准。",
+    "清汤与酸汤共享原行价格，不据此估算加价。",
+    "第二行前缀和分隔符需人工复核。"
+  ]
+}
