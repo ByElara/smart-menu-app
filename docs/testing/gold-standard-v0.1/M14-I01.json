@@ -1,0 +1,433 @@
+{
+  "format_version": "0.1",
+  "annotation_status": "draft",
+  "verification_status": "unverified",
+  "scope": "partial",
+  "image": {
+    "image_id": "M14-I01",
+    "sample_group_id": "SG-14",
+    "source_type": "flat_menu",
+    "quality_flags": [
+      "低对比",
+      "小字密集",
+      "水印"
+    ],
+    "permission_status": "pending",
+    "cloud_ocr_allowed": false,
+    "sha256": "27cbe8ef4454d56df2f5b0e36d242bc6d1856069a4e82aabe07267a8f2b4c988",
+    "width_px": 1280,
+    "height_px": 1260,
+    "coordinate_space": "original_pixel_top_left",
+    "content_group_id": null,
+    "related_image_ids": [],
+    "split": null
+  },
+  "regions": [
+    {
+      "region_id": "r01",
+      "region_type": "name",
+      "raw_text": "低温鸡胸沙拉",
+      "polygon": [
+        [
+          175,
+          444
+        ],
+        [
+          289,
+          444
+        ],
+        [
+          289,
+          464
+        ],
+        [
+          175,
+          464
+        ]
+      ],
+      "reading_order": 1,
+      "legibility": "legible",
+      "confidence": null,
+      "field_status": "needs_review"
+    },
+    {
+      "region_id": "r02",
+      "region_type": "name",
+      "raw_text": "Chicken Breast Salad",
+      "polygon": [
+        [
+          175,
+          462
+        ],
+        [
+          361,
+          462
+        ],
+        [
+          361,
+          480
+        ],
+        [
+          175,
+          480
+        ]
+      ],
+      "reading_order": 2,
+      "legibility": "legible",
+      "confidence": null,
+      "field_status": "draft"
+    },
+    {
+      "region_id": "r03",
+      "region_type": "price",
+      "raw_text": "48",
+      "polygon": [
+        [
+          585,
+          448
+        ],
+        [
+          616,
+          448
+        ],
+        [
+          616,
+          476
+        ],
+        [
+          585,
+          476
+        ]
+      ],
+      "reading_order": 3,
+      "legibility": "legible",
+      "confidence": null,
+      "field_status": "needs_review"
+    },
+    {
+      "region_id": "r04",
+      "region_type": "name",
+      "raw_text": "风干鸭胸沙拉",
+      "polygon": [
+        [
+          175,
+          487
+        ],
+        [
+          289,
+          487
+        ],
+        [
+          289,
+          505
+        ],
+        [
+          175,
+          505
+        ]
+      ],
+      "reading_order": 4,
+      "legibility": "legible",
+      "confidence": null,
+      "field_status": "needs_review"
+    },
+    {
+      "region_id": "r05",
+      "region_type": "name",
+      "raw_text": "Duck Breast Salad",
+      "polygon": [
+        [
+          175,
+          505
+        ],
+        [
+          339,
+          505
+        ],
+        [
+          339,
+          525
+        ],
+        [
+          175,
+          525
+        ]
+      ],
+      "reading_order": 5,
+      "legibility": "legible",
+      "confidence": null,
+      "field_status": "draft"
+    },
+    {
+      "region_id": "r06",
+      "region_type": "price",
+      "raw_text": "48",
+      "polygon": [
+        [
+          585,
+          492
+        ],
+        [
+          616,
+          492
+        ],
+        [
+          616,
+          519
+        ],
+        [
+          585,
+          519
+        ]
+      ],
+      "reading_order": 6,
+      "legibility": "legible",
+      "confidence": null,
+      "field_status": "needs_review"
+    },
+    {
+      "region_id": "r07",
+      "region_type": "other",
+      "raw_text": "甜品 Dessert",
+      "polygon": [
+        [
+          802,
+          809
+        ],
+        [
+          990,
+          809
+        ],
+        [
+          990,
+          836
+        ],
+        [
+          802,
+          836
+        ]
+      ],
+      "reading_order": 7,
+      "legibility": "legible",
+      "confidence": null,
+      "field_status": "draft"
+    },
+    {
+      "region_id": "r08",
+      "region_type": "name",
+      "raw_text": "焦糖布丁",
+      "polygon": [
+        [
+          663,
+          852
+        ],
+        [
+          749,
+          852
+        ],
+        [
+          749,
+          874
+        ],
+        [
+          663,
+          874
+        ]
+      ],
+      "reading_order": 8,
+      "legibility": "legible",
+      "confidence": null,
+      "field_status": "needs_review"
+    },
+    {
+      "region_id": "r09",
+      "region_type": "name",
+      "raw_text": "Cream Caramel",
+      "polygon": [
+        [
+          663,
+          870
+        ],
+        [
+          787,
+          870
+        ],
+        [
+          787,
+          890
+        ],
+        [
+          663,
+          890
+        ]
+      ],
+      "reading_order": 9,
+      "legibility": "legible",
+      "confidence": null,
+      "field_status": "draft"
+    },
+    {
+      "region_id": "r10",
+      "region_type": "price",
+      "raw_text": "38",
+      "polygon": [
+        [
+          1065,
+          856
+        ],
+        [
+          1098,
+          856
+        ],
+        [
+          1098,
+          888
+        ],
+        [
+          1065,
+          888
+        ]
+      ],
+      "reading_order": 10,
+      "legibility": "legible",
+      "confidence": null,
+      "field_status": "needs_review"
+    }
+  ],
+  "dishes": [
+    {
+      "dish_id": "d01",
+      "name": "低温鸡胸沙拉",
+      "category_name": null,
+      "name_region_id": "r01",
+      "category_region_id": null,
+      "pricing_method": "fixed",
+      "price_missing": false,
+      "is_free": null,
+      "has_multiple_prices": false,
+      "field_status": "needs_review"
+    },
+    {
+      "dish_id": "d02",
+      "name": "风干鸭胸沙拉",
+      "category_name": null,
+      "name_region_id": "r04",
+      "category_region_id": null,
+      "pricing_method": "fixed",
+      "price_missing": false,
+      "is_free": null,
+      "has_multiple_prices": false,
+      "field_status": "needs_review"
+    },
+    {
+      "dish_id": "d03",
+      "name": "焦糖布丁",
+      "category_name": "甜品 Dessert",
+      "name_region_id": "r08",
+      "category_region_id": "r07",
+      "pricing_method": "fixed",
+      "price_missing": false,
+      "is_free": null,
+      "has_multiple_prices": false,
+      "field_status": "needs_review"
+    }
+  ],
+  "specs": [],
+  "prices": [
+    {
+      "price_id": "p01",
+      "price_region_id": "r03",
+      "raw_text": "48",
+      "displayed_number": "48",
+      "amount_minor": null,
+      "currency": null,
+      "sales_unit": null,
+      "billing_unit": null,
+      "pricing_method": "fixed",
+      "pricing_quantity": null,
+      "pricing_quantity_unit": null,
+      "price_status": "currency_unknown",
+      "is_free": null,
+      "field_status": "needs_review"
+    },
+    {
+      "price_id": "p02",
+      "price_region_id": "r06",
+      "raw_text": "48",
+      "displayed_number": "48",
+      "amount_minor": null,
+      "currency": null,
+      "sales_unit": null,
+      "billing_unit": null,
+      "pricing_method": "fixed",
+      "pricing_quantity": null,
+      "pricing_quantity_unit": null,
+      "price_status": "currency_unknown",
+      "is_free": null,
+      "field_status": "needs_review"
+    },
+    {
+      "price_id": "p03",
+      "price_region_id": "r10",
+      "raw_text": "38",
+      "displayed_number": "38",
+      "amount_minor": null,
+      "currency": null,
+      "sales_unit": null,
+      "billing_unit": null,
+      "pricing_method": "fixed",
+      "pricing_quantity": null,
+      "pricing_quantity_unit": null,
+      "price_status": "currency_unknown",
+      "is_free": null,
+      "field_status": "needs_review"
+    }
+  ],
+  "relations": {
+    "dish_prices": [
+      {
+        "dish_id": "d01",
+        "price_id": "p01",
+        "field_status": "draft"
+      },
+      {
+        "dish_id": "d02",
+        "price_id": "p02",
+        "field_status": "draft"
+      },
+      {
+        "dish_id": "d03",
+        "price_id": "p03",
+        "field_status": "draft"
+      }
+    ],
+    "dish_specs": [],
+    "combo_components": [],
+    "base_add_ons": [],
+    "shared_price_options": [],
+    "name_aliases": [
+      {
+        "dish_id": "d01",
+        "name_region_id": "r02",
+        "language": "en",
+        "field_status": "draft"
+      },
+      {
+        "dish_id": "d02",
+        "name_region_id": "r05",
+        "language": "en",
+        "field_status": "draft"
+      },
+      {
+        "dish_id": "d03",
+        "name_region_id": "r09",
+        "language": "en",
+        "field_status": "draft"
+      }
+    ]
+  },
+  "review_notes": [
+    "中英双行共用同一金额栏。图片本区域未标币种，保留裸数字。",
+    "英文行是同菜名的别名。"
+  ]
+}

@@ -1,0 +1,534 @@
+{
+  "format_version": "0.1",
+  "annotation_status": "draft",
+  "verification_status": "unverified",
+  "scope": "partial",
+  "image": {
+    "image_id": "M02-I02",
+    "sample_group_id": "SG-02",
+    "source_type": "flat_menu",
+    "quality_flags": [
+      "小字密集",
+      "水印压字"
+    ],
+    "permission_status": "pending",
+    "cloud_ocr_allowed": false,
+    "sha256": "86be59f659d24b2ba4d78ae13c8cf25efe13f7ea875968461800a3221a1d5f09",
+    "width_px": 1402,
+    "height_px": 1004,
+    "coordinate_space": "original_pixel_top_left",
+    "content_group_id": null,
+    "related_image_ids": [
+      "M02-I01"
+    ],
+    "split": null
+  },
+  "regions": [
+    {
+      "region_id": "r01",
+      "region_type": "name",
+      "raw_text": "羊排锅",
+      "polygon": [
+        [
+          58,
+          255
+        ],
+        [
+          132,
+          255
+        ],
+        [
+          132,
+          284
+        ],
+        [
+          58,
+          284
+        ]
+      ],
+      "reading_order": 1,
+      "legibility": "legible",
+      "confidence": null,
+      "field_status": "draft"
+    },
+    {
+      "region_id": "r02",
+      "region_type": "price",
+      "raw_text": "188元/大锅",
+      "polygon": [
+        [
+          147,
+          256
+        ],
+        [
+          270,
+          256
+        ],
+        [
+          270,
+          284
+        ],
+        [
+          147,
+          284
+        ]
+      ],
+      "reading_order": 2,
+      "legibility": "legible",
+      "confidence": null,
+      "field_status": "draft"
+    },
+    {
+      "region_id": "r03",
+      "region_type": "price",
+      "raw_text": "138元/中锅",
+      "polygon": [
+        [
+          35,
+          296
+        ],
+        [
+          153,
+          296
+        ],
+        [
+          153,
+          323
+        ],
+        [
+          35,
+          323
+        ]
+      ],
+      "reading_order": 3,
+      "legibility": "legible",
+      "confidence": null,
+      "field_status": "draft"
+    },
+    {
+      "region_id": "r04",
+      "region_type": "price",
+      "raw_text": "88元/小锅",
+      "polygon": [
+        [
+          160,
+          296
+        ],
+        [
+          270,
+          296
+        ],
+        [
+          270,
+          323
+        ],
+        [
+          160,
+          323
+        ]
+      ],
+      "reading_order": 4,
+      "legibility": "legible",
+      "confidence": null,
+      "field_status": "draft"
+    },
+    {
+      "region_id": "r05",
+      "region_type": "name",
+      "raw_text": "麻辣小龙虾",
+      "polygon": [
+        [
+          410,
+          255
+        ],
+        [
+          529,
+          255
+        ],
+        [
+          529,
+          283
+        ],
+        [
+          410,
+          283
+        ]
+      ],
+      "reading_order": 5,
+      "legibility": "legible",
+      "confidence": null,
+      "field_status": "draft"
+    },
+    {
+      "region_id": "r06",
+      "region_type": "price",
+      "raw_text": "58元",
+      "polygon": [
+        [
+          545,
+          256
+        ],
+        [
+          598,
+          256
+        ],
+        [
+          598,
+          282
+        ],
+        [
+          545,
+          282
+        ]
+      ],
+      "reading_order": 6,
+      "legibility": "legible",
+      "confidence": null,
+      "field_status": "draft"
+    },
+    {
+      "region_id": "r07",
+      "region_type": "name",
+      "raw_text": "一品花蛤",
+      "polygon": [
+        [
+          68,
+          478
+        ],
+        [
+          169,
+          478
+        ],
+        [
+          169,
+          507
+        ],
+        [
+          68,
+          507
+        ]
+      ],
+      "reading_order": 7,
+      "legibility": "legible",
+      "confidence": null,
+      "field_status": "draft"
+    },
+    {
+      "region_id": "r08",
+      "region_type": "price",
+      "raw_text": "18元",
+      "polygon": [
+        [
+          172,
+          478
+        ],
+        [
+          222,
+          478
+        ],
+        [
+          222,
+          506
+        ],
+        [
+          172,
+          506
+        ]
+      ],
+      "reading_order": 8,
+      "legibility": "legible",
+      "confidence": null,
+      "field_status": "draft"
+    },
+    {
+      "region_id": "r09",
+      "region_type": "name",
+      "raw_text": "酱牛肉",
+      "polygon": [
+        [
+          697,
+          230
+        ],
+        [
+          772,
+          230
+        ],
+        [
+          772,
+          257
+        ],
+        [
+          697,
+          257
+        ]
+      ],
+      "reading_order": 9,
+      "legibility": "legible",
+      "confidence": null,
+      "field_status": "needs_review"
+    },
+    {
+      "region_id": "r10",
+      "region_type": "price",
+      "raw_text": "元",
+      "polygon": [
+        [
+          776,
+          228
+        ],
+        [
+          832,
+          228
+        ],
+        [
+          832,
+          255
+        ],
+        [
+          776,
+          255
+        ]
+      ],
+      "reading_order": 10,
+      "legibility": "legible",
+      "confidence": null,
+      "field_status": "needs_review"
+    }
+  ],
+  "dishes": [
+    {
+      "dish_id": "d01",
+      "name": "羊排锅",
+      "category_name": null,
+      "name_region_id": "r01",
+      "category_region_id": null,
+      "pricing_method": "variant",
+      "price_missing": false,
+      "is_free": false,
+      "has_multiple_prices": true,
+      "field_status": "draft"
+    },
+    {
+      "dish_id": "d02",
+      "name": "麻辣小龙虾",
+      "category_name": null,
+      "name_region_id": "r05",
+      "category_region_id": null,
+      "pricing_method": "fixed",
+      "price_missing": false,
+      "is_free": false,
+      "has_multiple_prices": false,
+      "field_status": "draft"
+    },
+    {
+      "dish_id": "d03",
+      "name": "一品花蛤",
+      "category_name": null,
+      "name_region_id": "r07",
+      "category_region_id": null,
+      "pricing_method": "fixed",
+      "price_missing": false,
+      "is_free": false,
+      "has_multiple_prices": false,
+      "field_status": "draft"
+    },
+    {
+      "dish_id": "d04",
+      "name": "酱牛肉",
+      "category_name": null,
+      "name_region_id": "r09",
+      "category_region_id": null,
+      "pricing_method": "unknown",
+      "price_missing": true,
+      "is_free": null,
+      "has_multiple_prices": null,
+      "field_status": "needs_review"
+    }
+  ],
+  "specs": [
+    {
+      "spec_id": "s01",
+      "name": "大锅",
+      "role": "variant",
+      "spec_region_id": "r02",
+      "price_id": "p01",
+      "extra_minor": null,
+      "field_status": "draft"
+    },
+    {
+      "spec_id": "s02",
+      "name": "中锅",
+      "role": "variant",
+      "spec_region_id": "r03",
+      "price_id": "p02",
+      "extra_minor": null,
+      "field_status": "draft"
+    },
+    {
+      "spec_id": "s03",
+      "name": "小锅",
+      "role": "variant",
+      "spec_region_id": "r04",
+      "price_id": "p03",
+      "extra_minor": null,
+      "field_status": "draft"
+    }
+  ],
+  "prices": [
+    {
+      "price_id": "p01",
+      "price_region_id": "r02",
+      "raw_text": "188元/大锅",
+      "displayed_number": "188",
+      "amount_minor": 18800,
+      "currency": "CNY",
+      "sales_unit": "锅",
+      "billing_unit": "大锅",
+      "pricing_method": "variant",
+      "pricing_quantity": "1",
+      "pricing_quantity_unit": "锅",
+      "price_status": "shown",
+      "is_free": false,
+      "field_status": "draft"
+    },
+    {
+      "price_id": "p02",
+      "price_region_id": "r03",
+      "raw_text": "138元/中锅",
+      "displayed_number": "138",
+      "amount_minor": 13800,
+      "currency": "CNY",
+      "sales_unit": "锅",
+      "billing_unit": "中锅",
+      "pricing_method": "variant",
+      "pricing_quantity": "1",
+      "pricing_quantity_unit": "锅",
+      "price_status": "shown",
+      "is_free": false,
+      "field_status": "draft"
+    },
+    {
+      "price_id": "p03",
+      "price_region_id": "r04",
+      "raw_text": "88元/小锅",
+      "displayed_number": "88",
+      "amount_minor": 8800,
+      "currency": "CNY",
+      "sales_unit": "锅",
+      "billing_unit": "小锅",
+      "pricing_method": "variant",
+      "pricing_quantity": "1",
+      "pricing_quantity_unit": "锅",
+      "price_status": "shown",
+      "is_free": false,
+      "field_status": "draft"
+    },
+    {
+      "price_id": "p04",
+      "price_region_id": "r06",
+      "raw_text": "58元",
+      "displayed_number": "58",
+      "amount_minor": 5800,
+      "currency": "CNY",
+      "sales_unit": null,
+      "billing_unit": null,
+      "pricing_method": "fixed",
+      "pricing_quantity": null,
+      "pricing_quantity_unit": null,
+      "price_status": "shown",
+      "is_free": false,
+      "field_status": "draft"
+    },
+    {
+      "price_id": "p05",
+      "price_region_id": "r08",
+      "raw_text": "18元",
+      "displayed_number": "18",
+      "amount_minor": 1800,
+      "currency": "CNY",
+      "sales_unit": null,
+      "billing_unit": null,
+      "pricing_method": "fixed",
+      "pricing_quantity": null,
+      "pricing_quantity_unit": null,
+      "price_status": "shown",
+      "is_free": false,
+      "field_status": "draft"
+    },
+    {
+      "price_id": "p06",
+      "price_region_id": "r10",
+      "raw_text": "元",
+      "displayed_number": null,
+      "amount_minor": null,
+      "currency": "CNY",
+      "sales_unit": null,
+      "billing_unit": null,
+      "pricing_method": "unknown",
+      "pricing_quantity": null,
+      "pricing_quantity_unit": null,
+      "price_status": "missing",
+      "is_free": null,
+      "field_status": "needs_review"
+    }
+  ],
+  "relations": {
+    "dish_prices": [
+      {
+        "dish_id": "d01",
+        "price_id": "p01",
+        "field_status": "draft"
+      },
+      {
+        "dish_id": "d01",
+        "price_id": "p02",
+        "field_status": "draft"
+      },
+      {
+        "dish_id": "d01",
+        "price_id": "p03",
+        "field_status": "draft"
+      },
+      {
+        "dish_id": "d02",
+        "price_id": "p04",
+        "field_status": "draft"
+      },
+      {
+        "dish_id": "d03",
+        "price_id": "p05",
+        "field_status": "draft"
+      },
+      {
+        "dish_id": "d04",
+        "price_id": "p06",
+        "field_status": "draft"
+      }
+    ],
+    "dish_specs": [
+      {
+        "dish_id": "d01",
+        "spec_id": "s01",
+        "field_status": "draft"
+      },
+      {
+        "dish_id": "d01",
+        "spec_id": "s02",
+        "field_status": "draft"
+      },
+      {
+        "dish_id": "d01",
+        "spec_id": "s03",
+        "field_status": "draft"
+      }
+    ],
+    "combo_components": [],
+    "base_add_ons": [],
+    "shared_price_options": [],
+    "name_aliases": []
+  },
+  "review_notes": [
+    "大、中、小锅价格来自同一图卡，分两行。",
+    "局部菜名旁印有元但没有金额，保留缺项。"
+  ]
+}

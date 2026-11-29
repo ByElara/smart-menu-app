@@ -1,0 +1,580 @@
+{
+  "format_version": "0.1",
+  "annotation_status": "draft",
+  "verification_status": "unverified",
+  "scope": "partial",
+  "image": {
+    "image_id": "M07-I01",
+    "sample_group_id": "SG-07",
+    "source_type": "camera_style",
+    "quality_flags": [
+      "反光",
+      "菜单裁边",
+      "水印",
+      "小字密集"
+    ],
+    "permission_status": "pending",
+    "cloud_ocr_allowed": false,
+    "sha256": "06edc031f3be7f9923361542e41562e54504c898e3ae75ee39fbd511fbe36469",
+    "width_px": 1920,
+    "height_px": 1080,
+    "coordinate_space": "original_pixel_top_left",
+    "content_group_id": null,
+    "related_image_ids": [],
+    "split": null
+  },
+  "regions": [
+    {
+      "region_id": "r01",
+      "region_type": "other",
+      "raw_text": "特色菜",
+      "polygon": [
+        [
+          80,
+          51
+        ],
+        [
+          250,
+          51
+        ],
+        [
+          250,
+          108
+        ],
+        [
+          80,
+          108
+        ]
+      ],
+      "reading_order": 1,
+      "legibility": "legible",
+      "confidence": null,
+      "field_status": "draft"
+    },
+    {
+      "region_id": "r02",
+      "region_type": "name",
+      "raw_text": null,
+      "polygon": [
+        [
+          40,
+          125
+        ],
+        [
+          148,
+          125
+        ],
+        [
+          148,
+          161
+        ],
+        [
+          40,
+          161
+        ]
+      ],
+      "reading_order": 2,
+      "legibility": "unreadable",
+      "confidence": null,
+      "field_status": "needs_review"
+    },
+    {
+      "region_id": "r03",
+      "region_type": "price",
+      "raw_text": "45元",
+      "polygon": [
+        [
+          222,
+          123
+        ],
+        [
+          291,
+          123
+        ],
+        [
+          291,
+          157
+        ],
+        [
+          222,
+          157
+        ]
+      ],
+      "reading_order": 3,
+      "legibility": "legible",
+      "confidence": null,
+      "field_status": "draft"
+    },
+    {
+      "region_id": "r04",
+      "region_type": "name",
+      "raw_text": "番茄蛋汤",
+      "polygon": [
+        [
+          1552,
+          523
+        ],
+        [
+          1733,
+          523
+        ],
+        [
+          1733,
+          571
+        ],
+        [
+          1552,
+          571
+        ]
+      ],
+      "reading_order": 4,
+      "legibility": "legible",
+      "confidence": null,
+      "field_status": "draft"
+    },
+    {
+      "region_id": "r05",
+      "region_type": "price",
+      "raw_text": "12元",
+      "polygon": [
+        [
+          1817,
+          530
+        ],
+        [
+          1916,
+          530
+        ],
+        [
+          1916,
+          571
+        ],
+        [
+          1817,
+          571
+        ]
+      ],
+      "reading_order": 5,
+      "legibility": "legible",
+      "confidence": null,
+      "field_status": "draft"
+    },
+    {
+      "region_id": "r06",
+      "region_type": "name",
+      "raw_text": "紫菜蛋汤",
+      "polygon": [
+        [
+          1553,
+          580
+        ],
+        [
+          1733,
+          580
+        ],
+        [
+          1733,
+          630
+        ],
+        [
+          1553,
+          630
+        ]
+      ],
+      "reading_order": 6,
+      "legibility": "legible",
+      "confidence": null,
+      "field_status": "draft"
+    },
+    {
+      "region_id": "r07",
+      "region_type": "price",
+      "raw_text": "12元",
+      "polygon": [
+        [
+          1820,
+          587
+        ],
+        [
+          1918,
+          587
+        ],
+        [
+          1918,
+          631
+        ],
+        [
+          1820,
+          631
+        ]
+      ],
+      "reading_order": 7,
+      "legibility": "legible",
+      "confidence": null,
+      "field_status": "draft"
+    },
+    {
+      "region_id": "r08",
+      "region_type": "other",
+      "raw_text": "主食",
+      "polygon": [
+        [
+          1633,
+          697
+        ],
+        [
+          1849,
+          697
+        ],
+        [
+          1849,
+          769
+        ],
+        [
+          1633,
+          769
+        ]
+      ],
+      "reading_order": 8,
+      "legibility": "legible",
+      "confidence": null,
+      "field_status": "draft"
+    },
+    {
+      "region_id": "r09",
+      "region_type": "name",
+      "raw_text": "水饺",
+      "polygon": [
+        [
+          1561,
+          897
+        ],
+        [
+          1651,
+          897
+        ],
+        [
+          1651,
+          951
+        ],
+        [
+          1561,
+          951
+        ]
+      ],
+      "reading_order": 9,
+      "legibility": "legible",
+      "confidence": null,
+      "field_status": "needs_review"
+    },
+    {
+      "region_id": "r10",
+      "region_type": "spec",
+      "raw_text": "小份",
+      "polygon": [
+        [
+          1652,
+          903
+        ],
+        [
+          1745,
+          903
+        ],
+        [
+          1745,
+          952
+        ],
+        [
+          1652,
+          952
+        ]
+      ],
+      "reading_order": 10,
+      "legibility": "legible",
+      "confidence": null,
+      "field_status": "draft"
+    },
+    {
+      "region_id": "r11",
+      "region_type": "price",
+      "raw_text": "15",
+      "polygon": [
+        [
+          1837,
+          919
+        ],
+        [
+          1920,
+          919
+        ],
+        [
+          1920,
+          964
+        ],
+        [
+          1837,
+          964
+        ]
+      ],
+      "reading_order": 11,
+      "legibility": "partial",
+      "confidence": null,
+      "field_status": "needs_review"
+    },
+    {
+      "region_id": "r12",
+      "region_type": "spec",
+      "raw_text": "大份",
+      "polygon": [
+        [
+          1661,
+          973
+        ],
+        [
+          1755,
+          973
+        ],
+        [
+          1755,
+          1018
+        ],
+        [
+          1661,
+          1018
+        ]
+      ],
+      "reading_order": 12,
+      "legibility": "legible",
+      "confidence": null,
+      "field_status": "draft"
+    },
+    {
+      "region_id": "r13",
+      "region_type": "price",
+      "raw_text": "20",
+      "polygon": [
+        [
+          1840,
+          984
+        ],
+        [
+          1920,
+          984
+        ],
+        [
+          1920,
+          1034
+        ],
+        [
+          1840,
+          1034
+        ]
+      ],
+      "reading_order": 13,
+      "legibility": "partial",
+      "confidence": null,
+      "field_status": "needs_review"
+    }
+  ],
+  "dishes": [
+    {
+      "dish_id": "d01",
+      "name": null,
+      "category_name": "特色菜",
+      "name_region_id": "r02",
+      "category_region_id": "r01",
+      "pricing_method": "unknown",
+      "price_missing": null,
+      "is_free": null,
+      "has_multiple_prices": null,
+      "field_status": "needs_review"
+    },
+    {
+      "dish_id": "d02",
+      "name": "番茄蛋汤",
+      "category_name": null,
+      "name_region_id": "r04",
+      "category_region_id": null,
+      "pricing_method": "fixed",
+      "price_missing": false,
+      "is_free": false,
+      "has_multiple_prices": false,
+      "field_status": "draft"
+    },
+    {
+      "dish_id": "d03",
+      "name": "紫菜蛋汤",
+      "category_name": null,
+      "name_region_id": "r06",
+      "category_region_id": null,
+      "pricing_method": "fixed",
+      "price_missing": false,
+      "is_free": false,
+      "has_multiple_prices": false,
+      "field_status": "draft"
+    },
+    {
+      "dish_id": "d04",
+      "name": "水饺",
+      "category_name": "主食",
+      "name_region_id": "r09",
+      "category_region_id": "r08",
+      "pricing_method": "variant",
+      "price_missing": false,
+      "is_free": null,
+      "has_multiple_prices": true,
+      "field_status": "needs_review"
+    }
+  ],
+  "specs": [
+    {
+      "spec_id": "s01",
+      "name": "小份",
+      "role": "variant",
+      "spec_region_id": "r10",
+      "price_id": "p04",
+      "extra_minor": null,
+      "field_status": "draft"
+    },
+    {
+      "spec_id": "s02",
+      "name": "大份",
+      "role": "variant",
+      "spec_region_id": "r12",
+      "price_id": "p05",
+      "extra_minor": null,
+      "field_status": "draft"
+    }
+  ],
+  "prices": [
+    {
+      "price_id": "p01",
+      "price_region_id": "r03",
+      "raw_text": "45元",
+      "displayed_number": "45",
+      "amount_minor": 4500,
+      "currency": "CNY",
+      "sales_unit": null,
+      "billing_unit": null,
+      "pricing_method": "unknown",
+      "pricing_quantity": null,
+      "pricing_quantity_unit": null,
+      "price_status": "shown",
+      "is_free": false,
+      "field_status": "draft"
+    },
+    {
+      "price_id": "p02",
+      "price_region_id": "r05",
+      "raw_text": "12元",
+      "displayed_number": "12",
+      "amount_minor": 1200,
+      "currency": "CNY",
+      "sales_unit": null,
+      "billing_unit": null,
+      "pricing_method": "fixed",
+      "pricing_quantity": null,
+      "pricing_quantity_unit": null,
+      "price_status": "shown",
+      "is_free": false,
+      "field_status": "draft"
+    },
+    {
+      "price_id": "p03",
+      "price_region_id": "r07",
+      "raw_text": "12元",
+      "displayed_number": "12",
+      "amount_minor": 1200,
+      "currency": "CNY",
+      "sales_unit": null,
+      "billing_unit": null,
+      "pricing_method": "fixed",
+      "pricing_quantity": null,
+      "pricing_quantity_unit": null,
+      "price_status": "shown",
+      "is_free": false,
+      "field_status": "draft"
+    },
+    {
+      "price_id": "p04",
+      "price_region_id": "r11",
+      "raw_text": "15",
+      "displayed_number": "15",
+      "amount_minor": null,
+      "currency": null,
+      "sales_unit": "份",
+      "billing_unit": "小份",
+      "pricing_method": "variant",
+      "pricing_quantity": "1",
+      "pricing_quantity_unit": "份",
+      "price_status": "currency_unknown",
+      "is_free": null,
+      "field_status": "needs_review"
+    },
+    {
+      "price_id": "p05",
+      "price_region_id": "r13",
+      "raw_text": "20",
+      "displayed_number": "20",
+      "amount_minor": null,
+      "currency": null,
+      "sales_unit": "份",
+      "billing_unit": "大份",
+      "pricing_method": "variant",
+      "pricing_quantity": "1",
+      "pricing_quantity_unit": "份",
+      "price_status": "currency_unknown",
+      "is_free": null,
+      "field_status": "needs_review"
+    }
+  ],
+  "relations": {
+    "dish_prices": [
+      {
+        "dish_id": "d01",
+        "price_id": "p01",
+        "field_status": "needs_review"
+      },
+      {
+        "dish_id": "d02",
+        "price_id": "p02",
+        "field_status": "draft"
+      },
+      {
+        "dish_id": "d03",
+        "price_id": "p03",
+        "field_status": "draft"
+      },
+      {
+        "dish_id": "d04",
+        "price_id": "p04",
+        "field_status": "needs_review"
+      },
+      {
+        "dish_id": "d04",
+        "price_id": "p05",
+        "field_status": "needs_review"
+      }
+    ],
+    "dish_specs": [
+      {
+        "dish_id": "d04",
+        "spec_id": "s01",
+        "field_status": "draft"
+      },
+      {
+        "dish_id": "d04",
+        "spec_id": "s02",
+        "field_status": "draft"
+      }
+    ],
+    "combo_components": [],
+    "base_add_ons": [],
+    "shared_price_options": [],
+    "name_aliases": []
+  },
+  "review_notes": [
+    "价格列右侧裁切。大小份可读出数字，单位及整行对应关系待复核。",
+    "反光区域仅保留可见数字与坐标。"
+  ]
+}

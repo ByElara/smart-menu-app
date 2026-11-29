@@ -43,6 +43,7 @@
 ## 待审批、已知边界与下一步
 
 - 真实菜单测试资料已完成 v0.1 清点。21 个编号样本目录共 37 张原图，按文件字节去重为 35 张，排除已确认近重复后为 34 张。全部图片仍在本地，来源及使用授权待确认。[清点报告](docs/testing/menu-dataset-inventory-v0.1.md) · [逐图清单](docs/testing/menu-dataset-inventory-v0.1.csv)
+- 人工标准测试集 v0.1 已建立 12 张原图的选区预标注，112 个文字区域和 49 个价格候选均为草稿，待人工复核。授权台账覆盖 37 张，云 OCR 发送许可均未开通。[标注规范](docs/testing/menu-gold-standard-annotation-v0.1.md) · [草稿和核验](docs/testing/gold-standard-v0.1/README.md) · [授权登记](docs/testing/dataset-permission-ledger.csv)
 - 等待项目负责人确认 OCR 服务商、预算、可用样本和授权范围。批准后再用有权样本评估中文小字、多栏、价格单位、折行及现场拍摄质量，并分别记录字符识别和配对指标。
 - 校对页在设备已有原图时支持预览，远端补图、坐标叠加、批量分类、同名合并和校对页手动新增待完善。真机和更多 Android 版本待复验。
 - 美团外卖正式接口申请和发布验收按产品计划单独推进。

@@ -1,0 +1,395 @@
+{
+  "format_version": "0.1",
+  "annotation_status": "draft",
+  "verification_status": "unverified",
+  "scope": "partial",
+  "image": {
+    "image_id": "M09-I01",
+    "sample_group_id": "SG-09",
+    "source_type": "phone_screenshot",
+    "quality_flags": [
+      "截屏界面",
+      "大留边",
+      "小字密集"
+    ],
+    "permission_status": "pending",
+    "cloud_ocr_allowed": false,
+    "sha256": "264ae7cb704f808d84a92f9b00722801db0a68160d8b0b6ad0069a2c02d577d0",
+    "width_px": 1272,
+    "height_px": 2800,
+    "coordinate_space": "original_pixel_top_left",
+    "content_group_id": "RC-01",
+    "related_image_ids": [
+      "M09-I02"
+    ],
+    "split": null
+  },
+  "regions": [
+    {
+      "region_id": "r01",
+      "region_type": "name",
+      "raw_text": "西红柿炒鸡蛋",
+      "polygon": [
+        [
+          91,
+          995
+        ],
+        [
+          386,
+          995
+        ],
+        [
+          386,
+          1066
+        ],
+        [
+          91,
+          1066
+        ]
+      ],
+      "reading_order": 1,
+      "legibility": "legible",
+      "confidence": null,
+      "field_status": "draft"
+    },
+    {
+      "region_id": "r02",
+      "region_type": "price",
+      "raw_text": "7元/份",
+      "polygon": [
+        [
+          404,
+          1008
+        ],
+        [
+          519,
+          1008
+        ],
+        [
+          519,
+          1067
+        ],
+        [
+          404,
+          1067
+        ]
+      ],
+      "reading_order": 2,
+      "legibility": "legible",
+      "confidence": null,
+      "field_status": "draft"
+    },
+    {
+      "region_id": "r03",
+      "region_type": "name",
+      "raw_text": "麻婆豆腐",
+      "polygon": [
+        [
+          87,
+          1064
+        ],
+        [
+          304,
+          1064
+        ],
+        [
+          304,
+          1131
+        ],
+        [
+          87,
+          1131
+        ]
+      ],
+      "reading_order": 3,
+      "legibility": "legible",
+      "confidence": null,
+      "field_status": "draft"
+    },
+    {
+      "region_id": "r04",
+      "region_type": "price",
+      "raw_text": "12元/份",
+      "polygon": [
+        [
+          373,
+          1070
+        ],
+        [
+          518,
+          1070
+        ],
+        [
+          518,
+          1132
+        ],
+        [
+          373,
+          1132
+        ]
+      ],
+      "reading_order": 4,
+      "legibility": "legible",
+      "confidence": null,
+      "field_status": "draft"
+    },
+    {
+      "region_id": "r05",
+      "region_type": "name",
+      "raw_text": "超下饭土豆丝",
+      "polygon": [
+        [
+          87,
+          1132
+        ],
+        [
+          349,
+          1132
+        ],
+        [
+          349,
+          1195
+        ],
+        [
+          87,
+          1195
+        ]
+      ],
+      "reading_order": 5,
+      "legibility": "legible",
+      "confidence": null,
+      "field_status": "draft"
+    },
+    {
+      "region_id": "r06",
+      "region_type": "price",
+      "raw_text": "12元/份",
+      "polygon": [
+        [
+          373,
+          1133
+        ],
+        [
+          505,
+          1133
+        ],
+        [
+          505,
+          1190
+        ],
+        [
+          373,
+          1190
+        ]
+      ],
+      "reading_order": 6,
+      "legibility": "legible",
+      "confidence": null,
+      "field_status": "draft"
+    },
+    {
+      "region_id": "r07",
+      "region_type": "name",
+      "raw_text": "蒜蓉油麦菜",
+      "polygon": [
+        [
+          91,
+          1186
+        ],
+        [
+          324,
+          1186
+        ],
+        [
+          324,
+          1254
+        ],
+        [
+          91,
+          1254
+        ]
+      ],
+      "reading_order": 7,
+      "legibility": "legible",
+      "confidence": null,
+      "field_status": "draft"
+    },
+    {
+      "region_id": "r08",
+      "region_type": "price",
+      "raw_text": "14元/份",
+      "polygon": [
+        [
+          376,
+          1194
+        ],
+        [
+          509,
+          1194
+        ],
+        [
+          509,
+          1248
+        ],
+        [
+          376,
+          1248
+        ]
+      ],
+      "reading_order": 8,
+      "legibility": "legible",
+      "confidence": null,
+      "field_status": "draft"
+    }
+  ],
+  "dishes": [
+    {
+      "dish_id": "d01",
+      "name": "西红柿炒鸡蛋",
+      "category_name": null,
+      "name_region_id": "r01",
+      "category_region_id": null,
+      "pricing_method": "fixed",
+      "price_missing": false,
+      "is_free": false,
+      "has_multiple_prices": false,
+      "field_status": "draft"
+    },
+    {
+      "dish_id": "d02",
+      "name": "麻婆豆腐",
+      "category_name": null,
+      "name_region_id": "r03",
+      "category_region_id": null,
+      "pricing_method": "fixed",
+      "price_missing": false,
+      "is_free": false,
+      "has_multiple_prices": false,
+      "field_status": "draft"
+    },
+    {
+      "dish_id": "d03",
+      "name": "超下饭土豆丝",
+      "category_name": null,
+      "name_region_id": "r05",
+      "category_region_id": null,
+      "pricing_method": "fixed",
+      "price_missing": false,
+      "is_free": false,
+      "has_multiple_prices": false,
+      "field_status": "draft"
+    },
+    {
+      "dish_id": "d04",
+      "name": "蒜蓉油麦菜",
+      "category_name": null,
+      "name_region_id": "r07",
+      "category_region_id": null,
+      "pricing_method": "fixed",
+      "price_missing": false,
+      "is_free": false,
+      "has_multiple_prices": false,
+      "field_status": "draft"
+    }
+  ],
+  "specs": [],
+  "prices": [
+    {
+      "price_id": "p01",
+      "price_region_id": "r02",
+      "raw_text": "7元/份",
+      "displayed_number": "7",
+      "amount_minor": 700,
+      "currency": "CNY",
+      "sales_unit": "份",
+      "billing_unit": "份",
+      "pricing_method": "fixed",
+      "pricing_quantity": "1",
+      "pricing_quantity_unit": "份",
+      "price_status": "shown",
+      "is_free": false,
+      "field_status": "draft"
+    },
+    {
+      "price_id": "p02",
+      "price_region_id": "r04",
+      "raw_text": "12元/份",
+      "displayed_number": "12",
+      "amount_minor": 1200,
+      "currency": "CNY",
+      "sales_unit": "份",
+      "billing_unit": "份",
+      "pricing_method": "fixed",
+      "pricing_quantity": "1",
+      "pricing_quantity_unit": "份",
+      "price_status": "shown",
+      "is_free": false,
+      "field_status": "draft"
+    },
+    {
+      "price_id": "p03",
+      "price_region_id": "r06",
+      "raw_text": "12元/份",
+      "displayed_number": "12",
+      "amount_minor": 1200,
+      "currency": "CNY",
+      "sales_unit": "份",
+      "billing_unit": "份",
+      "pricing_method": "fixed",
+      "pricing_quantity": "1",
+      "pricing_quantity_unit": "份",
+      "price_status": "shown",
+      "is_free": false,
+      "field_status": "draft"
+    },
+    {
+      "price_id": "p04",
+      "price_region_id": "r08",
+      "raw_text": "14元/份",
+      "displayed_number": "14",
+      "amount_minor": 1400,
+      "currency": "CNY",
+      "sales_unit": "份",
+      "billing_unit": "份",
+      "pricing_method": "fixed",
+      "pricing_quantity": "1",
+      "pricing_quantity_unit": "份",
+      "price_status": "shown",
+      "is_free": false,
+      "field_status": "draft"
+    }
+  ],
+  "relations": {
+    "dish_prices": [
+      {
+        "dish_id": "d01",
+        "price_id": "p01",
+        "field_status": "draft"
+      },
+      {
+        "dish_id": "d02",
+        "price_id": "p02",
+        "field_status": "draft"
+      },
+      {
+        "dish_id": "d03",
+        "price_id": "p03",
+        "field_status": "draft"
+      },
+      {
+        "dish_id": "d04",
+        "price_id": "p04",
+        "field_status": "draft"
+      }
+    ],
+    "dish_specs": [],
+    "combo_components": [],
+    "base_add_ons": [],
+    "shared_price_options": [],
+    "name_aliases": []
+  },
+  "review_notes": [
+    "黑板同板异拍。RC-01 全组在将来评测切分时一起保留。",
+    "仅标左栏四条，标题区域不够完整。"
+  ]
+}
