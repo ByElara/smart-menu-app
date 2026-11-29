@@ -1,6 +1,6 @@
 # 智能识别菜单 APP 项目状态
 
-最近更新于 2026-11-28（北京时间）。GitHub 的 [`main`](https://github.com/ByElara/smart-menu-app/tree/main) 和对应 Releases 是正式主档案。状态文件随每轮交付更新。
+最近更新于 2026-11-29（北京时间）。GitHub 的 [`main`](https://github.com/ByElara/smart-menu-app/tree/main) 和对应 Releases 是正式主档案。状态文件随每轮交付更新。
 
 ## 项目和版本
 
@@ -42,6 +42,7 @@
 
 ## 待审批、已知边界与下一步
 
+- 真实菜单测试资料已完成 v0.1 清点。21 个编号目录共 37 张 JPEG，按文件字节去重为 35 张。图片仍在本地，来源及使用授权待确认。[清点报告](docs/testing/menu-dataset-inventory-v0.1.md) · [逐图清单](docs/testing/menu-dataset-inventory-v0.1.csv)
 - 等待项目负责人确认 OCR 服务商、预算、可用样本和授权范围。批准后再用有权样本评估中文小字、多栏、价格单位、折行及现场拍摄质量，并分别记录字符识别和配对指标。
 - 校对页在设备已有原图时支持预览，远端补图、坐标叠加、批量分类、同名合并和校对页手动新增待完善。真机和更多 Android 版本待复验。
 - 美团外卖正式接口申请和发布验收按产品计划单独推进。
