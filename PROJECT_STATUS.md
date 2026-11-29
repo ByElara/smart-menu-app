@@ -1,12 +1,13 @@
 # 智能识别菜单 APP 项目状态
 
-最近更新于 2026-11-29（北京时间）。GitHub 的 [`main`](https://github.com/ByElara/smart-menu-app/tree/main) 和对应 Releases 是正式主档案。状态文件随每轮交付更新。
+最近更新于 2026-11-30（北京时间）。GitHub 的 [`main`](https://github.com/ByElara/smart-menu-app/tree/main) 和对应 Releases 是正式主档案。状态文件随每轮交付更新。
 
 ## 项目和版本
 
 帮助小餐馆商家将实体菜单图片转成可校对的中央菜品和规格，后续按商家确认的配置发布到美团外卖。产品当前为 **V1.0，Android only**。四个归档 APK 的 Android `versionName=0.1.0`、`versionCode=1`，各轮由 Git 提交、标签和文件 SHA-256 区分。
 
 - 当前研发基线是第四阶段第三轮「菜单识别与人工校对」。源码检查点为 [`9f2858b`](https://github.com/ByElara/smart-menu-app/commit/9f2858b)，交付记录提交为 [`312c189`](https://github.com/ByElara/smart-menu-app/commit/312c189)。
+- 第五阶段第一轮「人工复核结果结构化」已完成 12 张候选图的选区对照和结构校验，[PR #5](https://github.com/ByElara/smart-menu-app/pull/5) 已同步最新 `main`，交付待审核。[逐图对照报告](docs/testing/gold-standard-v0.1/manual-review-reconciliation-v0.1.md)
 - 仓库完整性审计已完成。[PR #1](https://github.com/ByElara/smart-menu-app/pull/1) 于 2026-11-28 合并至 `main`，Merge Commit 为 [`4ba620396a08841f9b566e1eb28bd2bac1310cb1`](https://github.com/ByElara/smart-menu-app/commit/4ba620396a08841f9b566e1eb28bd2bac1310cb1)。
 - [Menu Schema V1.0](docs/data/menu-schema-v1.0.md) 对应 PostgreSQL 与 Flyway V1–V7。V7 为识别任务及人工校对。PostgreSQL 17.12 的历史演示库记录显示 V1–V7 已从空库执行。当前生产数据库状态待核实。[迁移 SQL](backend/src/main/resources/db/migration/) · [识别验收记录](docs/engineering/13-ai-menu-recognition-and-review.md)
 
@@ -34,6 +35,7 @@
 | 中央菜单第一轮 | 已开发、已构建 | 后端 10 项通过。多规格、无价草稿和重启保留在模拟器已测 | 项目负责人已验收 | [中央菜单验收](docs/engineering/11-central-menu-round-one.md) |
 | 多图采集、可恢复导入 | 已开发、已构建 | 后端 13 项通过。多图采集、上传部分失败和恢复在模拟器已测 | 项目负责人已验收 | [图片导入验收](docs/engineering/12-image-capture-import-session.md) |
 | `RecognitionTask`、任务编排、候选配对和人工校对 | 已开发、Debug 与 Release 已构建 | 后端 18 项通过。通过明确标记的合成夹具验证部分失败重试、校对恢复、候选确认和中央菜单入库 | 项目负责人已验收夹具覆盖的工程流程 | [识别与校对报告](docs/engineering/13-ai-menu-recognition-and-review.md) |
+| 真实菜单测试集 Gold Standard V0.1 | 12 张候选图的第一轮人工选区复核已收齐，独立 JSON 保存 52 条原表记录和补充证据 | 12 张原图 SHA-256、JSON 结构及实体引用已核验 | 结构化结果待审核。12 份原始标注仍为 `draft / unverified / partial`。图片使用授权待审批 | [逐图对照报告](docs/testing/gold-standard-v0.1/manual-review-reconciliation-v0.1.md) · [结构化结果](docs/testing/gold-standard-v0.1/manual-review-reconciliation-v0.1.json) |
 | 真实 OCR 服务 | Provider 接口已开发，真实服务尚未接入 | 待实际服务联调。真实 OCR 准确率及实拍配对指标尚未评估 | 服务商、预算和样本待审批，真实服务待授权及验收 | [审批材料与评估设计](docs/engineering/13-ai-menu-recognition-and-review.md#评估设计与批准材料) |
 | 复杂套餐和加料关系 | Schema、夹具识别和部分提示已具备，完整关系维护待开发 | 商家编辑、组合保存和边界场景待验证 | 完整关系维护待验收 | [数据模型](docs/data/menu-schema-v1.0.md) · [本轮边界](docs/engineering/13-ai-menu-recognition-and-review.md#未完成与下一步) |
 | 美团外卖正式发布 | 正式发布能力尚未完成 | 端到端发布、部分成功处理和安全重试待测试 | 美团外卖平台待授权，正式发布待验收 | [工程待确认项](docs/engineering/05-open-issues.md) |
@@ -42,9 +44,10 @@
 
 ## 待审批、已知边界与下一步
 
-- 真实菜单测试资料已完成 v0.1 清点。21 个编号样本目录共 37 张原图，按文件字节去重为 35 张，排除已确认近重复后为 34 张。全部图片仍在本地，来源及使用授权待确认。[清点报告](docs/testing/menu-dataset-inventory-v0.1.md) · [逐图清单](docs/testing/menu-dataset-inventory-v0.1.csv)
-- 人工标准测试集 v0.1 已建立 12 张原图的选区预标注，112 个文字区域和 49 个价格候选均为草稿，待人工复核。授权台账覆盖 37 张，云 OCR 发送许可均未开通。[标注规范](docs/testing/menu-gold-standard-annotation-v0.1.md) · [草稿和核验](docs/testing/gold-standard-v0.1/README.md) · [授权登记](docs/testing/dataset-permission-ledger.csv)
+- 真实菜单清点 v0.1 已通过 [PR #3](https://github.com/ByElara/smart-menu-app/pull/3) 合并。21 个编号样本目录共 37 张原图，按文件字节去重为 35 张，排除已确认近重复后为 34 张。全部图片仍在本地，来源及使用授权待确认。[清点报告](docs/testing/menu-dataset-inventory-v0.1.md) · [逐图清单](docs/testing/menu-dataset-inventory-v0.1.csv)
+- 人工标准测试集 v0.1 的 12 张图选区预标注已通过 [PR #4](https://github.com/ByElara/smart-menu-app/pull/4) 合并。原始草稿保留 112 个文字区域和 49 个价格候选。授权台账覆盖 37 张，云 OCR 发送许可均未开通。[标注规范](docs/testing/menu-gold-standard-annotation-v0.1.md) · [草稿和核验](docs/testing/gold-standard-v0.1/README.md) · [授权登记](docs/testing/dataset-permission-ledger.csv)
 - 等待项目负责人确认 OCR 服务商、预算、可用样本和授权范围。批准后再用有权样本评估中文小字、多栏、价格单位、折行及现场拍摄质量，并分别记录字符识别和配对指标。
+- Gold Standard V0.1 本轮选区追问已收齐。整页未覆盖内容和云 OCR 使用授权分别管理。
 - 校对页在设备已有原图时支持预览，远端补图、坐标叠加、批量分类、同名合并和校对页手动新增待完善。真机和更多 Android 版本待复验。
 - 美团外卖正式接口申请和发布验收按产品计划单独推进。
 - [审计报告](docs/engineering/14-github-repository-integrity-audit.md)记录分支保护、自动化与历史证据缺口。[变更日志](CHANGELOG.md)和[阶段追溯表](交付资料库/项目交付版本总索引.md#阶段版本追溯)提供版本入口。
