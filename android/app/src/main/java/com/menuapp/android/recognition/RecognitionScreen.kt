@@ -5,6 +5,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -42,6 +43,7 @@ internal fun RecognitionScreen(vm: RecognitionViewModel, ui: RecognitionUi,
     var cancel by remember { mutableStateOf(false) }
     var source by remember { mutableStateOf<ReviewItem?>(null) }
     var reject by remember { mutableStateOf<ReviewItem?>(null) }
+    var chooseManualPage by remember { mutableStateOf(false) }
     val dirty = item != null && item.form != form
     fun back() { if (dirty) discard = true else vm.back() }
 
@@ -92,7 +94,8 @@ internal fun RecognitionScreen(vm: RecognitionViewModel, ui: RecognitionUi,
             ui.error?.let { Text(it, Modifier.padding(12.dp).testTag("recognition-error"), color = MaterialTheme.colorScheme.error) }
             ui.feedback?.let { Text(it, Modifier.padding(12.dp).testTag("recognition-feedback")) }
             when {
-                item != null && form != null -> Editor(vm, item, form, review?.categories.orEmpty(), ui.busy)
+                item != null && form != null -> Editor(vm, item, form, review?.categories.orEmpty(),
+                    review?.componentProducts.orEmpty(), ui.busy)
                 review != null -> {
                     LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         val rows = review.items.filter { it.state != "deleted" }
@@ -103,6 +106,10 @@ internal fun RecognitionScreen(vm: RecognitionViewModel, ui: RecognitionUi,
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     FilterChip(!pendingOnly, { pendingOnly = false }, { Text("全部") })
                                     FilterChip(pendingOnly, { pendingOnly = true }, { Text("待处理") })
+                                }
+                                if (job?.status != "canceled" && job?.hasResults == true) {
+                                    TextButton(onClick = { chooseManualPage = true }, enabled = !ui.busy,
+                                        modifier = Modifier.testTag("add-manual-review")) { Text("补充漏识别菜品") }
                                 }
                             }
                         }
@@ -144,6 +151,18 @@ internal fun RecognitionScreen(vm: RecognitionViewModel, ui: RecognitionUi,
         discard = false
         vm.back()
     }
+    if (chooseManualPage) AlertDialog(onDismissRequest = { chooseManualPage = false },
+        title = { Text("选择补录所在页") },
+        text = {
+            LazyColumn(Modifier.heightIn(max = 280.dp)) {
+                items(job?.pages.orEmpty().filter { it.state == "succeeded" }) { page ->
+                    TextButton(onClick = {
+                        chooseManualPage = false
+                        vm.addManual(page.number)
+                    }, modifier = Modifier.testTag("manual-page-${page.number}")) { Text("第 ${page.number} 页") }
+                }
+            }
+        }, confirmButton = { TextButton(onClick = { chooseManualPage = false }) { Text("返回") } })
     if (cancel) DialogMessage("取消识别任务？", "已上传原图和已生成的校对证据会保留。", "确认取消", { cancel = false }) {
         cancel = false
         vm.cancel()
@@ -216,7 +235,8 @@ private fun JobScreen(vm: RecognitionViewModel, job: RecognitionJob?, busy: Bool
 }
 
 @Composable
-private fun Editor(vm: RecognitionViewModel, item: ReviewItem, form: ReviewForm, categories: Map<String, String>, busy: Boolean) {
+private fun Editor(vm: RecognitionViewModel, item: ReviewItem, form: ReviewForm, categories: Map<String, String>,
+    componentProducts: Map<String, String>, busy: Boolean) {
     var categoryMenu by remember { mutableStateOf(false) }
     val measured = item.hint == "measured"
     fun change(action: (ReviewForm) -> ReviewForm) = vm.editForm(action)
@@ -315,11 +335,84 @@ private fun Editor(vm: RecognitionViewModel, item: ReviewItem, form: ReviewForm,
             }
         }
         item {
+            Field("销售单位（选填）", form.salesUnit, { text -> change { it.copy(salesUnit = text) } }, "review-sales-unit")
+        }
+        relationEditors(item, form, componentProducts, ::change)
+        item {
             Row {
                 TextButton(onClick = { vm.change("defer") }, enabled = !busy) { Text("暂不处理") }
                 TextButton(onClick = { vm.change("unreadable") }, enabled = !busy) { Text("标记无法识别") }
             }
         }
+    }
+}
+
+private fun LazyListScope.relationEditors(
+    row: ReviewItem, form: ReviewForm, products: Map<String, String>, change: ((ReviewForm) -> ReviewForm) -> Unit,
+) {
+    if (row.relationText.isNotEmpty() || row.hint in setOf("combo", "add_on")) item {
+        Panel {
+            Text("套餐与加料线索", fontWeight = FontWeight.Bold)
+            row.relationText.forEach { Text(it) }
+            if (row.hint == "add_on") Text("请在对应主菜的自选组中确认加料与加价。")
+            if (row.hint == "combo") Text("请从中央菜单选择并确认组成菜品。")
+        }
+    }
+    items(form.combo.withIndex().toList()) { (i, part) ->
+        fun edit(update: (ReviewComponentForm) -> ReviewComponentForm) = change { old ->
+            old.copy(combo = old.combo.mapIndexed { index, value -> if (i == index) update(value) else value })
+        }
+        Panel {
+            var expanded by remember { mutableStateOf(false) }
+            Box {
+                OutlinedButton(onClick = { expanded = true }, modifier = Modifier.testTag("combo-product-$i")) {
+                    Text(products[part.productId] ?: "选择组成菜品")
+                }
+                DropdownMenu(expanded, onDismissRequest = { expanded = false }) {
+                    products.forEach { (id, name) ->
+                        DropdownMenuItem(text = { Text(name) }, onClick = {
+                            expanded = false
+                            edit { it.copy(productId = id) }
+                        })
+                    }
+                }
+            }
+            Field("组成份数", part.quantity, { text -> edit { it.copy(quantity = text) } }, "combo-quantity-$i", KeyboardType.Decimal)
+            Field("组成加价（元，无加价填 0）", part.extra, { text -> edit { it.copy(extra = text) } }, "combo-extra-$i", KeyboardType.Decimal)
+            TextButton(onClick = { change { it.copy(combo = it.combo.filterIndexed { index, _ -> index != i }) } }) { Text("删除套餐组成") }
+        }
+    }
+    item {
+        TextButton(onClick = { change { it.copy(combo = it.combo + ReviewComponentForm()) } },
+            enabled = form.combo.size < 30 && products.isNotEmpty(), modifier = Modifier.testTag("add-combo-component")) {
+            Text("增加套餐组成")
+        }
+        if (products.isEmpty() && row.hint == "combo") Text("请先将组成菜品确认入库，再回来编辑套餐。")
+    }
+    items(form.optionGroups.withIndex().toList()) { (i, group) ->
+        fun edit(update: (ReviewOptionGroupForm) -> ReviewOptionGroupForm) = change { old ->
+            old.copy(optionGroups = old.optionGroups.mapIndexed { index, value -> if (i == index) update(value) else value })
+        }
+        Panel {
+            Field("自选组名称", group.name, { text -> edit { it.copy(name = text) } }, "option-group-name-$i")
+            Field("最少选择数（0 为可选）", group.min, { text -> edit { it.copy(min = text) } }, "option-min-$i", KeyboardType.Number)
+            Field("最多选择数", group.max, { text -> edit { it.copy(max = text) } }, "option-max-$i", KeyboardType.Number)
+            group.options.forEachIndexed { j, option ->
+                fun updateOption(update: (ReviewOptionForm) -> ReviewOptionForm) =
+                    edit { old -> old.copy(options = old.options.mapIndexed { index, value -> if (j == index) update(value) else value }) }
+                Field("选项或加料名称", option.name, { text -> updateOption { it.copy(name = text) } }, "option-name-$i-$j")
+                Field("加价（元，无加价填 0）", option.extra, { text -> updateOption { it.copy(extra = text) } },
+                    "option-extra-$i-$j", KeyboardType.Decimal)
+                TextButton(onClick = { edit { it.copy(options = it.options.filterIndexed { index, _ -> index != j }) } }) { Text("删除选项") }
+            }
+            TextButton(onClick = { edit { it.copy(options = it.options + ReviewOptionForm()) } }, enabled = group.options.size < 30,
+                modifier = Modifier.testTag("add-option-$i")) { Text("增加选项／加料") }
+            TextButton(onClick = { change { it.copy(optionGroups = it.optionGroups.filterIndexed { index, _ -> index != i }) } }) { Text("删除自选组") }
+        }
+    }
+    item {
+        TextButton(onClick = { change { it.copy(optionGroups = it.optionGroups + ReviewOptionGroupForm()) } },
+            enabled = form.optionGroups.size < 10, modifier = Modifier.testTag("add-option-group")) { Text("增加自选／加料组") }
     }
 }
 
@@ -341,5 +434,6 @@ private fun roleLabel(role: String) = when (role) {
     "weight" -> "称重参考"; "promotion" -> "优惠价"; "original" -> "原价"; "add_on" -> "附加价"; else -> "售价候选"
 }
 private fun reasonLabel(reason: String) = when (reason) {
-    "SPEC_ROW" -> "同栏规格行"; "BELOW_SAME_COLUMN" -> "同栏下方价格，待核对"; else -> "同排价格候选"
+    "SPEC_ROW" -> "同栏规格行"; "BELOW_SAME_COLUMN" -> "同栏下方价格，待核对"
+    "AMBIGUOUS_SAME_ROW" -> "同排多个菜价，归属待核对"; else -> "同排价格候选"
 }

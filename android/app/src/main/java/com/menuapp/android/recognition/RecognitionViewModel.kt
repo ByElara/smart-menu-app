@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.json.JSONException
+import java.util.UUID
 
 internal data class RecognitionUi(
     val session: String? = null, val job: RecognitionJob? = null, val review: RecognitionReview? = null,
@@ -19,8 +20,10 @@ internal class RecognitionViewModel(private val api: RecognitionApi?) : ViewMode
     val available get() = api != null
     private val state = MutableStateFlow(RecognitionUi())
     val ui = state.asStateFlow()
+    private var pendingAddition: Pair<Int, String>? = null
 
     fun open(session: String) {
+        pendingAddition = null
         state.value = RecognitionUi(session = session)
         refresh()
     }
@@ -43,6 +46,16 @@ internal class RecognitionViewModel(private val api: RecognitionApi?) : ViewMode
     }
 
     fun showReview() = jobAction { client, job -> setReview(client.review(job.id)) }
+
+    fun addManual(page: Int) = jobAction { client, job ->
+        val id = pendingAddition?.takeIf { it.first == page }?.second ?: UUID.randomUUID().toString()
+        pendingAddition = page to id
+        val review = client.addManual(job.id, id, page)
+        val item = review.items.firstOrNull { it.id == id } ?: throw RecognitionIssue("未收到补录回执，请重试。")
+        pendingAddition = null
+        setReview(review)
+        edit(item)
+    }
 
     fun edit(item: ReviewItem) = state.update { it.copy(editing = item, form = item.form, error = null, feedback = null) }
 

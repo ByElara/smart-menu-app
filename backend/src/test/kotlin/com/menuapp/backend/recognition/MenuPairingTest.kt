@@ -45,6 +45,22 @@ class MenuPairingTest {
         assertEquals("add_on",items.getValue("加蛋").hint)
     }
 
+    @Test
+    fun `coordinates drive pairing independently of incoming OCR order while original text survives normalization`() {
+        val rows = listOf(box("３９／大", .60, .28), box("小食", .05, .12), box("￥２６／小", .35, .28),
+            box("测试虾", .05, .28))
+        val item = MenuPairing.pair(rows).single()
+        assertEquals("测试虾", item.name)
+        assertEquals("小食", item.category)
+        assertEquals(1, item.categoryRegion)
+        assertEquals("variant", item.hint)
+        val prices = item.prices.associateBy { it.spec }
+        assertEquals("￥２６／小", prices.getValue("小").text)
+        assertEquals(2600L, prices.getValue("小").amount)
+        assertEquals("３９／大", prices.getValue("大").text)
+        assertNull(prices.getValue("大").amount)
+    }
+
     private fun box(text: String,x: Double,y: Double,w: Double=.09) = OcrRegion(text,
         listOf(OcrPoint(x,y),OcrPoint(x+w,y),OcrPoint(x+w,y+.028),OcrPoint(x,y+.028)))
 }

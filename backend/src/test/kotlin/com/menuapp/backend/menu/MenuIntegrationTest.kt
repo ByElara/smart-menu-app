@@ -364,14 +364,18 @@ internal class MenuIntegrationTest @Autowired constructor(
         db.update("UPDATE recognition_task SET status='queued',provider_name=?,engine_version=?,provider_kind=? WHERE id=?",
             provider.name, provider.version, provider.kind, task)
         val first = requireNotNull(recognition.claim(provider))
-        assertEquals(fileA.first.sha256, first.image.sha256)
+        assertEquals(fileA.first.sha256, first.request.image.sha256)
+        assertEquals(task, first.request.taskId)
+        assertEquals(first.page, first.request.pageId)
+        assertEquals(1, first.request.pageNumber)
+        assertEquals(1, first.request.attemptNumber)
         val fixture = OcrReply("ordinary-fixture", """{"fixture":"ordinary"}""", listOf(
             word("热菜", .05,.08), word("标注牛肉", .05,.18), word("大份", .08,.23), word("35元/份", .58,.23),
             word("小份", .08,.28), word("24元/份", .58,.28), word("标注青菜", .05,.43),
         ))
         recognition.complete(first, fixture, null)
         val second = requireNotNull(recognition.claim(provider))
-        assertEquals(fileB.first.sha256, second.image.sha256)
+        assertEquals(fileB.first.sha256, second.request.image.sha256)
         recognition.complete(second, null, OcrFailure("FIXTURE_TIMEOUT", true))
         assertEquals("partial", recognitionCall("GET", "/$task")["task"]["status"].asText())
         // Requeue under the test identity. The real API cannot retry until an approved or explicitly configured provider is present.
@@ -379,6 +383,7 @@ internal class MenuIntegrationTest @Autowired constructor(
         db.update("UPDATE recognition_page SET status='queued' WHERE id=?", second.page)
         val retry = requireNotNull(recognition.claim(provider))
         assertEquals(second.page, retry.page)
+        assertEquals(2, retry.request.attemptNumber)
         recognition.complete(retry, OcrReply("weighted-fixture", """{"fixture":"special"}""", listOf(
             word("麻辣烫", .05,.11), word("32元/斤", .52,.11), word("加料", .05,.21), word("3元", .60,.21),
         )), null)
@@ -436,6 +441,73 @@ internal class MenuIntegrationTest @Autowired constructor(
         val newItem = recognitionCall("POST", "/$task/save", duplicate.copy(keepDuplicates = true))["productIds"].single()
         assertNotEquals(existing["product"]["id"], newItem)
         assertEquals("active", call("GET", "/products/${existing["product"]["id"].asText()}")["product"]["state"].asText())
+    }
+
+    @Test
+    fun `expired page lease is reclaimed and stale results cannot duplicate OCR evidence or confirmed products`() {
+        val session = UUID.randomUUID()
+        val (image, bytes) = photo(80)
+        importCall("PUT", "/$session", ImportManifest(listOf(image)))
+        putPhoto(session, image, bytes)
+        val task = recognitionCall("PUT", "/imports/$session")["task"].uid("id")
+        val provider = OcrIdentity("closure-fixture", "1", "fixture")
+        db.update("UPDATE recognition_task SET status='queued',provider_name=?,engine_version=?,provider_kind=? WHERE id=?",
+            provider.name, provider.version, provider.kind, task)
+        val abandoned = requireNotNull(recognition.claim(provider))
+        db.update("UPDATE recognition_page SET lease_until=now()-interval '1 second' WHERE id=?", abandoned.page)
+        val resumed = requireNotNull(recognition.claim(provider))
+        assertEquals(abandoned.page, resumed.page)
+        assertEquals(2, resumed.request.attemptNumber)
+        val reply = OcrReply("resumed", """{"fixture":"closure"}""", listOf(
+            word("家常测试套餐", .05,.14), word("58元/份", .62,.14),
+            word("包含：测试米饭", .06,.18), word("加料：煎蛋加2元", .06,.22),
+        ))
+        recognition.complete(abandoned, reply, null)
+        recognition.complete(resumed, reply, null)
+        recognition.complete(resumed, reply, null)
+        assertEquals("PROCESS_INTERRUPTED", db.queryForObject("SELECT error_code FROM recognition_ocr_attempt WHERE id=?",
+            String::class.java, abandoned.claim))
+        assertEquals(4, db.queryForObject("SELECT count(*) FROM recognition_region WHERE page_id=?", Int::class.java, resumed.page)!!)
+        val detected = recognitionCall("GET", "/$task/review")["items"].single()
+        assertEquals(setOf("combo_component","option"), detected["relation_hints"].map { it["kind"].asText() }.toSet())
+        assertEquals(detected["source_spans"].map { it["id"].asText() }.toSet(),
+            detected["relation_hints"].map { it["regionId"].asText() }.toSet() + detected["source_region_id"].asText())
+        val detectedId = detected.uid("id")
+        val component = create(ProductInput("测试米饭", billingUnit = "碗", amountMinor = 200))["product"].uid("id")
+        val relationEdit = ReviewEdit("家常测试套餐", unit = "份", amount = 5800, salesUnit = "套",
+            combo = listOf(ReviewComboItem(component, "2".toBigDecimal(), extraMinor = 0)),
+            optionGroups = listOf(ReviewOptionGroup("配菜", options = listOf(ReviewOption("煎蛋", 200), ReviewOption("不加", 0)))))
+        recognitionCall("PUT", "/$task/review/$detectedId", ReviewAction(1,"confirm",
+            relationEdit.copy(combo = emptyList())), 400)
+        recognitionCall("PUT", "/$task/review/$detectedId", ReviewAction(1,"confirm",
+            relationEdit.copy(optionGroups = listOf(ReviewOptionGroup("配菜", options = listOf(ReviewOption("煎蛋", null)))))), 400)
+        recognitionCall("PUT", "/$task/review/$detectedId", ReviewAction(1,"confirm",relationEdit))
+        val selections = ReviewBatch(listOf(ReviewSelection(detectedId,2)))
+        val receipt = recognitionCall("POST", "/$task/save", selections)
+        assertEquals(receipt, recognitionCall("POST", "/$task/save", selections))
+        val product = receipt["productIds"].single().asText()
+        val central = call("GET", "/products/$product")
+        assertEquals(component.toString(), central["combo"]["items"].single()["component_product_id"].asText())
+        assertEquals(setOf(200L,0L), central["option_groups"].single()["items"].map { it["extra_minor"].asLong() }.toSet())
+        assertEquals(setOf("fixed","combo","options"), central["sale_rules"].map { it["kind"].asText() }.toSet())
+        val snapshot = repo.rows("""
+            SELECT snapshot FROM menu_revision WHERE id=(SELECT saved_revision_id FROM master_menu WHERE id=:id)
+        """.trimIndent(), mapOf("id" to menu)).single()
+        assertTrue(snapshot["combos"].any { it["product_id"].asText() == product })
+        assertTrue(snapshot["option_groups"].any { it["product_id"].asText() == product })
+
+        val manual = ManualReviewDraft(UUID.randomUUID(), 1)
+        fun added() = recognitionCall("POST", "/$task/review/manual", manual)["items"].filter { it.uid("id") == manual.id }.single()
+        assertEquals(added(), added())
+        assertTrue(added()["source_region_id"].isNull)
+        val manualInput = ReviewEdit("补录未定价", draftOnly = true, salesUnit = "碗")
+        recognitionCall("PUT", "/$task/review/${manual.id}", ReviewAction(1,"confirm",manualInput))
+        val manualReceipt = recognitionCall("POST", "/$task/save", ReviewBatch(listOf(ReviewSelection(manual.id,2))))
+        val manualResult = call("GET", "/products/${manualReceipt["productIds"].single().asText()}")
+        assertEquals("draft", manualResult["product"]["state"].asText())
+        assertTrue(manualResult["product"]["source_region_id"].isNull)
+        assertTrue(manualResult["reference_prices"].single()["amount_minor"].isNull)
+        assertEquals("碗", added()["edit"]["salesUnit"].asText())
     }
 
     @Test

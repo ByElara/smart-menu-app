@@ -72,7 +72,9 @@ internal class MenuService(private val repo: MenuRepository, private val json: O
     }
 
     @Transactional
-    fun saveProduct(scope: MenuScope, existingId: UUID?, input: ProductInput, origin: RecognizedOrigin? = null): Map<String, Any?> {
+    fun saveProduct(scope: MenuScope, existingId: UUID?, input: ProductInput, origin: RecognizedOrigin? = null,
+        beforeRevision: ((UUID) -> Unit)? = null,
+    ): Map<String, Any?> {
         repo.menu(scope, lock = true)
         val id = existingId ?: UUID.randomUUID()
         val previous = existingId?.let { repo.product(scope, it) }
@@ -153,6 +155,7 @@ internal class MenuService(private val repo: MenuRepository, private val json: O
         val editorDrafts = repo.editorDrafts(scope)
         if (draftSkus.isEmpty()) editorDrafts.remove(id.toString())
         else editorDrafts.set<JsonNode>(id.toString(), json.valueToTree(draftSkus))
+        beforeRevision?.invoke(id)
         repo.revision(scope, saved = state == "active", editorDrafts = editorDrafts)
         return repo.detail(scope, id)
     }

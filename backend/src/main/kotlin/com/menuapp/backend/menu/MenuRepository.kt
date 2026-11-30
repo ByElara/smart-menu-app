@@ -70,6 +70,16 @@ internal class MenuRepository(val db: NamedParameterJdbcTemplate, private val js
         val skus = rows("SELECT to_jsonb(s) FROM product_sku s WHERE $scopeFilter AND product_id=:id ORDER BY created_at,id", args)
         val prices = rows("SELECT to_jsonb(p) FROM reference_price p WHERE $scopeFilter AND product_id=:id ORDER BY created_at,id", args)
         val rules = rows("SELECT to_jsonb(r) FROM sale_rule r WHERE $scopeFilter AND product_id=:id ORDER BY created_at,id", args)
+        val combo = rows("""
+            SELECT to_jsonb(c) || jsonb_build_object('items', COALESCE(
+                (SELECT jsonb_agg(to_jsonb(i) ORDER BY i.id) FROM combo_item i WHERE i.combo_id=c.id),'[]'))
+            FROM combo c WHERE $menuFilter AND product_id=:id
+        """.trimIndent(), args).singleOrNull()
+        val options = rows("""
+            SELECT to_jsonb(g) || jsonb_build_object('items', COALESCE(
+                (SELECT jsonb_agg(to_jsonb(i) ORDER BY i.name,i.id) FROM option_item i WHERE i.group_id=g.id),'[]'))
+            FROM option_group g WHERE $menuFilter AND product_id=:id ORDER BY name,id
+        """.trimIndent(), args)
         val mode = rules.firstOrNull { it["sku_id"].isNull && it["kind"].asText() in listOf("fixed", "variant") }
             ?.get("kind")?.asText() ?: "fixed"
         val live = skus.filter { it["active"].asBoolean() }
@@ -81,6 +91,7 @@ internal class MenuRepository(val db: NamedParameterJdbcTemplate, private val js
         }
         return mapOf(
             "product" to product, "mode" to mode, "skus" to skus, "reference_prices" to prices, "sale_rules" to rules,
+            "combo" to combo, "option_groups" to options,
             "draft_skus" to editorDrafts(scope).path(id.toString()).takeUnless { it.isMissingNode },
             "platform_links" to platformLinks(scope, id),
             "price_blockers" to CentralPriceRules.publicationIssues(product["state"].asText(), confirmed),
@@ -146,11 +157,20 @@ internal class MenuRepository(val db: NamedParameterJdbcTemplate, private val js
                         JOIN selected_products p ON p.id=r.product_id),'[]'),
                     'sale_rules', COALESCE((SELECT jsonb_agg(to_jsonb(r) ORDER BY r.id) FROM sale_rule r
                         JOIN selected_products p ON p.id=r.product_id),'[]'),
+                    'combos', COALESCE((SELECT jsonb_agg(to_jsonb(c) ORDER BY c.id) FROM combo c
+                        JOIN selected_products p ON p.id=c.product_id),'[]'),
+                    'combo_items', COALESCE((SELECT jsonb_agg(to_jsonb(i) ORDER BY i.id) FROM combo_item i
+                        JOIN selected_products p ON p.id=i.combo_product_id),'[]'),
+                    'option_groups', COALESCE((SELECT jsonb_agg(to_jsonb(g) ORDER BY g.id) FROM selected_option_groups g),'[]'),
+                    'option_items', COALESCE((SELECT jsonb_agg(to_jsonb(i) ORDER BY i.id) FROM option_item i
+                        JOIN selected_option_groups g ON g.id=i.group_id),'[]'),
                     'editor_drafts', CAST(:drafts AS jsonb))
         """.trimIndent().let {
             """
                 WITH selected_products AS (
                     SELECT * FROM product WHERE $menuFilter AND (NOT :saved OR state IN ('active','archived'))
+                ), selected_option_groups AS (
+                    SELECT g.* FROM option_group g JOIN selected_products p ON p.id=g.product_id
                 ) $it
             """.trimIndent()
         }, scope.parameters + mapOf("revision" to revision, "state" to if (saved) "saved" else "draft",
