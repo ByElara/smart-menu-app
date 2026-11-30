@@ -19,8 +19,11 @@ data class ReviewEdit(
     val name: String, val categoryId: UUID? = null, val mode: String = "fixed",
     val unit: String? = null, val amount: Long? = null, val candidateId: UUID? = null,
     val skus: List<ReviewSku> = emptyList(), val draftOnly: Boolean = false, val portion: ReviewPortion? = null,
+    val salesUnit: String? = null, val combo: List<ReviewComboItem> = emptyList(),
+    val optionGroups: List<ReviewOptionGroup> = emptyList(),
 )
 data class ReviewAction(val version: Long, val action: String, val edit: ReviewEdit? = null)
+data class ManualReviewDraft(val id: UUID, val pageNumber: Int)
 data class ReviewSelection(val id: UUID, val version: Long)
 data class ReviewBatch(val items: List<ReviewSelection>, val keepDuplicates: Boolean = false)
 
@@ -30,6 +33,7 @@ data class ReviewBatch(val items: List<ReviewSelection>, val keepDuplicates: Boo
 internal class RecognitionReview(private val tasks: RecognitionTasks, private val repo: MenuRepository,
     private val central: MenuService, private val json: ObjectMapper) {
     private val db get() = repo.db
+    private val relations = ReviewRelations(repo)
 
     fun list(scope: MenuScope, task: UUID): Map<String, Any> {
         val status = tasks.task(scope, task)
@@ -44,11 +48,39 @@ internal class RecognitionReview(private val tasks: RecognitionTasks, private va
                 FROM recognition_region r WHERE r.page_id=i.page_id AND i.source_regions @> jsonb_build_array(r.id::text)),'[]'),
               'reviewed',EXISTS (SELECT 1 FROM recognition_review_audit a WHERE a.item_id=i.id AND a.action='save'))
             FROM recognition_review_item i JOIN recognition_page p ON p.id=i.page_id
-            JOIN recognition_region sr ON sr.id=i.source_region_id
+            LEFT JOIN recognition_region sr ON sr.id=i.source_region_id
             WHERE i.merchant_id=:merchant AND i.store_id=:store AND i.task_id=:task
-            ORDER BY p.page_no,sr.reading_order,i.id
+            ORDER BY p.page_no,sr.reading_order NULLS LAST,i.created_at,i.id
         """.trimIndent(), args)
-        return status + mapOf("items" to items, "categories" to repo.categories(scope, false))
+        return status + mapOf("items" to items, "categories" to repo.categories(scope, false),
+            "component_products" to relations.components(scope))
+    }
+
+    @Transactional
+    fun addManual(scope: MenuScope, task: UUID, input: ManualReviewDraft): Map<String, Any> {
+        requireOpen(scope, task)
+        val args = scope.parameters + mapOf("task" to task, "id" to input.id, "number" to input.pageNumber,
+            "edit" to json.writeValueAsString(ReviewEdit("")))
+        val existing = repo.rows("""
+            SELECT to_jsonb(i) || jsonb_build_object('page_no',p.page_no) FROM recognition_review_item i
+            JOIN recognition_page p ON p.id=i.page_id
+            WHERE i.merchant_id=:merchant AND i.store_id=:store AND i.task_id=:task AND i.id=:id
+        """.trimIndent(), args).singleOrNull()
+        if (existing != null) {
+            if (!existing.path("source_region_id").isNull || existing.path("page_no").asInt() != input.pageNumber) {
+                conflict("REVIEW_MANUAL_ID_CONFLICT", "该补录编号已用于另一条目。")
+            }
+            return list(scope, task)
+        }
+        val inserted = db.update("""
+            INSERT INTO recognition_review_item (id,merchant_id,store_id,task_id,page_id,source_regions,
+                raw_name,normalized_name,sales_hint,reasons,edit)
+            SELECT :id,:merchant,:store,:task,p.id,'[]','','','fixed','["MANUAL_ENTRY"]',CAST(:edit AS jsonb)
+            FROM recognition_page p WHERE p.task_id=:task AND p.merchant_id=:merchant AND p.store_id=:store
+                AND p.page_no=:number AND p.status='succeeded' ON CONFLICT (id) DO NOTHING
+        """.trimIndent(), args)
+        if (inserted != 1) invalid("请在识别成功的页面上补录菜品。")
+        return list(scope, task)
     }
 
     @Transactional
@@ -98,10 +130,12 @@ internal class RecognitionReview(private val tasks: RecognitionTasks, private va
             val description = portion?.let { "商家确认每份内容：${it.content}；份量：${it.quantity} ${it.unit}" }
             val input = ProductInput(data.name, data.categoryId, description, data.mode, data.unit, data.amount,
                 data.skus.map { SkuInput(name = it.name, billingUnit = it.unit, amountMinor = it.amount) }, data.draftOnly)
-            val origin = RecognizedOrigin(task, row.uid("source_region_id"), portion?.let {
+            val origin = RecognizedOrigin(task, row.path("source_region_id").takeUnless(JsonNode::isNull)?.asText()?.let(UUID::fromString), portion?.let {
                 ConfirmedPortion(requireNotNull(it.quantity), it.unit)
             })
-            val product = central.saveProduct(scope, null, input, origin)["product"] as JsonNode
+            val product = central.saveProduct(scope, null, input, origin) { newProduct ->
+                if (!data.draftOnly) relations.save(scope, newProduct, data)
+            }["product"] as JsonNode
             val id = product.uid("id")
             db.update("""
                 UPDATE recognition_price_candidate SET product_id=:product
@@ -140,8 +174,9 @@ internal class RecognitionReview(private val tasks: RecognitionTasks, private va
 
     private fun validate(scope: MenuScope, row: JsonNode, edit: ReviewEdit, confirming: Boolean) {
         if (edit.name.length > 120 || edit.skus.size > 60 || edit.mode !in setOf("fixed","variant") ||
-            edit.unit.orEmpty().length > 24 || edit.portion?.content.orEmpty().length > 1000 ||
+            edit.unit.orEmpty().length > 24 || edit.salesUnit.orEmpty().length > 24 || edit.portion?.content.orEmpty().length > 1000 ||
             edit.skus.any { it.name.length > 120 || it.unit.length > 24 }) invalid("校对内容长度或规格模式无效。")
+        relations.validate(scope, edit, confirming && !edit.draftOnly)
         edit.categoryId?.let { if (!repo.category(scope, it).path("archived_at").isNull) invalid("请选择有效分类。") }
         CentralPriceRules.validate(edit.amount)
         edit.skus.forEach { CentralPriceRules.validate(it.amount) }
@@ -162,7 +197,8 @@ internal class RecognitionReview(private val tasks: RecognitionTasks, private va
             return
         }
         val hint = row.path("sales_hint").asText()
-        if (hint in setOf("combo","add_on")) invalid("套餐和加料关系需另行校对，目前可暂缓或仅保存待补充草稿。")
+        if (hint == "combo" && edit.combo.isEmpty()) invalid("请确认套餐组成，或保存为待补充草稿。")
+        if (hint == "add_on") invalid("请将加料录入对应主菜的自选组，或将此条保存为待补充草稿。")
         if (hint == "measured") {
             val p = edit.portion ?: invalid("请确认线上每份内容和份量。")
             val q = p.quantity

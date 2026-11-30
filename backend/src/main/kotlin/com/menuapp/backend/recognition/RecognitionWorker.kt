@@ -46,7 +46,7 @@ internal class RecognitionWorker(private val providers: ObjectProvider<OcrProvid
         val request = pool.submit<OcrReply> {
             try {
                 if (!objects.available(work.key, work.size)) throw OcrFailure("ORIGINAL_UNAVAILABLE", true)
-                provider.recognize(work.image, deadline).also(::validate)
+                provider.recognize(work.request, deadline).also(::validate)
             } finally {
                 capacity.release()
             }

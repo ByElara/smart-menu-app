@@ -28,6 +28,8 @@ private class LocalRecognitionApi(private val token: String) : RecognitionApi {
     override suspend fun retry(id: String) = job(result("POST", "/$id/retry"))
     override suspend fun cancel(id: String) = job(result("POST", "/$id/cancel"))
     override suspend fun review(id: String) = reviewData(result("GET", "/$id/review"))
+    override suspend fun addManual(task: String, id: String, page: Int) =
+        reviewData(result("POST", "/$task/review/manual", obj("id" to id, "pageNumber" to page)))
 
     override suspend fun edit(task: String, item: ReviewItem, action: String, form: ReviewForm?) =
         reviewData(result("PUT", "/$task/review/${item.id}", obj("version" to item.version, "action" to action,
@@ -81,8 +83,10 @@ private class LocalRecognitionApi(private val token: String) : RecognitionApi {
                 CandidatePrice(price.getString("id"), price.getString("raw_text"), price.long("amount_minor"),
                     price.text("billing_unit"), price.text("price_role").orEmpty(), price.text("suggested_spec"),
                     price.text("pairing_reason").orEmpty(), price.optDouble("confidence").takeUnless(Double::isNaN))
-            }, form(row.getJSONObject("edit")), row.optBoolean("reviewed"), row.rows("source_spans").map { it.getString("raw_text") })
-    }, data.rows("categories").associate { it.getString("id") to it.getString("name") })
+            }, form(row.getJSONObject("edit")), row.optBoolean("reviewed"), row.rows("source_spans").map { it.getString("raw_text") },
+            row.rows("relation_hints").map { it.getString("rawText") })
+    }, data.rows("categories").associate { it.getString("id") to it.getString("name") },
+        data.rows("component_products").associate { it.getString("id") to it.getString("name") })
 
     private fun form(data: JSONObject): ReviewForm {
         val portion = data.optJSONObject("portion")
@@ -91,7 +95,13 @@ private class LocalRecognitionApi(private val token: String) : RecognitionApi {
                 ReviewSkuForm(row.getString("name"), row.getString("unit"), yuanValue(row.long("amount")),
                     row.text("candidateId"), row.optBoolean("confirmed"))
             }, data.optBoolean("draftOnly"), portion?.text("content").orEmpty(),
-            portion?.text("quantity").orEmpty(), portion?.text("unit").orEmpty())
+            portion?.text("quantity").orEmpty(), portion?.text("unit").orEmpty(),
+            data.text("salesUnit").orEmpty(),
+            data.rows("combo").map { ReviewComponentForm(it.text("productId"), it.text("quantity").orEmpty(), yuanValue(it.long("extraMinor"))) },
+            data.rows("optionGroups").map { group ->
+                ReviewOptionGroupForm(group.getString("name"), group.getInt("minSelect").toString(), group.getInt("maxSelect").toString(),
+                    group.rows("options").map { ReviewOptionForm(it.getString("name"), yuanValue(it.long("extraMinor"))) })
+            })
     }
 
     private fun formJson(form: ReviewForm): JSONObject {
@@ -102,7 +112,19 @@ private class LocalRecognitionApi(private val token: String) : RecognitionApi {
         } else null
         return obj("name" to form.name, "categoryId" to form.categoryId, "mode" to form.mode,
             "unit" to form.unit.ifBlank { null }, "amount" to minorPrice(form.amount), "candidateId" to form.candidateId,
-            "draftOnly" to form.draftOnly, "portion" to portion, "skus" to JSONArray(form.skus.map {
+            "draftOnly" to form.draftOnly, "portion" to portion, "salesUnit" to form.salesUnit.trim().ifEmpty { null },
+            "combo" to JSONArray(form.combo.map {
+                val quantity = it.quantity.trim()
+                if (quantity.isNotEmpty() && !quantity.matches(Regex("[0-9]{1,12}(\\.[0-9]{1,6})?"))) {
+                    throw RecognitionIssue("请填写合法的套餐份数。")
+                }
+                obj("productId" to it.productId, "quantity" to quantity.toBigDecimalOrNull(), "extraMinor" to minorPrice(it.extra))
+            }), "optionGroups" to JSONArray(form.optionGroups.map { group ->
+                obj("name" to group.name,
+                    "minSelect" to (group.min.toIntOrNull() ?: throw RecognitionIssue("请填写最少选择数量。")),
+                    "maxSelect" to (group.max.toIntOrNull() ?: throw RecognitionIssue("请填写最多选择数量。")),
+                    "options" to JSONArray(group.options.map { obj("name" to it.name, "extraMinor" to minorPrice(it.extra)) }))
+            }), "skus" to JSONArray(form.skus.map {
                 obj("name" to it.name, "unit" to it.unit, "amount" to minorPrice(it.amount),
                     "candidateId" to it.candidateId, "confirmed" to it.confirmed)
             }))

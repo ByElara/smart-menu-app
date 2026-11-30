@@ -14,6 +14,10 @@ import java.util.UUID
 internal data class OcrIdentity(val name: String, val version: String, val kind: String)
 internal data class OcrImage(val assetId: UUID, val sha256: String, val mime: String,
     val width: Int, val height: Int, val orientation: Int, val original: Resource)
+internal data class OcrRequest(
+    val taskId: UUID, val pageId: UUID, val pageNumber: Int, val attemptId: UUID, val attemptNumber: Int,
+    val image: OcrImage,
+)
 internal data class OcrPoint(val x: Double, val y: Double)
 internal data class OcrRegion(val text: String, val polygon: List<OcrPoint>, val confidence: Double? = null,
     val readingOrder: Int? = null)
@@ -25,7 +29,7 @@ internal class OcrFailure(val code: String, val retryable: Boolean, val requestI
 /** Providers supply normalized polygons in original-image coordinates and honor the deadline. */
 internal interface OcrProvider {
     val identity: OcrIdentity
-    fun recognize(image: OcrImage, timeout: Duration): OcrReply
+    fun recognize(request: OcrRequest, timeout: Duration): OcrReply
 }
 
 @Component
@@ -37,17 +41,15 @@ internal class FixtureOcrProvider(
     override val identity = OcrIdentity("manual-coordinate-fixtures", "1", "fixture")
     private val fixtures = Files.newInputStream(Path.of(file)).use { json.readTree(it) }
 
-    override fun recognize(image: OcrImage, timeout: Duration): OcrReply {
-        val fixture = fixtures.path(image.sha256)
+    override fun recognize(request: OcrRequest, timeout: Duration): OcrReply {
+        val fixture = fixtures.path(request.image.sha256)
         if (fixture.isMissingNode) throw OcrFailure("FIXTURE_NOT_FOUND", false)
         val raw = fixture.toString()
-        val request = "fixture-${image.assetId}"
-        if (fixture.path("retryOnce").asBoolean() && seen.add(image.assetId)) {
-            throw OcrFailure("FIXTURE_TIMEOUT", true, request)
+        val traceId = "fixture-${request.attemptId}"
+        if (fixture.path("retryOnce").asBoolean() && request.attemptNumber == 1) {
+            throw OcrFailure("FIXTURE_TIMEOUT", true, traceId)
         }
         val regions = fixture.path("regions").map { json.treeToValue(it, OcrRegion::class.java) }
-        return OcrReply(request, raw, regions, fixture.get("layout"))
+        return OcrReply(traceId, raw, regions, fixture.get("layout"))
     }
-
-    private val seen = java.util.concurrent.ConcurrentHashMap.newKeySet<UUID>()
 }

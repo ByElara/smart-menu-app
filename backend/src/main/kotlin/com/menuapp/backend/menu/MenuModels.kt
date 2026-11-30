@@ -38,7 +38,7 @@ internal data class RecognitionCandidateInput(
     val confidence: BigDecimal?,
 )
 
-internal data class RecognizedOrigin(val taskId: UUID, val regionId: UUID, val portion: ConfirmedPortion? = null)
+internal data class RecognizedOrigin(val taskId: UUID, val regionId: UUID?, val portion: ConfirmedPortion? = null)
 internal data class ConfirmedPortion(val quantity: BigDecimal, val unit: String)
 
 class MenuProblem(val status: HttpStatus, val code: String, override val message: String) : RuntimeException(message)

@@ -18,18 +18,29 @@ internal data class ReviewSkuForm(
     val name: String = "", val unit: String = "份", val amount: String = "", val candidateId: String? = null,
     val confirmed: Boolean = false,
 )
+internal data class ReviewComponentForm(
+    val productId: String? = null, val quantity: String = "", val extra: String = "",
+)
+internal data class ReviewOptionForm(val name: String = "", val extra: String = "")
+internal data class ReviewOptionGroupForm(
+    val name: String = "", val min: String = "0", val max: String = "1",
+    val options: List<ReviewOptionForm> = emptyList(),
+)
 internal data class ReviewForm(
     val name: String = "", val categoryId: String? = null, val mode: String = "fixed", val unit: String = "",
     val amount: String = "", val candidateId: String? = null, val skus: List<ReviewSkuForm> = emptyList(),
     val draftOnly: Boolean = false, val portionContent: String = "", val portionQuantity: String = "",
     val portionUnit: String = "",
+    val salesUnit: String = "", val combo: List<ReviewComponentForm> = emptyList(),
+    val optionGroups: List<ReviewOptionGroupForm> = emptyList(),
 )
 internal data class ReviewItem(
     val id: String, val version: Long, val state: String, val rawName: String, val categoryHint: String?,
     val hint: String, val reasons: List<String>, val number: Int, val resourceId: String, val prices: List<CandidatePrice>,
-    val form: ReviewForm, val reviewed: Boolean, val sourceText: List<String>,
+    val form: ReviewForm, val reviewed: Boolean, val sourceText: List<String>, val relationText: List<String> = emptyList(),
 )
-internal data class RecognitionReview(val task: RecognitionJob, val items: List<ReviewItem>, val categories: Map<String,String>)
+internal data class RecognitionReview(val task: RecognitionJob, val items: List<ReviewItem>, val categories: Map<String,String>,
+    val componentProducts: Map<String,String> = emptyMap())
 
 internal interface RecognitionApi {
     suspend fun find(session: String): RecognitionJob?
@@ -38,6 +49,7 @@ internal interface RecognitionApi {
     suspend fun retry(id: String): RecognitionJob
     suspend fun cancel(id: String): RecognitionJob
     suspend fun review(id: String): RecognitionReview
+    suspend fun addManual(task: String, id: String, page: Int): RecognitionReview
     suspend fun edit(task: String, item: ReviewItem, action: String, form: ReviewForm?): RecognitionReview
     suspend fun confirm(task: String, items: List<ReviewItem>): RecognitionReview
     suspend fun save(task: String, items: List<ReviewItem>, keepDuplicates: Boolean): Int

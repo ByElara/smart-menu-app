@@ -13,7 +13,7 @@ import org.springframework.transaction.annotation.Transactional
 import java.util.UUID
 
 internal data class RecognitionPageWork(val task: UUID, val page: UUID, val scope: MenuScope, val claim: UUID,
-    val image: OcrImage, val key: String, val size: Long)
+    val request: OcrRequest, val key: String, val size: Long)
 
 @Service
 @Profile("local-menu & !prod & !production")
@@ -99,7 +99,8 @@ internal class RecognitionTasks(
         if (old.path("status").asText() !in setOf("waiting_provider", "failed", "partial")) return task(scope, id)
         val current = providers.ifAvailable?.identity ?: return task(scope, id)
         if (old.path("provider_name").asText(current.name) != current.name ||
-            old.path("engine_version").asText(current.version) != current.version) {
+            old.path("engine_version").asText(current.version) != current.version ||
+            old.path("provider_kind").asText(current.kind) != current.kind) {
             conflict("OCR_PROVIDER_CHANGED", "需恢复原任务识别引擎及版本后重试。")
         }
         val args = scope.parameters + mapOf("id" to id, "provider" to current.name, "engine" to current.version, "kind" to current.kind)
@@ -176,10 +177,15 @@ internal class RecognitionTasks(
             INSERT INTO recognition_ocr_attempt (id,merchant_id,store_id,task_id,page_id,asset_id,provider_name,provider_version,provider_kind)
             VALUES (:claim,:merchant,:store,:task,:page,:asset,:provider,:engine,:kind)
         """.trimIndent(), args)
+        val number = requireNotNull(db.queryForObject(
+            "SELECT count(*) FROM recognition_ocr_attempt WHERE page_id=:page", args, Int::class.java,
+        ))
         val key = page.path("key").asText()
-        return RecognitionPageWork(task, pageId, scope, claim, OcrImage(asset, page.path("original_sha256").asText(),
+        val image = OcrImage(asset, page.path("original_sha256").asText(),
             page.path("mime").asText(), page.path("width").asInt(),page.path("height").asInt(),
-            page.path("orientation").asInt(), objects.open(key)), key, page.path("size").asLong())
+            page.path("orientation").asInt(), objects.open(key))
+        return RecognitionPageWork(task, pageId, scope, claim, OcrRequest(task, pageId, page.path("page_no").asInt(),
+            claim, number, image), key, page.path("size").asLong())
     }
 
     @Transactional
@@ -229,14 +235,19 @@ internal class RecognitionTasks(
         }
         MenuPairing.pair(reply.regions).forEach { dish ->
             val id = UUID.randomUUID()
+            val sourceIds = (dish.regions + listOfNotNull(dish.categoryRegion) + dish.relations.map { it.region }).distinct()
+                .map { ids[it] }
+            val relationHints = dish.relations.map {
+                mapOf("kind" to it.kind, "regionId" to ids[it.region], "rawText" to it.text)
+            }
             db.update("""
                 INSERT INTO recognition_review_item (id,merchant_id,store_id,task_id,page_id,source_region_id,source_regions,
-                  raw_name,normalized_name,category_hint,sales_hint,reasons,edit)
+                  raw_name,normalized_name,category_hint,sales_hint,reasons,edit,relation_hints)
                 VALUES (:id,:merchant,:store,:task,:page,:region,CAST(:regions AS jsonb),:raw,:name,:category,:hint,
-                  CAST(:reasons AS jsonb),CAST(:edit AS jsonb))
-            """.trimIndent(), args + mapOf("id" to id, "region" to ids[dish.regions.first()], "regions" to json.writeValueAsString(dish.regions.map { ids[it] }),
+                  CAST(:reasons AS jsonb),CAST(:edit AS jsonb),CAST(:relationHints AS jsonb))
+            """.trimIndent(), args + mapOf("id" to id, "region" to ids[dish.regions.first()], "regions" to json.writeValueAsString(sourceIds),
                 "raw" to dish.rawName, "name" to dish.name, "category" to dish.category, "hint" to dish.hint,
-                "reasons" to json.writeValueAsString(dish.reasons),
+                "reasons" to json.writeValueAsString(dish.reasons), "relationHints" to json.writeValueAsString(relationHints),
                 "edit" to json.writeValueAsString(ReviewEdit(dish.name.take(120), mode = if (dish.hint == "variant") "variant" else "fixed"))))
             dish.prices.forEach { price ->
                 db.update("""
