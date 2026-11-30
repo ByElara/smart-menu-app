@@ -22,7 +22,32 @@ internal data class ProductForm(
     val unit: String = "份",
     val price: String = "",
     val skus: List<SkuForm> = emptyList(),
+    val measured: MeasuredForm = MeasuredForm(),
+    val sales: SalesForm = SalesForm(),
 )
+
+internal data class MeasuredForm(
+    val quantity: String = "", val quantityUnit: String = "克", val salesUnit: String = "份",
+    val price: String = "", val confirmed: Boolean = false,
+)
+
+internal data class SalesForm(val combo: ComboForm? = null, val options: List<OptionGroupForm> = emptyList())
+internal data class ComboForm(val name: String = "", val items: List<ComboPartForm> = emptyList())
+internal data class ComboPartForm(
+    val key: String = java.util.UUID.randomUUID().toString(), val id: String? = null,
+    val productId: String? = null, val productName: String = "", val skuId: String? = null,
+    val skuName: String = "", val quantity: String = "1", val extra: String = "0", val replacesKey: String? = null,
+    val available: Boolean = true,
+)
+internal data class OptionGroupForm(
+    val id: String? = null, val name: String = "", val required: Boolean = false,
+    val min: String = "0", val max: String = "1", val items: List<OptionForm> = emptyList(),
+)
+internal data class OptionForm(
+    val id: String? = null, val name: String = "", val extra: String = "0", val active: Boolean = true,
+    val used: Boolean = false,
+)
+internal data class ComponentChoice(val id: String, val name: String, val skus: List<Pair<String, String>>)
 
 internal data class ProductDetail(
     val form: ProductForm,
@@ -30,11 +55,13 @@ internal data class ProductDetail(
     val linked: Boolean,
     val onSale: Boolean,
     val priceStatus: String?,
+    val hasSalesDraft: Boolean = false,
 )
 
 internal interface MenuRepository {
     suspend fun overview(): MenuSummary
     suspend fun detail(id: String): ProductDetail
+    suspend fun components(): List<ComponentChoice>
     suspend fun saveCategory(category: Category?, name: String, sortOrder: Int?): Category
     suspend fun archiveCategory(category: Category)
     suspend fun saveProduct(form: ProductForm, draft: Boolean): ProductDetail
@@ -56,4 +83,8 @@ internal fun minorPrice(value: String): Long? {
 
 internal fun yuanValue(amount: Long?) = amount?.let { BigDecimal.valueOf(it, 2).stripTrailingZeros().toPlainString() }.orEmpty()
 
-internal fun saleMode(mode: String) = if (mode == "variant") "多规格" else "固定价"
+internal fun saleMode(mode: String) = when (mode) {
+    "variant" -> "多规格"
+    "measured" -> "称重/计量"
+    else -> "固定价"
+}

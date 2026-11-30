@@ -27,7 +27,32 @@ data class ProductInput(
     val skus: List<SkuInput> = emptyList(),
     val saveAsDraft: Boolean = false,
     val expectedVersion: Long? = null,
+    val measured: MeasuredInput? = null,
+    val structure: SalesStructureInput? = null,
 )
+
+data class MeasuredInput(
+    val quantity: BigDecimal? = null, val quantityUnit: String? = null,
+    val salesUnit: String? = null, val priceMinor: Long? = null, val confirmed: Boolean = false,
+)
+
+data class SalesStructureInput(val combo: ComboInput? = null, val optionGroups: List<OptionGroupInput> = emptyList())
+data class ComboInput(val name: String? = null, val items: List<ComboItemInput> = emptyList())
+data class ComboItemInput(
+    val id: UUID? = null, val key: String? = null, val productId: UUID? = null, val skuId: UUID? = null,
+    val quantity: BigDecimal? = null, val extraMinor: Long? = null, val replacesKey: String? = null,
+)
+data class OptionGroupInput(
+    val id: UUID? = null, val name: String? = null, val required: Boolean = false,
+    val minSelect: Int? = null, val maxSelect: Int? = null, val items: List<OptionInput> = emptyList(),
+)
+data class OptionInput(val id: UUID? = null, val name: String? = null, val extraMinor: Long? = null, val active: Boolean = true)
+
+internal fun validateQuantity(value: BigDecimal?, label: String) {
+    value?.stripTrailingZeros()?.let {
+        if (it.signum() <= 0 || it.scale() > 6 || it.precision() - it.scale() > 12) invalid("$label 须大于零，最多六位小数。")
+    }
+}
 
 internal data class RecognitionCandidateInput(
     val priceRegionId: UUID,

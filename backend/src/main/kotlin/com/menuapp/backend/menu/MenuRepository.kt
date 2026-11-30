@@ -42,7 +42,11 @@ internal class MenuRepository(val db: NamedParameterJdbcTemplate, private val js
                 'billing_unit', metrics.billing_unit)
             FROM product p
             LEFT JOIN menu_category c ON c.id=p.category_id
-            LEFT JOIN sale_rule r ON r.product_id=p.id AND r.sku_id IS NULL AND r.kind IN ('fixed','variant')
+            LEFT JOIN LATERAL (
+                SELECT kind,source_price_id FROM sale_rule WHERE product_id=p.id AND sku_id IS NULL
+                    AND kind IN ('fixed','variant','measured')
+                ORDER BY (kind='measured') DESC LIMIT 1
+            ) r ON true
             LEFT JOIN LATERAL (
                 SELECT count(*) FILTER (WHERE s.id IS NOT NULL) AS sku_count,
                     min(rp.amount_minor) FILTER (WHERE rp.status='confirmed') AS min_price,
@@ -52,7 +56,8 @@ internal class MenuRepository(val db: NamedParameterJdbcTemplate, private val js
                 FROM reference_price rp
                 LEFT JOIN product_sku s ON s.id=rp.sku_id AND s.active
                 WHERE rp.merchant_id=p.merchant_id AND rp.store_id=p.store_id AND rp.product_id=p.id AND
-                    ((COALESCE(r.kind,'fixed')='fixed' AND rp.sku_id IS NULL) OR (r.kind='variant' AND s.id IS NOT NULL))
+                    ((COALESCE(r.kind,'fixed') IN ('fixed','measured') AND rp.sku_id IS NULL
+                        AND (r.source_price_id IS NULL OR rp.id=r.source_price_id)) OR (r.kind='variant' AND s.id IS NOT NULL))
             ) metrics ON true
             WHERE p.merchant_id=:merchant AND p.store_id=:store AND p.menu_id=:menu
               AND (p.state<>'archived' OR :include) AND strpos(lower(p.name), lower(:query))>0 $categoryFilter
@@ -69,30 +74,50 @@ internal class MenuRepository(val db: NamedParameterJdbcTemplate, private val js
         val args = scope.parameters + ("id" to id)
         val skus = rows("SELECT to_jsonb(s) FROM product_sku s WHERE $scopeFilter AND product_id=:id ORDER BY created_at,id", args)
         val prices = rows("SELECT to_jsonb(p) FROM reference_price p WHERE $scopeFilter AND product_id=:id ORDER BY created_at,id", args)
-        val rules = rows("SELECT to_jsonb(r) FROM sale_rule r WHERE $scopeFilter AND product_id=:id ORDER BY created_at,id", args)
+        val rules = rows("""
+            SELECT to_jsonb(r) || jsonb_build_object('portion_quantity',trim_scale(r.portion_quantity)::text)
+            FROM sale_rule r WHERE $scopeFilter AND product_id=:id ORDER BY created_at,id
+        """.trimIndent(), args)
         val combo = rows("""
             SELECT to_jsonb(c) || jsonb_build_object('items', COALESCE(
-                (SELECT jsonb_agg(to_jsonb(i) ORDER BY i.id) FROM combo_item i WHERE i.combo_id=c.id),'[]'))
+                (SELECT jsonb_agg(to_jsonb(i) || jsonb_build_object('quantity',trim_scale(i.quantity)::text,
+                    'component_name',p.name,'component_sku_name',s.name,
+                    'available',p.state='active' AND (i.component_sku_id IS NULL OR s.active)
+                        AND NOT EXISTS (SELECT FROM combo sub WHERE sub.product_id=p.id))
+                    ORDER BY (i.replaces_item_id IS NOT NULL),i.created_at,i.id)
+                FROM combo_item i JOIN product p ON p.id=i.component_product_id
+                LEFT JOIN product_sku s ON s.id=i.component_sku_id WHERE i.combo_id=c.id),'[]'))
             FROM combo c WHERE $menuFilter AND product_id=:id
         """.trimIndent(), args).singleOrNull()
         val options = rows("""
             SELECT to_jsonb(g) || jsonb_build_object('items', COALESCE(
-                (SELECT jsonb_agg(to_jsonb(i) ORDER BY i.name,i.id) FROM option_item i WHERE i.group_id=g.id),'[]'))
+                (SELECT jsonb_agg(to_jsonb(i) || jsonb_build_object('used_in_saved_revision', EXISTS (
+                    SELECT FROM menu_revision r WHERE r.merchant_id=g.merchant_id AND r.store_id=g.store_id AND r.menu_id=g.menu_id
+                        AND r.state='saved' AND (r.snapshot->'option_items') @> jsonb_build_array(jsonb_build_object('id',i.id))
+                )) ORDER BY i.name,i.id) FROM option_item i WHERE i.group_id=g.id),'[]'))
             FROM option_group g WHERE $menuFilter AND product_id=:id ORDER BY name,id
         """.trimIndent(), args)
-        val mode = rules.firstOrNull { it["sku_id"].isNull && it["kind"].asText() in listOf("fixed", "variant") }
-            ?.get("kind")?.asText() ?: "fixed"
+        val measured = rules.firstOrNull { it["sku_id"].isNull && it["kind"].asText() == "measured" }
+        val mode = if (measured != null) "measured" else rules.firstOrNull {
+            it["sku_id"].isNull && it["kind"].asText() in listOf("fixed", "variant")
+        }?.get("kind")?.asText() ?: "fixed"
         val live = skus.filter { it["active"].asBoolean() }
-        val confirmed = if (mode == "fixed") prices.any {
-            it["sku_id"].isNull && it["status"].asText() == "confirmed"
-        } else live.isNotEmpty() && live.all { sku ->
-            prices.any { it["sku_id"].asText() == sku["id"].asText() && it["status"].asText() == "confirmed" &&
-                it["billing_unit"].asText() == sku["billing_unit"].asText() }
+        val confirmed = when (mode) {
+            "measured" -> measured != null && !measured["confirmed_at"].isNull && !measured["portion_quantity"].isNull &&
+                !measured["portion_unit"].isNull && !measured["portion_sales_unit"].isNull && !measured["portion_price_minor"].isNull &&
+                prices.any { it["id"].asText() == measured["source_price_id"].asText() && it["status"].asText() == "confirmed" }
+            "variant" -> live.isNotEmpty() && live.all { sku ->
+                prices.any { it["sku_id"].asText() == sku["id"].asText() && it["status"].asText() == "confirmed" &&
+                    it["billing_unit"].asText() == sku["billing_unit"].asText() }
+            }
+            else -> prices.any { it["sku_id"].isNull && it["status"].asText() == "confirmed" }
         }
+        val drafts = editorDrafts(scope)
         return mapOf(
             "product" to product, "mode" to mode, "skus" to skus, "reference_prices" to prices, "sale_rules" to rules,
             "combo" to combo, "option_groups" to options,
-            "draft_skus" to editorDrafts(scope).path(id.toString()).takeUnless { it.isMissingNode },
+            "draft_skus" to drafts.path(id.toString()).takeUnless { it.isMissingNode },
+            "sales_draft" to drafts.path("sales:$id").takeUnless { it.isMissingNode },
             "platform_links" to platformLinks(scope, id),
             "price_blockers" to CentralPriceRules.publicationIssues(product["state"].asText(), confirmed),
         )

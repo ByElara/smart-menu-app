@@ -12,6 +12,7 @@ import java.util.UUID
 @ConditionalOnProperty(name = ["menu.database.enabled"], havingValue = "true")
 internal class MenuService(private val repo: MenuRepository, private val json: ObjectMapper) {
     private val db get() = repo.db
+    private val sales = MenuSales(repo)
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     fun overview(scope: MenuScope, category: UUID?, query: String, includeArchived: Boolean): Map<String, Any> {
@@ -26,6 +27,9 @@ internal class MenuService(private val repo: MenuRepository, private val json: O
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     fun detail(scope: MenuScope, id: UUID) = repo.detail(scope, id)
+
+    @Transactional(readOnly = true)
+    fun components(scope: MenuScope) = sales.components(scope)
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     fun candidates(scope: MenuScope, id: UUID) = repo.candidates(scope, id)
@@ -92,14 +96,23 @@ internal class MenuService(private val repo: MenuRepository, private val json: O
                 invalid("请选择有效分类。")
             }
         }
-        if (input.mode !in setOf("fixed", "variant")) invalid("本轮支持固定价和多规格。")
+        if (input.mode !in setOf("fixed", "variant", "measured")) invalid("请选择固定价、多规格或称重计量。")
         if (input.skus.size > 60) invalid("每道菜最多 60 个规格。")
-        if (input.mode == "fixed" && input.skus.isNotEmpty() ||
-            input.mode == "variant" && (input.amountMinor != null || input.billingUnit != null)) {
+        if (input.mode != "variant" && input.skus.isNotEmpty() ||
+            input.mode == "variant" && (input.amountMinor != null || input.billingUnit != null) ||
+            input.mode != "measured" && input.measured != null) {
             invalid("价格和规格须符合选择的销售方式。")
         }
         CentralPriceRules.validate(input.amountMinor)
         val unit = unit(input.billingUnit)
+        val measurement = input.measured?.let {
+            validateQuantity(it.quantity, "每份数量")
+            CentralPriceRules.validate(it.priceMinor)
+            it.copy(quantityUnit = unit(it.quantityUnit), salesUnit = unit(it.salesUnit))
+        }
+        val measuredReady = measurement != null && measurement.quantity != null && measurement.quantityUnit != null &&
+            measurement.salesUnit != null && measurement.priceMinor != null && CentralPriceRules.known(input.amountMinor, unit)
+        if (measurement?.confirmed == true && !measuredReady) invalid("确认前请填写原始价格与单位、每份数量和单位、线上售卖单位及售价。")
         val variants = input.skus.map { sku ->
             CentralPriceRules.validate(sku.amountMinor)
             val cleaned = sku.name?.trim()?.takeIf { it.isNotEmpty() }?.let { name(it, "规格名称") }
@@ -112,11 +125,15 @@ internal class MenuService(private val repo: MenuRepository, private val json: O
         val current = if (previous != null) repo.detail(scope, id) else emptyMap()
         val oldSkus = jsonRows(current, "skus").associateBy { UUID.fromString(it["id"].asText()) }
         val oldPrices = jsonRows(current, "reference_prices")
+        if (input.structure == null && current["sales_draft"] != null && !input.saveAsDraft) {
+            invalid("请先补充草稿中的套餐或自选规则。")
+        }
         if (ids.any { !oldSkus.containsKey(it) }) missing()
         if (variants.any { it.id != null && !complete(it) }) invalid("已确认规格须保留规格名、单位和价格。")
         val draftSkus = variants.filter { it.id == null && (input.saveAsDraft || !complete(it)) }
         val ready = when (input.mode) {
             "fixed" -> CentralPriceRules.known(input.amountMinor, unit)
+            "measured" -> measuredReady && measurement?.confirmed == true
             else -> draftSkus.none { it.active } && variants.any { it.active && complete(it) }
         }
         val state = when {
@@ -134,14 +151,22 @@ internal class MenuService(private val repo: MenuRepository, private val json: O
             db.update("""UPDATE product SET name=:name,description=:description,category_id=:category,
                 state=:state,updated_at=now(),version=version+1 WHERE ${MenuRepository.menuFilter} AND id=:id""", args)
         }
-        saveMode(scope, id, input.mode, jsonRows(current, "sale_rules"))
-        if (input.mode == "fixed") {
+        val oldRules = jsonRows(current, "sale_rules")
+        saveMode(scope, id, input.mode, oldRules)
+        if (input.mode != "variant") {
             val status = when {
                 input.amountMinor == null -> "missing"
+                input.mode == "measured" && !input.saveAsDraft && unit != null -> "confirmed"
                 state != "active" -> "pending"
                 else -> "confirmed"
             }
-            savePrice(scope, id, null, input.amountMinor, unit, status, oldPrices.firstOrNull { it["sku_id"].isNull })
+            val oldSource = oldRules.firstOrNull { it["kind"].asText() == "measured" && it["sku_id"].isNull }
+                ?.path("source_price_id")?.takeUnless(JsonNode::isNull)?.asText()
+            val previousPrice = oldPrices.firstOrNull { it["sku_id"].isNull && it["billing_unit"].asText(null) == unit }
+                ?: oldPrices.firstOrNull { it["sku_id"].isNull && it["id"].asText() == oldSource }
+                ?: oldPrices.firstOrNull { it["sku_id"].isNull }
+            val priceId = savePrice(scope, id, null, input.amountMinor, unit, status, previousPrice)
+            if (input.mode == "measured") saveMeasured(scope, id, priceId, measurement, state == "active")
         }
         saveVariants(scope, id, variants - draftSkus.toSet(), oldSkus, oldPrices)
         origin?.portion?.let { portion ->
@@ -155,6 +180,11 @@ internal class MenuService(private val repo: MenuRepository, private val json: O
         val editorDrafts = repo.editorDrafts(scope)
         if (draftSkus.isEmpty()) editorDrafts.remove(id.toString())
         else editorDrafts.set<JsonNode>(id.toString(), json.valueToTree(draftSkus))
+        input.structure?.let {
+            val key = "sales:$id"
+            if (sales.save(scope, id, it, current, input.saveAsDraft)) editorDrafts.remove(key)
+            else editorDrafts.set<JsonNode>(key, json.valueToTree(it))
+        }
         beforeRevision?.invoke(id)
         repo.revision(scope, saved = state == "active", editorDrafts = editorDrafts)
         return repo.detail(scope, id)
@@ -179,6 +209,13 @@ internal class MenuService(private val repo: MenuRepository, private val json: O
     private fun saveMode(scope: MenuScope, product: UUID, mode: String, rules: List<JsonNode>) {
         val previous = rules.firstOrNull { it["sku_id"].isNull && it["kind"].asText() in setOf("fixed", "variant") }
         val args = scope.parameters + mapOf("product" to product, "kind" to mode)
+        if (mode == "measured") {
+            db.update("""DELETE FROM sale_rule WHERE ${MenuRepository.scopeFilter} AND product_id=:product
+                AND sku_id IS NULL AND kind IN ('fixed','variant')""", args)
+            return
+        }
+        db.update("""DELETE FROM sale_rule WHERE ${MenuRepository.scopeFilter} AND product_id=:product
+            AND sku_id IS NULL AND kind='measured'""", args)
         if (previous == null) {
             db.update("""INSERT INTO sale_rule (id,merchant_id,store_id,product_id,kind)
                 VALUES (:id,:merchant,:store,:product,:kind)""", args + ("id" to UUID.randomUUID()))
@@ -187,6 +224,21 @@ internal class MenuService(private val repo: MenuRepository, private val json: O
                 WHERE ${MenuRepository.scopeFilter} AND product_id=:product AND id=:id""",
                 args + ("id" to UUID.fromString(previous["id"].asText())))
         }
+    }
+
+    private fun saveMeasured(scope: MenuScope, product: UUID, source: UUID, input: MeasuredInput?, confirmed: Boolean) {
+        db.update("""
+            INSERT INTO sale_rule (id,merchant_id,store_id,product_id,kind,source_price_id,portion_quantity,
+                portion_unit,portion_sales_unit,portion_price_minor,confirmed_by,confirmed_at)
+            VALUES (:id,:merchant,:store,:product,'measured',:source,:quantity,:unit,:salesUnit,:price,
+                CASE WHEN :confirmed THEN :actor END,CASE WHEN :confirmed THEN now() END)
+            ON CONFLICT (product_id,sku_id,kind) DO UPDATE SET source_price_id=EXCLUDED.source_price_id,
+                portion_quantity=EXCLUDED.portion_quantity,portion_unit=EXCLUDED.portion_unit,
+                portion_sales_unit=EXCLUDED.portion_sales_unit,portion_price_minor=EXCLUDED.portion_price_minor,
+                confirmed_by=EXCLUDED.confirmed_by,confirmed_at=EXCLUDED.confirmed_at,version=sale_rule.version+1,updated_at=now()
+        """.trimIndent(), scope.parameters + mapOf("id" to UUID.randomUUID(), "product" to product, "source" to source,
+            "quantity" to input?.quantity, "unit" to input?.quantityUnit, "salesUnit" to input?.salesUnit,
+            "price" to input?.priceMinor, "confirmed" to confirmed))
     }
 
     private fun saveVariants(
@@ -227,10 +279,10 @@ internal class MenuService(private val repo: MenuRepository, private val json: O
 
     private fun savePrice(
         scope: MenuScope, product: UUID, sku: UUID?, amount: Long?, unit: String?, status: String, previous: JsonNode?,
-    ) {
-        if (previous != null && previous["amount_minor"].takeUnless { it.isNull }?.asLong() == amount &&
-            previous["billing_unit"].takeUnless { it.isNull }?.asText() == unit && previous["status"].asText() == status) return
+    ): UUID {
         val id = previous?.get("id")?.asText()?.let(UUID::fromString) ?: UUID.randomUUID()
+        if (previous != null && previous["amount_minor"].takeUnless { it.isNull }?.asLong() == amount &&
+            previous["billing_unit"].takeUnless { it.isNull }?.asText() == unit && previous["status"].asText() == status) return id
         val args = scope.parameters + mapOf("id" to id, "product" to product, "sku" to sku, "amount" to amount,
             "unit" to unit, "status" to status, "actor" to scope.actorId.takeIf { status == "confirmed" })
         if (previous == null) {
@@ -251,6 +303,7 @@ internal class MenuService(private val repo: MenuRepository, private val json: O
         """.trimIndent(), args + mapOf("event" to UUID.randomUUID(), "field" to "reference_prices.$id",
             "changedBy" to scope.actorId, "before" to previous?.toString(), "after" to after.toString(),
             "candidate" to previous?.get("candidate_id")?.takeUnless(JsonNode::isNull)?.asText()?.let(UUID::fromString)))
+        return id
     }
 
     private fun complete(sku: SkuInput) = sku.name != null && CentralPriceRules.known(sku.amountMinor, sku.billingUnit)

@@ -31,6 +31,13 @@ private class LocalMenuRepository(private val token: String) : MenuRepository {
 
     override suspend fun detail(id: String): ProductDetail = request("GET", "/products/$id", decode = ::detail)
 
+    override suspend fun components(): List<ComponentChoice> = request("GET", "/products/components") { data ->
+        data.array("products").map {
+            ComponentChoice(it.getString("id"), it.getString("name"),
+                it.array("skus").map { sku -> sku.getString("id") to sku.getString("name") })
+        }
+    }
+
     override suspend fun saveCategory(category: Category?, name: String, sortOrder: Int?): Category {
         val body = json("name" to name, "sortOrder" to sortOrder, "expectedVersion" to category?.version)
         return if (category == null) request("POST", "/categories", body, ::category)
@@ -42,14 +49,19 @@ private class LocalMenuRepository(private val token: String) : MenuRepository {
     }
 
     override suspend fun saveProduct(form: ProductForm, draft: Boolean): ProductDetail {
-        val fixed = form.mode == "fixed"
-        val specs = if (fixed) emptyList() else form.skus.map { sku ->
+        val flat = form.mode != "variant"
+        val specs = if (flat) emptyList() else form.skus.map { sku ->
             json("id" to sku.id, "name" to sku.name, "billingUnit" to sku.unit,
                 "amountMinor" to minorPrice(sku.price), "active" to sku.active)
         }
         val body = json("name" to form.name, "categoryId" to form.categoryId, "description" to form.description,
-            "mode" to form.mode, "billingUnit" to form.unit.takeIf { fixed },
-            "amountMinor" to if (fixed) minorPrice(form.price) else null, "skus" to JSONArray(specs),
+            "mode" to form.mode, "billingUnit" to form.unit.takeIf { flat },
+            "amountMinor" to if (flat) minorPrice(form.price) else null, "skus" to JSONArray(specs),
+            "measured" to form.measured.takeIf { form.mode == "measured" }?.let {
+                json("quantity" to quantity(it.quantity), "quantityUnit" to it.quantityUnit,
+                    "salesUnit" to it.salesUnit, "priceMinor" to minorPrice(it.price), "confirmed" to it.confirmed)
+            },
+            "structure" to encodeSales(form.sales),
             "saveAsDraft" to draft, "expectedVersion" to form.version)
         return form.id?.let { request("PUT", "/products/$it", body, ::detail) }
             ?: request("POST", "/products", body, ::detail)
@@ -66,7 +78,10 @@ private class LocalMenuRepository(private val token: String) : MenuRepository {
     private fun detail(data: JSONObject): ProductDetail {
         val row = data.getJSONObject("product")
         val prices = data.array("reference_prices")
-        val fixed = prices.firstOrNull { it.isNull("sku_id") }
+        val rule = data.array("sale_rules").firstOrNull { it.getString("kind") == "measured" && it.isNull("sku_id") }
+        val sourceId = rule?.optionalString("source_price_id")
+        val fixed = prices.firstOrNull { sourceId != null && it.getString("id") == sourceId }
+            ?: prices.firstOrNull { it.isNull("sku_id") }
         val confirmed = data.array("skus").map { sku ->
             val id = sku.getString("id")
             val unit = sku.getString("billing_unit")
@@ -78,12 +93,83 @@ private class LocalMenuRepository(private val token: String) : MenuRepository {
                 price = yuanValue(sku.optionalLong("amountMinor")), active = sku.getBoolean("active"))
         }
         val links = data.array("platform_links")
+        val measured = if (rule == null) MeasuredForm() else MeasuredForm(
+            quantity = rule.optionalString("portion_quantity").orEmpty(),
+            quantityUnit = rule.optionalString("portion_unit").orEmpty(),
+            salesUnit = rule.optionalString("portion_sales_unit").orEmpty(),
+            price = yuanValue(rule.optionalLong("portion_price_minor")),
+            confirmed = rule.optionalString("confirmed_at") != null && rule.optionalString("portion_sales_unit") != null &&
+                fixed?.optionalString("status") == "confirmed" && sourceId != null)
+        val durable = readSales(data, draft = false)
+        val salesDraft = data.optJSONObject("sales_draft")
         return ProductDetail(ProductForm(row.getString("id"), row.getLong("version"), row.getString("name"),
             row.optionalString("category_id"), row.optionalString("description").orEmpty(), data.getString("mode"),
-            fixed?.optionalString("billing_unit") ?: "份", yuanValue(fixed?.optionalLong("amount_minor")), confirmed + drafts),
+            fixed?.optionalString("billing_unit") ?: if (rule == null) "份" else "",
+            yuanValue(fixed?.optionalLong("amount_minor")), confirmed + drafts, measured,
+            if (salesDraft == null) durable else readSales(salesDraft, draft = true, durable)),
             row.getString("state"), links.isNotEmpty(), links.any { it.getString("observed_state") == "on_sale" },
-            fixed?.optionalString("status"))
+            fixed?.optionalString("status"), salesDraft != null)
     }
+
+    private fun encodeSales(sales: SalesForm) = json(
+        "combo" to sales.combo?.let { combo ->
+            json("name" to combo.name, "items" to JSONArray(combo.items.map {
+                json("id" to it.id, "key" to it.key, "productId" to it.productId, "skuId" to it.skuId,
+                    "quantity" to quantity(it.quantity), "extraMinor" to minorPrice(it.extra), "replacesKey" to it.replacesKey)
+            }))
+        },
+        "optionGroups" to JSONArray(sales.options.map { group ->
+            json("id" to group.id, "name" to group.name, "required" to group.required,
+                "minSelect" to choiceCount(group.min), "maxSelect" to choiceCount(group.max),
+                "items" to JSONArray(group.items.map {
+                    json("id" to it.id, "name" to it.name, "extraMinor" to minorPrice(it.extra), "active" to it.active)
+                }))
+        }),
+    )
+
+    private fun readSales(data: JSONObject, draft: Boolean, durable: SalesForm = SalesForm()): SalesForm {
+        val combo = data.optJSONObject("combo")?.let { node ->
+            ComboForm(node.optionalString("name").orEmpty(), node.array("items").map { part ->
+                val id = part.optionalString("id")
+                val stored = durable.combo?.items?.firstOrNull { it.id == id }
+                ComboPartForm(
+                    key = part.optionalString("key") ?: id ?: java.util.UUID.randomUUID().toString(), id = id,
+                    productId = part.optionalString(if (draft) "productId" else "component_product_id"),
+                    skuId = part.optionalString(if (draft) "skuId" else "component_sku_id"),
+                    productName = part.optionalString("component_name") ?: stored?.productName.orEmpty(),
+                    skuName = part.optionalString("component_sku_name") ?: stored?.skuName.orEmpty(),
+                    quantity = part.optionalString("quantity").orEmpty(),
+                    extra = yuanValue(part.optionalLong(if (draft) "extraMinor" else "extra_minor")),
+                    replacesKey = part.optionalString(if (draft) "replacesKey" else "replaces_item_id"),
+                    available = part.optBoolean("available", stored?.available ?: true),
+                )
+            })
+        }
+        return SalesForm(combo, data.array(if (draft) "optionGroups" else "option_groups").map { group ->
+            val id = group.optionalString("id")
+            val saved = durable.options.firstOrNull { it.id == id }
+            OptionGroupForm(id, group.optionalString("name").orEmpty(), group.optBoolean("required"),
+                group.optionalString(if (draft) "minSelect" else "min_select").orEmpty(),
+                group.optionalString(if (draft) "maxSelect" else "max_select").orEmpty(), group.array("items").map { item ->
+                    val itemId = item.optionalString("id")
+                    OptionForm(itemId, item.optionalString("name").orEmpty(),
+                        yuanValue(item.optionalLong(if (draft) "extraMinor" else "extra_minor")), item.getBoolean("active"),
+                        item.optBoolean("used_in_saved_revision", saved?.items?.firstOrNull { it.id == itemId }?.used ?: false))
+                })
+        })
+    }
+
+    private fun quantity(value: String): String? {
+        val trimmed = value.trim()
+        if (trimmed.isEmpty()) return null
+        if (!trimmed.matches(Regex("[0-9]{1,12}(\\.[0-9]{1,6})?")) || trimmed.toBigDecimal().signum() <= 0) {
+            throw MenuRequestException("数量须大于零，最多六位小数。")
+        }
+        return trimmed
+    }
+
+    private fun choiceCount(value: String): Int? =
+        value.trim().takeIf(String::isNotEmpty)?.let { it.toIntOrNull() ?: throw MenuRequestException("选择数量须为整数。") }
 
     private suspend fun <T> request(
         method: String, path: String = "", body: JSONObject? = null, decode: (JSONObject) -> T,
