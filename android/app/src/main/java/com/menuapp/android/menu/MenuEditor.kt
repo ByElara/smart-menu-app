@@ -38,6 +38,17 @@ internal fun Editor(form: ProductForm, categories: List<Category>, vm: MenuViewM
                     }
                     Text("›", style = MaterialTheme.typography.titleLarge)
                 }
+                HorizontalDivider()
+                Row(Modifier.fillMaxWidth().clickable { vm.page(MenuPage.Sales) }.padding(vertical = 12.dp).testTag("open-sales"),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("套餐、自选与加料", fontWeight = FontWeight.Bold)
+                        val parts = form.sales.combo?.items?.size ?: 0
+                        Text(if (parts == 0 && form.sales.options.isEmpty()) "可与基础计价方式组合"
+                            else "套餐组成 ${parts} 项 · 自选 ${form.sales.options.size} 组", style = MaterialTheme.typography.bodySmall)
+                    }
+                    Text("›", style = MaterialTheme.typography.titleLarge)
+                }
             }
         }
         item {
@@ -52,7 +63,7 @@ internal fun Editor(form: ProductForm, categories: List<Category>, vm: MenuViewM
 
 @Composable
 internal fun Rules(form: ProductForm, vm: MenuViewModel) {
-    val units = listOf("份", "个", "碗", "串", "盒", "例")
+    val units = listOf("份", "个", "碗", "串", "盒", "例", "套", "斤", "克", "公斤")
     LazyColumn(Modifier.testTag("rules-scroll"), contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item {
@@ -67,6 +78,7 @@ internal fun Rules(form: ProductForm, vm: MenuViewModel) {
                 }
             }
         }
+        if (form.mode == "measured") item { MeasuredEditor(form, vm) }
         if (form.mode == "variant") {
             itemsIndexed(form.skus) { index, sku ->
                 Panel {
@@ -99,10 +111,10 @@ internal fun Rules(form: ProductForm, vm: MenuViewModel) {
 
 @Composable
 private fun Mode(mode: String, change: (String) -> Unit) =
-    Choice("销售方式", saleMode(mode), listOf("fixed" to "固定价", "variant" to "多规格"), "sale-mode", change)
+    Choice("基础计价方式", saleMode(mode), listOf("fixed" to "固定价", "variant" to "多规格", "measured" to "称重/计量"), "sale-mode", change)
 
 @Composable
-private fun Choice(label: String, selected: String, options: List<Pair<String, String>>, tag: String, change: (String) -> Unit) {
+internal fun Choice(label: String, selected: String, options: List<Pair<String, String>>, tag: String, change: (String) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth()) {
         Text(label, style = MaterialTheme.typography.labelMedium)

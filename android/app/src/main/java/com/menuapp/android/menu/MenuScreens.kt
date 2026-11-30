@@ -37,7 +37,7 @@ internal fun MenuApp(vm: MenuViewModel, imports: ImportViewModel, intake: Import
     fun back() {
         if (ui.busy) return
         when (ui.page) {
-            MenuPage.Rules -> vm.page(MenuPage.Edit)
+            MenuPage.Rules, MenuPage.Sales -> vm.page(MenuPage.Edit)
             MenuPage.Edit -> if (ui.dirty) discard = true else vm.discardEditor()
             MenuPage.Categories, MenuPage.Detail -> vm.page(MenuPage.Central)
             else -> vm.page(MenuPage.Home)
@@ -87,7 +87,7 @@ internal fun MenuApp(vm: MenuViewModel, imports: ImportViewModel, intake: Import
                                     modifier = Modifier.weight(1f).testTag("save-product")) { Text("保存菜品") }
                             }
                         }
-                        MenuPage.Rules -> Footer {
+                        MenuPage.Rules, MenuPage.Sales -> Footer {
                             Button(onClick = { vm.page(MenuPage.Edit) }, modifier = Modifier.weight(1f).testTag("rules-back")) {
                                 Text("返回菜品编辑")
                             }
@@ -131,6 +131,7 @@ internal fun MenuApp(vm: MenuViewModel, imports: ImportViewModel, intake: Import
                     Editor(form, ui.menu?.categories.orEmpty(), vm) { categoryToEdit = null; categoryDialog = true }
                 }
                 MenuPage.Rules -> ui.editor?.let { Rules(it, vm) }
+                MenuPage.Sales -> ui.editor?.let { SalesEditor(it, ui.components, vm) }
                 MenuPage.Platforms -> Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Panel { Text("美团外卖", fontWeight = FontWeight.Bold); Text("待授权") }
                     Panel { Text("京东秒送", fontWeight = FontWeight.Bold); Text("暂未接入") }
@@ -304,19 +305,26 @@ private fun CategoryList(ui: MenuUiState, edit: (Category) -> Unit, archive: (Ca
 @Composable
 private fun Detail(detail: ProductDetail, edit: () -> Unit, archive: () -> Unit) {
     val form = detail.form
-    LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    LazyColumn(Modifier.testTag("product-detail-scroll"), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item {
             Panel {
                 Text(form.name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                 Badge(when (detail.state) { "active" -> "已确认"; "archived" -> "已归档"; else -> "待补充" }, detail.state != "active")
                 Text(saleMode(form.mode))
-                if (form.mode == "fixed") {
+                if (form.mode != "variant") {
                     val label = when (detail.priceStatus) { "confirmed" -> "¥${form.price} / ${form.unit}"
                         "pending" -> if (form.price.isBlank()) "价格待确认" else "¥${form.price}（待确认）"
                         else -> "价格待补充" }
-                    Text(label)
+                    Text(if (form.mode == "measured") "原始计价 · $label" else label)
+                }
+                if (form.mode == "measured") {
+                    val info = form.measured
+                    Text("线上售卖 · ${info.quantity.ifBlank { "待填写" }} ${info.quantityUnit} / ${info.salesUnit.ifBlank { "待填写" }}")
+                    Text("线上售价 · " + if (info.price.isBlank()) "待填写" else "¥${info.price} / ${info.salesUnit}")
+                    Badge(if (info.confirmed) "线上份量与售价已确认" else "线上份量与售价待确认", !info.confirmed)
                 }
                 if (form.description.isNotBlank()) Text(form.description)
+                if (detail.hasSalesDraft) Text("套餐或自选草稿待补充。")
             }
         }
         if (form.mode == "variant") items(form.skus) { sku ->
@@ -324,6 +332,27 @@ private fun Detail(detail: ProductDetail, edit: () -> Unit, archive: () -> Unit)
                 Text(sku.name.ifBlank { "规格待补充" }, fontWeight = FontWeight.Bold)
                 Text(if (sku.price.isBlank()) "价格待补充" else "¥${sku.price} / ${sku.unit}")
                 Badge(if (!sku.active) "已停用" else if (sku.id == null) "待确认" else "已启用", !sku.active || sku.id == null)
+            }
+        }
+        form.sales.combo?.let { combo ->
+            item {
+                Panel {
+                    Text(combo.name.ifBlank { "套餐名称待补充" }, fontWeight = FontWeight.Bold)
+                    combo.items.forEach { part ->
+                        val base = combo.items.firstOrNull { it.key == part.replacesKey }?.productName
+                        Text(listOfNotNull(part.productName.ifBlank { "组成菜品待确认" },
+                            part.skuName.takeIf(String::isNotBlank), "${part.quantity.ifBlank { "待填写" }} 份",
+                            part.extra.takeIf(String::isNotBlank)?.let { "加 ¥$it" },
+                            base?.let { "替换 $it" }, "不可选".takeUnless { part.available }).joinToString(" · "))
+                    }
+                }
+            }
+        }
+        items(form.sales.options) { group ->
+            Panel {
+                Text(group.name.ifBlank { "自选组待补充" }, fontWeight = FontWeight.Bold)
+                Text("${if (group.required) "必选" else "可选"} · 最少 ${group.min} · 最多 ${group.max}")
+                group.items.forEach { Text("${it.name} · ${if (it.extra.isBlank()) "加价待填写" else "加 ¥${it.extra}"}${if (it.active) "" else " · 已停用"}") }
             }
         }
         if (detail.state != "archived") item {

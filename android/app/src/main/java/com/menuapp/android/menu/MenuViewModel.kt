@@ -9,7 +9,7 @@ import kotlinx.coroutines.launch
 
 internal enum class MenuPage(val title: String) {
     Home("识别菜单"), Central("中央菜单"), Categories("分类管理"), Detail("菜品详情"),
-    Edit("编辑菜品"), Rules("销售规则"), Platforms("平台适配"), Profile("我的"),
+    Edit("编辑菜品"), Rules("销售规则"), Sales("套餐与自选"), Platforms("平台适配"), Profile("我的"),
 }
 
 internal data class MenuUiState(
@@ -18,6 +18,7 @@ internal data class MenuUiState(
     val detail: ProductDetail? = null,
     val editor: ProductForm? = null,
     val original: ProductForm? = null,
+    val components: List<ComponentChoice> = emptyList(),
     val editorReturn: MenuPage = MenuPage.Central,
     val archiveCandidate: ProductDetail? = null,
     val query: String = "",
@@ -38,6 +39,10 @@ internal class MenuViewModel(private val repository: MenuRepository?) : ViewMode
         if (state.value.busy) return
         mutable.update { it.copy(page = page, error = null, notice = null) }
         if (page == MenuPage.Central || page == MenuPage.Categories) refresh()
+        if (page == MenuPage.Sales) request { api ->
+            val components = api.components()
+            mutable.update { it.copy(components = components) }
+        }
     }
 
     fun refresh() = request { api -> load(api) }
@@ -64,11 +69,11 @@ internal class MenuViewModel(private val repository: MenuRepository?) : ViewMode
     }
 
     fun updateEditor(change: (ProductForm) -> ProductForm) {
-        mutable.update { it.copy(editor = it.editor?.let(change), error = null) }
+        if (!state.value.busy) mutable.update { it.copy(editor = it.editor?.let(change), error = null) }
     }
 
     fun changeMode(mode: String) = updateEditor { form ->
-        form.copy(mode = mode, skus = if (mode == "variant" && form.skus.isEmpty()) {
+        form.copy(mode = mode, measured = form.measured.copy(confirmed = false), skus = if (mode == "variant" && form.skus.isEmpty()) {
             listOf(SkuForm(name = "小份"), SkuForm(name = "大份"))
         } else form.skus)
     }

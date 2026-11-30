@@ -4,14 +4,15 @@
 
 ## 项目和版本
 
-帮助小餐馆商家将实体菜单图片转成可校对的中央菜品和规格，后续按商家确认的配置发布到美团外卖。产品当前为 **V1.0，Android only**。四个归档 APK 的 Android `versionName=0.1.0`、`versionCode=1`，各轮由 Git 提交、标签和文件 SHA-256 区分。
+帮助小餐馆商家将实体菜单图片转成可校对的中央菜品和规格，后续按商家确认的配置发布到美团外卖。产品当前为 **V1.0，Android only**。本轮归档 APK 的 Android `versionName=0.1.0`、`versionCode=1`，各轮由 Git 提交、标签和文件 SHA-256 区分。
 
-- 本地 PaddleOCR V0.1 已完成真实模型接入和合成菜单 Android 端到端验证，[PR #7](https://github.com/ByElara/smart-menu-app/pull/7) 等待负责人验收。[本轮验收报告](docs/engineering/16-paddleocr-local-v0.1.md)
+- 本地 PaddleOCR V0.1 已完成真实模型接入和合成菜单 Android 端到端验证，[PR #7](https://github.com/ByElara/smart-menu-app/pull/7) 已通过验收并合入 `main`，合并提交为 [`037fb7c`](https://github.com/ByElara/smart-menu-app/commit/037fb7c3afb1dd3dcbd8371c1cdbfd079c21f609)。[验收报告](docs/engineering/16-paddleocr-local-v0.1.md)
+- 中央菜单特殊销售规则 V0.1 补齐称重、套餐替换、自选和加料，与固定价和规格组合使用。后端 24 项全过，Pixel 7 已实测创建、编辑、保存和重启回读。等待负责人验收。[工程验收报告](docs/engineering/17-central-menu-sales-rules-v0.1.md)
 - 第四阶段第三轮「菜单识别与人工校对」的源码检查点为 [`9f2858b`](https://github.com/ByElara/smart-menu-app/commit/9f2858b)，交付记录提交为 [`312c189`](https://github.com/ByElara/smart-menu-app/commit/312c189)。
 - 第五阶段第一轮「人工复核结果结构化」的 12 张候选图选区对照、结构校验和原始表已通过 [PR #5](https://github.com/ByElara/smart-menu-app/pull/5) 合并，开发基线为 `864d952`。[逐图对照报告](docs/testing/gold-standard-v0.1/manual-review-reconciliation-v0.1.md)
 - OCR 接入与识别闭环第一轮及 Flyway V8 验收修正已通过 [PR #6](https://github.com/ByElara/smart-menu-app/pull/6) 合并，基线为 `4d8b7af`。[工程验收报告](docs/engineering/15-ocr-integration-and-menu-closure.md)
 - 仓库完整性审计已完成。[PR #1](https://github.com/ByElara/smart-menu-app/pull/1) 于 2026-11-28 合并至 `main`，Merge Commit 为 [`4ba620396a08841f9b566e1eb28bd2bac1310cb1`](https://github.com/ByElara/smart-menu-app/commit/4ba620396a08841f9b566e1eb28bd2bac1310cb1)。
-- [Menu Schema V1.0](docs/data/menu-schema-v1.0.md)对应 PostgreSQL 与 Flyway V1–V8。独立 PaddleOCR 演示库验证空库从 V1 迁移至 V8。[迁移 SQL](backend/src/main/resources/db/migration/) · [识别验收记录](docs/engineering/16-paddleocr-local-v0.1.md)
+- [Menu Schema V1.0](docs/data/menu-schema-v1.0.md)继续作为中央菜单基线。本轮新增 Flyway V9，为计量规则保存独立的线上售卖单位。[迁移 SQL](backend/src/main/resources/db/migration/) · [验收记录](docs/engineering/17-central-menu-sales-rules-v0.1.md)
 
 ## 产品核心约束
 
@@ -39,9 +40,10 @@
 | `RecognitionTask`、任务编排、候选配对和人工校对 | 已开发、Debug 与 Release 已构建 | 后端 18 项通过。通过明确标记的合成夹具验证部分失败重试、校对恢复、候选确认和中央菜单入库 | 项目负责人已验收夹具覆盖的工程流程 | [识别与校对报告](docs/engineering/13-ai-menu-recognition-and-review.md) |
 | OCR 接入与识别闭环第一轮 | 复用 Provider、识别任务和校对页，新增失败恢复、按页补录及确认套餐与自选加料。V8 已补齐四张表的统一元数据 | 修正后 21 项后端测试通过，V1–V8 空库迁移成功。重建 Android Debug 和 Release，Release Lint 有 10 条基线警告。Pixel 7 合成夹具结果沿用首次交付 | 合成夹具交付待重新验收，真实 OCR 待批准 | [闭环验收](docs/engineering/15-ocr-integration-and-menu-closure.md) |
 | 真实菜单测试集 Gold Standard V0.1 | 12 张候选图的第一轮人工选区复核已收齐，独立 JSON 保存 52 条原表记录和补充证据 | 12 张原图 SHA-256、JSON 结构及实体引用已核验 | 复核归档已合并。12 份原始标注仍为 `draft / unverified / partial`。图片使用授权待审批 | [逐图对照报告](docs/testing/gold-standard-v0.1/manual-review-reconciliation-v0.1.md) · [结构化结果](docs/testing/gold-standard-v0.1/manual-review-reconciliation-v0.1.json) |
-| 本地真实 OCR | PaddleOCR 3.7.0 与 PP-OCRv6 medium CPU 已接入现有 Provider 接口 | 两张合成图真实推理与坐标核验通过。Pixel 7 实测人工校对并保存两个菜品，其中一项保留 NULL 金额 | 演示待验收，真实菜单使用仍待授权 | [本地演示验收](docs/engineering/16-paddleocr-local-v0.1.md) |
+| 本地真实 OCR | PaddleOCR 3.7.0 与 PP-OCRv6 medium CPU 已接入现有 Provider 接口 | 两张合成图真实推理与坐标核验通过。Pixel 7 实测人工校对并保存两个菜品，其中一项保留 NULL 金额 | 合成菜单演示已验收并合并。真实菜单使用待授权 | [本地演示验收](docs/engineering/16-paddleocr-local-v0.1.md) |
 | 云 OCR 服务 | 候选与接口对比已归档，接入暂缓 | 真实样本及云服务指标尚未评估 | 服务商、预算、样本外发和联调均待审批 | [审批材料与评估设计](docs/engineering/13-ai-menu-recognition-and-review.md#评估设计与批准材料) |
-| 套餐和加料关系 | 已支持识别校对中的基础套餐、自由选项、加料与确认入库。替换关系和中央配置的完整编辑待开发 | 后端关系与写入检查通过 | 本轮范围待负责人验收 | [数据模型](docs/data/menu-schema-v1.0.md) · [闭环验收](docs/engineering/15-ocr-integration-and-menu-closure.md) |
+| 中央菜单特殊销售规则 | 新增称重份量与售价确认、套餐组成及替换、自选和加料编辑。识别确认入库沿用原流程 | 后端 24 项通过，Debug 和 Release 已构建。Pixel 7 已实测四个菜品保存和重启回读 | 等待本轮负责人验收 | [规则验收](docs/engineering/17-central-menu-sales-rules-v0.1.md) |
+| 菜单语义理解 | 首选 Qwen3.7-Flash 固定快照 | 待对照试验 | 云语义 API 尚未接入，真实输入待授权 | [选型决定](docs/architecture/ai-menu-semantic-model-decision-v1.0.md) |
 | 美团外卖正式发布 | 正式发布能力尚未完成 | 端到端发布、部分成功处理和安全重试待测试 | 美团外卖平台待授权，正式发布待验收 | [工程待确认项](docs/engineering/05-open-issues.md) |
 
 工程流程的验收结论来自项目负责人本次确认，测试依据来自原始报告、Git 和 Release 证据。历史预发行版继续保留原状态，当前无正式生产发行版。后端测试数量来自各轮 XML，Android 功能结果来自 Pixel 7 模拟器。Android JVM 测试任务记录为 `NO-SOURCE`，重建归档 APK 的设备复验仍待执行。
@@ -51,7 +53,7 @@
 - 真实菜单清点 v0.1 已通过 [PR #3](https://github.com/ByElara/smart-menu-app/pull/3) 合并。21 个编号样本目录共 37 张原图，按文件字节去重为 35 张，排除已确认近重复后为 34 张。全部图片仍在本地，来源及使用授权待确认。[清点报告](docs/testing/menu-dataset-inventory-v0.1.md) · [逐图清单](docs/testing/menu-dataset-inventory-v0.1.csv)
 - 人工标准测试集 v0.1 的 12 张图选区预标注已通过 [PR #4](https://github.com/ByElara/smart-menu-app/pull/4) 合并。原始草稿保留 112 个文字区域和 49 个价格候选。授权台账覆盖 37 张，云 OCR 发送许可均未开通。[标注规范](docs/testing/menu-gold-standard-annotation-v0.1.md) · [草稿和核验](docs/testing/gold-standard-v0.1/README.md) · [授权登记](docs/testing/dataset-permission-ledger.csv)
 - 等待项目负责人确认 OCR 服务商、预算、可用样本和授权范围。批准后再用有权样本评估中文小字、多栏、价格单位、折行及现场拍摄质量，并分别记录字符识别和配对指标。
-- 独立销售单位仍只保存在校对与审计数据中，套餐替换编辑、生产身份及 Android Release 服务连接均待实现。真实菜单样本授权尚未批准。
+- 中央称重规则独立保存线上售卖单位。识别校对中其他场景的独立销售单位沿用原有审计范围。生产身份、Android Release 服务连接和真实菜单样本使用仍待处理。
 - Gold Standard V0.1 本轮选区追问已收齐。整页未覆盖内容和云 OCR 使用授权分别管理。
 - 校对页在设备已有原图时支持预览和按页手工补录。远端补图、坐标叠加、批量分类和同名合并待完善。真机和更多 Android 版本待复验。
 - 美团外卖正式接口申请和发布验收按产品计划单独推进。

@@ -27,6 +27,7 @@ import java.util.UUID
 import java.awt.image.BufferedImage
 import java.io.ByteArrayOutputStream
 import java.security.MessageDigest
+import java.math.BigDecimal
 import java.time.Instant
 import java.time.OffsetDateTime
 import java.util.HexFormat
@@ -448,7 +449,7 @@ internal class MenuIntegrationTest @Autowired constructor(
     fun `flyway V8 relationship metadata matches existing entity definitions`() {
         val versions = db.queryForList("SELECT version FROM flyway_schema_history WHERE success ORDER BY installed_rank",
             String::class.java)
-        assertEquals((1..8).map(Int::toString), versions)
+        assertEquals((1..9).map(Int::toString), versions)
         fun metadata(table: String) = db.queryForList("""
             SELECT column_name,data_type,is_nullable,column_default
             FROM information_schema.columns
@@ -512,7 +513,7 @@ internal class MenuIntegrationTest @Autowired constructor(
         val group = central["option_groups"].single()
         val options = group["items"].toList()
         assertEquals(component.toString(), part["component_product_id"].asText())
-        assertEquals(0, part["quantity"].decimalValue().compareTo("2".toBigDecimal()))
+        assertEquals("2", part["quantity"].asText())
         assertEquals(0L, part["extra_minor"].asLong())
         assertFalse(group["required"].asBoolean())
         assertEquals(0, group["min_select"].asInt())
@@ -534,10 +535,16 @@ internal class MenuIntegrationTest @Autowired constructor(
         assertEquals(central["product"], snapshot["products"].single { it["id"].asText() == product })
         assertEquals(combo.deepCopy<ObjectNode>().apply { remove("items") },
             snapshot["combos"].single { it["product_id"].asText() == product })
-        assertEquals(part, snapshot["combo_items"].single { it["combo_id"] == combo["id"] })
+        val persistedPart = snapshot["combo_items"].single { it["combo_id"] == combo["id"] }
+        assertEquals(0, persistedPart["quantity"].decimalValue().compareTo(part["quantity"].asText().toBigDecimal()))
+        val detailPart = part.deepCopy<ObjectNode>().apply {
+            remove(listOf("component_name", "component_sku_name", "available", "quantity"))
+        }
+        assertEquals(detailPart, persistedPart.deepCopy<ObjectNode>().apply { remove("quantity") })
         assertEquals(group.deepCopy<ObjectNode>().apply { remove("items") },
             snapshot["option_groups"].single { it["product_id"].asText() == product })
-        assertEquals(options.toSet(), snapshot["option_items"].filter { it["group_id"] == group["id"] }.toSet())
+        assertEquals(options.map { it.deepCopy<ObjectNode>().apply { remove("used_in_saved_revision") } }.toSet(),
+            snapshot["option_items"].filter { it["group_id"] == group["id"] }.toSet())
         assertEquals(receipt, recognitionCall("POST", "/$task/save", selections))
         assertEquals(central, call("GET", "/products/$product"))
         assertEquals(revision, savedRevision())
@@ -597,6 +604,136 @@ internal class MenuIntegrationTest @Autowired constructor(
     private fun putPhoto(session: UUID, meta: ImportPageInput, body: ByteArray, status: Int = 200, bearer: String = token) =
         response(request(HttpMethod.PUT, "/api/v1/imports/$session/pages/${meta.resourceId}")
             .header("X-Content-SHA256", meta.sha256).contentType("application/octet-stream").content(body), status, bearer)
+
+
+    @Test
+    fun measuredRulesRequireSeparateExplicitConfirmation() {
+        val measurement = MeasuredInput(BigDecimal("150.125"), "克", "盒", 1290)
+        val input = ProductInput("称重规则测试", mode = "measured", billingUnit = "斤", amountMinor = 3200, measured = measurement)
+        val pending = create(input)
+        val id = pending["product"]["id"].asText()
+        assertEquals("measured", pending["mode"].asText())
+        assertEquals("incomplete", pending["product"]["state"].asText())
+        assertTrue(pending["price_blockers"].any { it.asText() == "CONFIRMED_PRICE_REQUIRED" })
+        val result = call("PUT", "/products/$id", input.copy(expectedVersion = pending["product"]["version"].asLong(),
+            measured = measurement.copy(confirmed = true)))
+        val rule = result["sale_rules"].single()
+        val price = result["reference_prices"].single()
+        assertEquals("150.125", rule["portion_quantity"].asText())
+        assertEquals("克", rule["portion_unit"].asText())
+        assertEquals("盒", rule["portion_sales_unit"].asText())
+        assertEquals(1290L, rule["portion_price_minor"].asLong())
+        assertEquals(3200L, price["amount_minor"].asLong())
+        assertEquals("斤", price["billing_unit"].asText())
+        assertEquals(price["id"], rule["source_price_id"])
+        assertFalse(rule["confirmed_at"].isNull)
+        assertEquals("active", result["product"]["state"].asText())
+        assertTrue(result["price_blockers"].isEmpty)
+        assertEquals(result, call("GET", "/products/$id"))
+        call("PUT", "/products/$id", input.copy(expectedVersion = result["product"]["version"].asLong(),
+            amountMinor = null, measured = measurement.copy(confirmed = true)), 400)
+        assertEquals(result, call("GET", "/products/$id"))
+        val draft = create(ProductInput("称重缺价草稿测试", mode = "measured", billingUnit = "两", saveAsDraft = true))
+        assertTrue(draft["reference_prices"].single()["amount_minor"].isNull)
+        assertTrue(draft["sale_rules"].single()["portion_price_minor"].isNull)
+    }
+
+    @Test
+    fun combinedVariantsComboOptionsKeepRelationsAndSnapshots() {
+        val ingredient = create(ProductInput("基础组成测试", billingUnit = "份", amountMinor = 1000))
+        val alternate = create(ProductInput("替换菜品测试", mode = "variant",
+            skus = listOf(SkuInput(name = "常规", billingUnit = "份", amountMinor = 1600))))
+        val ingredientId = UUID.fromString(ingredient["product"]["id"].asText())
+        val alternateId = UUID.fromString(alternate["product"]["id"].asText())
+        val skuId = UUID.fromString(alternate["skus"].single()["id"].asText())
+        val groups = listOf(
+            OptionGroupInput(name = "锅底", required = true, minSelect = 1, maxSelect = 1, items = listOf(
+                OptionInput(name = "清汤", extraMinor = 0), OptionInput(name = "番茄", extraMinor = 800))),
+            OptionGroupInput(name = "加料", minSelect = 0, maxSelect = 1, items = listOf(OptionInput(name = "虾滑", extraMinor = 1800))),
+        )
+        val combo = ComboInput("家庭餐", listOf(
+            ComboItemInput(key = "base", productId = ingredientId, quantity = BigDecimal("1.500"), extraMinor = 0),
+            ComboItemInput(key = "alternative", productId = alternateId, skuId = skuId, quantity = BigDecimal.ONE,
+                extraMinor = 600, replacesKey = "base"),
+        ))
+        val input = ProductInput("组合套餐测试", mode = "variant", skus = listOf(
+            SkuInput(name = "双人份", billingUnit = "套", amountMinor = 8800),
+            SkuInput(name = "三人份", billingUnit = "套", amountMinor = 11800),
+        ), structure = SalesStructureInput(combo, groups))
+        val result = create(input)
+        val id = result["product"]["id"].asText()
+        assertEquals(result, call("GET", "/products/$id"))
+        assertEquals(setOf("variant", "combo", "options"), result["sale_rules"].map { it["kind"].asText() }.toSet())
+        val base = result["combo"]["items"][0]
+        val replacement = result["combo"]["items"][1]
+        assertEquals(base["id"], replacement["replaces_item_id"])
+        assertEquals("1.5", base["quantity"].asText())
+        assertEquals(skuId.toString(), replacement["component_sku_id"].asText())
+        val choices = call("GET", "/products/components")["products"]
+        assertTrue(choices.any { it["id"].asText() == alternateId.toString() })
+        assertFalse(choices.any { it["id"].asText() == id })
+        val editedGroups = groups.map { group ->
+            val stored = result["option_groups"].first { it["name"].asText() == group.name }
+            group.copy(id = UUID.fromString(stored["id"].asText()), items = group.items.map { option ->
+                option.copy(id = UUID.fromString(stored["items"].first { it["name"].asText() == option.name }["id"].asText()),
+                    active = option.name != "番茄")
+            })
+        }
+        val newCombo = combo.copy(name = "调整后家庭餐", items = listOf(
+            combo.items[0].copy(id = UUID.fromString(base["id"].asText()), quantity = BigDecimal("2")),
+            combo.items[1].copy(id = UUID.fromString(replacement["id"].asText()), extraMinor = 650),
+        ))
+        val edit = input.copy(expectedVersion = result["product"]["version"].asLong(),
+            skus = input.skus.map { sku ->
+                sku.copy(id = UUID.fromString(result["skus"].first { it["name"].asText() == sku.name }["id"].asText()))
+            }, structure = SalesStructureInput(newCombo, editedGroups))
+        val revised = call("PUT", "/products/$id", edit)
+        assertEquals("调整后家庭餐", revised["combo"]["name"].asText())
+        assertEquals(base["id"], revised["combo"]["items"][0]["id"])
+        assertEquals("2", revised["combo"]["items"][0]["quantity"].asText())
+        assertEquals(650L, revised["combo"]["items"][1]["extra_minor"].asLong())
+        assertTrue(revised["option_groups"].flatMap { it["items"].toList() }.any { it["name"].asText() == "番茄" &&
+            !it["active"].asBoolean() && it["used_in_saved_revision"].asBoolean() })
+        call("PUT", "/products/$id", edit, 409)
+        val latest = edit.copy(expectedVersion = revised["product"]["version"].asLong())
+        call("PUT", "/products/$id", latest.copy(structure = SalesStructureInput(newCombo,
+            editedGroups.map { it.copy(items = it.items.filterNot { option -> option.name == "番茄" }) })), 400)
+        val wrongSku = newCombo.copy(items = newCombo.items.map { it.copy(skuId = skuId, productId = ingredientId) })
+        call("PUT", "/products/$id", latest.copy(structure = SalesStructureInput(wrongSku, editedGroups)), 400)
+        val nested = combo.copy(items = listOf(combo.items[0].copy(productId = UUID.fromString(id))))
+        call("POST", "/products", input.copy(name = "套餐嵌套校验", structure = SalesStructureInput(nested)), 400)
+        val other = call("POST", "/products", ProductInput("门店隔离测试", billingUnit="份", amountMinor=100), 201, secondToken)
+        val foreign = combo.copy(items = listOf(combo.items[0].copy(productId = UUID.fromString(other["product"]["id"].asText()))))
+        call("POST", "/products", input.copy(name = "门店串用校验", structure = SalesStructureInput(foreign)), 404)
+        assertEquals(revised, call("GET", "/products/$id"))
+        val originalPart = json.writeValueAsString(listOf(mapOf("id" to base["id"].asText(), "quantity" to BigDecimal("1.5"))))
+        assertEquals(true, db.queryForObject("""SELECT EXISTS (SELECT 1 FROM menu_revision r
+            WHERE r.menu_id=? AND r.snapshot->'combo_items' @> CAST(? AS jsonb))""", Boolean::class.java, menu, originalPart))
+    }
+
+    @Test
+    fun relationDraftsReopenAndUnusedOptionsCanBeDeleted() {
+        val unfilled = SalesStructureInput(ComboInput("待补充套餐", listOf(ComboItemInput(key = "draft-part"))),
+            listOf(OptionGroupInput(name = "待补充组", required = true, minSelect = 1, maxSelect = 2,
+                items = listOf(OptionInput(name = "未知加价")))))
+        val draft = create(ProductInput("不完整组合草稿测试", saveAsDraft = true, structure = unfilled))
+        val id = draft["product"]["id"].asText()
+        assertEquals("draft", draft["product"]["state"].asText())
+        assertTrue(draft["combo"].isNull)
+        assertTrue(draft["sales_draft"]["optionGroups"][0]["items"][0]["extraMinor"].isNull)
+        assertEquals(draft, call("GET", "/products/$id"))
+        call("PUT", "/products/$id", ProductInput("不完整组合草稿测试", billingUnit = "份", amountMinor = 100,
+            expectedVersion = draft["product"]["version"].asLong(), structure = unfilled), 400)
+        val unused = SalesStructureInput(optionGroups = listOf(OptionGroupInput(name = "临时加料", minSelect = 0, maxSelect = 1,
+            items = listOf(OptionInput(name = "待删加料", extraMinor = 0)))))
+        val saved = call("PUT", "/products/$id", ProductInput("不完整组合草稿测试", saveAsDraft = true,
+            expectedVersion = draft["product"]["version"].asLong(), structure = unused))
+        assertFalse(saved["option_groups"].single()["items"].single()["used_in_saved_revision"].asBoolean())
+        val deleted = call("PUT", "/products/$id", ProductInput("不完整组合草稿测试", saveAsDraft = true,
+            expectedVersion = saved["product"]["version"].asLong(), structure = SalesStructureInput()))
+        assertTrue(deleted["option_groups"].isEmpty)
+        assertTrue(deleted["sales_draft"].isNull)
+    }
 
     private fun root(case: Int) = cases.first { it["id"].asInt() == case }["root_id"].asText()
     private fun record(entity: String, id: String) = entities[entity].first { it["id"].asText() == id }
