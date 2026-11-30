@@ -66,3 +66,9 @@ Demo 使用 medium，实际两页均在现有单页时限内完成。演示前�
 |---|---|
 | `smart-menu-paddleocr-v0.1-archive-debug.apk` | `4a1ff2fa1650b7a5528a06a1da658d61e1d7aaa74813f4bf27cfd2a79ce53729` |
 | `smart-menu-paddleocr-v0.1-evidence.zip` | `3809459b02cb5c2a88bade979bc818c490d5deef273565fd0bd4e06cc43035b0` |
+
+## PR #7 验收前复核
+
+- 核对 [实现提交 `25e1ea5`](https://github.com/ByElara/smart-menu-app/commit/25e1ea505c781a165b470281d37b1f7fa3a4dce8) 与 `main` 的差异，共 17 个文件。PaddleOCR 仅在 `local-menu` 与 `ocr-paddle` 同时启用且未启用生产 Profile 时注册，通过回环地址发起识别。Fixture 使用独立的 `ocr-fixtures` 配置。两者同时配置时启动失败，识别错误进入原任务失败或重试流程。本次差异未改动 Flyway、Menu Schema、人工确认与中央菜单保存逻辑。
+- 上述后端、Python、Android 构建与 Lint、迁移和模拟器结果均来自本机执行，复核沿用当时的日志和截图。GitHub API 显示当前仓库有 0 个 Actions 工作流，实现提交有 0 条 Actions 运行、0 条 Check Run 和 0 条提交状态记录。[GitHub Actions](https://github.com/ByElara/smart-menu-app/actions)
+- 从 GitHub 重新下载 Debug APK 和证据 ZIP。两份附件的 SHA-256 均与上表一致，ZIP 完整性与内部 18 个归档文件的 SHA-256 均通过核对。预发行标签仍指向实现提交。[PR #7](https://github.com/ByElara/smart-menu-app/pull/7) 等待负责人验收。
