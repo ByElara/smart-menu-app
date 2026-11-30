@@ -8,7 +8,7 @@
 
 - 本地 PaddleOCR V0.1 已完成真实模型接入和合成菜单 Android 端到端验证，[PR #7](https://github.com/ByElara/smart-menu-app/pull/7) 已通过验收并合入 `main`，合并提交为 [`037fb7c`](https://github.com/ByElara/smart-menu-app/commit/037fb7c3afb1dd3dcbd8371c1cdbfd079c21f609)。[验收报告](docs/engineering/16-paddleocr-local-v0.1.md)
 - 中央菜单特殊销售规则 V0.1 已通过 [PR #8](https://github.com/ByElara/smart-menu-app/pull/8) 合入 `main`，合并提交为 [`fb82d60`](https://github.com/ByElara/smart-menu-app/commit/fb82d600953e4504159e26a70184ee0841c118cd)。称重、套餐、自选和加料组合编辑及重启回读已验证。[工程验收报告](docs/engineering/17-central-menu-sales-rules-v0.1.md)
-- Qwen 菜单语义理解 V0.1 已在现有识别流程接入服务端 Provider 和本地夹具。Pixel 7 已完成真实本地 OCR、夹具语义、人工校对与中央菜单入库回读。真实百炼 API 联调需负责人明确批准。[工程验收报告](docs/engineering/18-qwen-semantic-integration-v0.1.md)
+- Qwen 菜单语义理解 V0.1 已在现有识别流程接入服务端 Provider 和本地夹具。Pixel 7 已完成真实本地 OCR、夹具语义、人工校对与中央菜单入库回读。真实百炼 API 联调需负责人明确批准。[阶段验收材料](docs/engineering/18-qwen-semantic-review-handoff.md) · [工程验收报告](docs/engineering/18-qwen-semantic-integration-v0.1.md)
 - 第四阶段第三轮「菜单识别与人工校对」的源码检查点为 [`9f2858b`](https://github.com/ByElara/smart-menu-app/commit/9f2858b)，交付记录提交为 [`312c189`](https://github.com/ByElara/smart-menu-app/commit/312c189)。
 - 第五阶段第一轮「人工复核结果结构化」的 12 张候选图选区对照、结构校验和原始表已通过 [PR #5](https://github.com/ByElara/smart-menu-app/pull/5) 合并，开发基线为 `864d952`。[逐图对照报告](docs/testing/gold-standard-v0.1/manual-review-reconciliation-v0.1.md)
 - OCR 接入与识别闭环第一轮及 Flyway V8 验收修正已通过 [PR #6](https://github.com/ByElara/smart-menu-app/pull/6) 合并，基线为 `4d8b7af`。[工程验收报告](docs/engineering/15-ocr-integration-and-menu-closure.md)
