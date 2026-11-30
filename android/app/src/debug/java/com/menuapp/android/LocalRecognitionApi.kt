@@ -72,7 +72,8 @@ private class LocalRecognitionApi(private val token: String) : RecognitionApi {
     private fun job(data: JSONObject): RecognitionJob {
         val task = data.getJSONObject("task")
         return RecognitionJob(task.getString("id"), task.getString("status"), task.text("provider_kind"), data.rows("pages").map {
-            RecognitionPage(it.getInt("page_no"), it.getString("status"), it.optBoolean("retryable"), it.text("error_code"))
+            RecognitionPage(it.getInt("page_no"), it.getString("status"), it.optBoolean("retryable"), it.text("error_code"),
+                it.text("semantic_provider"), it.text("semantic_status"))
         }, task.text("provider_name"))
     }
 

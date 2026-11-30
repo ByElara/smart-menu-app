@@ -1,0 +1,198 @@
+package com.menuapp.backend.recognition
+
+import com.fasterxml.jackson.core.JsonParser
+import com.fasterxml.jackson.databind.DeserializationFeature
+import com.fasterxml.jackson.databind.JsonNode
+import com.fasterxml.jackson.databind.ObjectMapper
+import java.math.BigDecimal
+import java.text.Normalizer
+import java.util.UUID
+
+internal const val SEMANTIC_CONTRACT = "menu-semantic-v0.1"
+internal const val SEMANTIC_PROMPT = "menu-linking-v0.1"
+internal const val QWEN_MENU_MODEL = "qwen3.7-flash-2026-07-15"
+
+internal data class SemanticRegion(val id: UUID, val ocr: OcrRegion)
+internal data class SemanticPage(val number: Int, val width: Int, val height: Int, val regions: List<SemanticRegion>)
+internal data class SemanticDish(
+    val dish: PairedDish,
+    val comboDraft: List<ReviewComboItem> = emptyList(),
+    val optionDraft: List<ReviewOptionGroup> = emptyList(),
+)
+internal data class SemanticOutput(val dishes: List<SemanticDish>, val unassigned: List<UUID>)
+internal data class SemanticCall(
+    val content: String? = null, val requestId: String? = null, val inputTokens: Int? = null,
+    val outputTokens: Int? = null, val error: String? = null,
+)
+internal data class SemanticRoute(val provider: String, val model: String, val skip: String? = null, val error: String? = null)
+internal data class SemanticResult(
+    val status: String, val call: SemanticCall = SemanticCall(), val elapsed: Long? = null,
+    val output: SemanticOutput? = null,
+)
+internal class SemanticInvalid(val reason: String) : RuntimeException(reason)
+
+internal fun strictSemanticJson(json: ObjectMapper, value: String): JsonNode {
+    if (value.isBlank() || value.length > 400_000) throw SemanticInvalid("SEMANTIC_INVALID_JSON")
+    return try {
+        json.factory.createParser(value).use { parser ->
+            parser.enable(JsonParser.Feature.STRICT_DUPLICATE_DETECTION)
+            json.readerFor(JsonNode::class.java).with(DeserializationFeature.FAIL_ON_TRAILING_TOKENS).readValue(parser)
+        }
+    } catch (_: com.fasterxml.jackson.core.JsonProcessingException) {
+        throw SemanticInvalid("SEMANTIC_INVALID_JSON")
+    }
+}
+
+internal class SemanticContract(private val json: ObjectMapper) {
+    private val priceRoles = setOf("sale", "weight", "original", "promotion", "add_on")
+    private val hints = setOf("fixed", "variant", "measured", "combo", "add_on")
+    private val uncertainties = setOf("name_unclear", "price_unclear", "ambiguous_pair", "unit_unclear", "relation_unclear", "other")
+
+    fun validate(content: String, page: SemanticPage, allowed: Set<UUID>): SemanticOutput {
+        val root = strictSemanticJson(json, content).shape("contract_version", "items", "unassigned_region_ids")
+        if (root["contract_version"].textValue() != SEMANTIC_CONTRACT) invalid()
+        val evidence = Evidence(page.regions, allowed)
+        val items = root["items"].array(180).map { mapDish(it, evidence) }
+        if (items.map { it.dish.regions.first() }.distinct().size != items.size) invalid()
+        val unmatched = root["unassigned_region_ids"].array(500).map(evidence::index)
+        if (unmatched.distinct().size != unmatched.size || unmatched.any { it in evidence.used }) invalid()
+        val unassigned = page.regions.filterIndexed { i, _ -> i !in evidence.used }.map { it.id }
+        return SemanticOutput(items, unassigned)
+    }
+
+    private fun mapDish(node: JsonNode, evidence: Evidence): SemanticDish {
+        node.shape("name_region_ids", "category_region_id", "sales_hint", "price_candidates",
+            "combo_components", "option_groups", "uncertainties")
+        val names = evidence.refs(node["name_region_ids"], 6)
+        val category = evidence.optional(node["category_region_id"])
+        val name = evidence.names(names)
+        val rawName = names.joinToString("\n", transform = evidence::raw)
+        val hint = node["sales_hint"].enum(hints)
+        val priceNodes = node["price_candidates"].array(20)
+        val priceKeys = mutableSetOf<Pair<Int, List<Int>>>()
+        val prices = priceNodes.flatMap { price ->
+            price.shape("region_id", "role", "spec_region_ids")
+            val index = evidence.ref(price["region_id"])
+            val specs = evidence.refs(price["spec_region_ids"], 4, allowEmpty = true)
+            if (!priceKeys.add(index to specs)) invalid()
+            val role = price["role"].enum(priceRoles)
+            MenuPairing.evidencePrices(index, evidence.raw(index)).ifEmpty { invalid() }.map { parsed ->
+                if (role == "weight" && parsed.role != "weight") invalid()
+                val spec = specs.takeIf { it.isNotEmpty() }?.let(evidence::names) ?: parsed.spec
+                parsed.copy(role = if (parsed.role == "sale") role else parsed.role, spec = spec?.take(120),
+                    reason = "SEMANTIC_EVIDENCE", specRegions = specs)
+            }
+        }
+        val relations = mutableListOf<PairedRelation>()
+        val components = node["combo_components"].array(30).map { part ->
+            part.shape("name_region_ids", "quantity_region_id", "extra_region_id", "replaces_region_id")
+            val partNames = evidence.refs(part["name_region_ids"], 4)
+            val quantity = evidence.optional(part["quantity_region_id"])
+            val extra = evidence.optional(part["extra_region_id"])
+            val replacement = evidence.optional(part["replaces_region_id"])
+            val qty = quantity?.let { evidencedQuantity(evidence.raw(it)) }
+            val add = extra?.let { evidencedExtra(it, evidence) }
+            relations += PairedRelation(if (replacement == null) "combo_component" else "combo_replacement",
+                partNames.first(), evidence.label(partNames, quantity, extra, replacement),
+                partNames + listOfNotNull(quantity, extra, replacement),
+                mapOf("quantity" to qty?.toPlainString(), "extraMinor" to add,
+                    "replaces" to replacement?.let(evidence::raw)))
+            // Existing review requires the merchant to select the central product and SKU if applicable.
+            ReviewComboItem(productId = null, quantity = qty, extraMinor = add)
+        }
+        val optionDrafts = node["option_groups"].array(10).mapNotNull { group ->
+            group.shape("name_region_ids", "selection_region_ids", "options")
+            val groupNames = evidence.refs(group["name_region_ids"], 4)
+            val selection = evidence.refs(group["selection_region_ids"], 4, allowEmpty = true)
+            val rules = selection.joinToString(" ", transform = evidence::raw)
+            val limits = selectionLimits(rules)
+            relations += PairedRelation("option_group", groupNames.first(), evidence.label(groupNames + selection),
+                groupNames + selection, mapOf("required" to limits.required, "minSelect" to limits.min, "maxSelect" to limits.max))
+            val options = group["options"].array(30).map { option ->
+                option.shape("name_region_ids", "extra_region_id")
+                val optionNames = evidence.refs(option["name_region_ids"], 4)
+                val extra = evidence.optional(option["extra_region_id"])
+                val amount = extra?.let { evidencedExtra(it, evidence) }
+                relations += PairedRelation("option", optionNames.first(), evidence.label(optionNames, extra),
+                    optionNames + listOfNotNull(extra), mapOf("extraMinor" to amount))
+                ReviewOption(evidence.names(optionNames).take(120), amount)
+            }
+            if (limits.min != null && limits.max != null && limits.min >= 0 &&
+                limits.max in maxOf(1, limits.min)..options.size && options.isNotEmpty()) {
+                ReviewOptionGroup(evidence.names(groupNames).take(120), limits.min, limits.max, options)
+            } else null
+        }
+        if (components.isNotEmpty() && hint != "combo") invalid()
+        val reasons = buildList {
+            add("SEMANTIC_EVIDENCE")
+            addAll(node["uncertainties"].array(6).map { "SEMANTIC_" + it.enum(uncertainties).uppercase(java.util.Locale.ROOT) })
+            if (prices.isEmpty()) add("NO_PRICE")
+            if (prices.size > 1) add("MULTIPLE_PRICES")
+            if (hint == "measured" && prices.none { it.role == "weight" }) add("SEMANTIC_UNIT_UNCLEAR")
+        }.distinct()
+        val effectiveHint = if (prices.any { it.role == "weight" } && hint != "combo") "measured" else hint
+        val paired = PairedDish(rawName, name, names, category?.let(evidence::raw), effectiveHint, reasons,
+            prices, category, relations)
+        return SemanticDish(paired, components, optionDrafts)
+    }
+
+    private fun evidencedExtra(index: Int, evidence: Evidence): Long? {
+        val text = evidence.raw(index)
+        if (explicitZero.containsMatchIn(text)) return 0
+        return MenuPairing.evidencePrices(index, text).singleOrNull()?.amount
+    }
+
+    private data class Limits(val required: Boolean?, val min: Int?, val max: Int?)
+
+    private fun selectionLimits(raw: String): Limits {
+        val text = Normalizer.normalize(raw, Normalizer.Form.NFKC)
+        val exact = exactCount.find(text)?.groupValues?.get(1)?.toInt()
+        val required = when {
+            "非必选" in text || "可选" in text -> false
+            "必选" in text || exact != null -> true
+            else -> null
+        }
+        val min = minimum.find(text)?.groupValues?.get(1)?.toInt() ?: exact ?: 0.takeIf { required == false }
+        val max = maximum.find(text)?.groupValues?.get(1)?.toInt() ?: exact
+        return Limits(required, min, max)
+    }
+
+    private fun evidencedQuantity(raw: String): BigDecimal? =
+        portion.find(raw)?.groupValues?.drop(1)?.firstOrNull(String::isNotEmpty)?.toBigDecimalOrNull()
+            ?.takeIf { it.signum() > 0 }
+
+    private class Evidence(private val regions: List<SemanticRegion>, private val allowed: Set<UUID>) {
+        private val positions = regions.mapIndexed { i, r -> r.id.toString() to i }.toMap()
+        val used = mutableSetOf<Int>()
+        fun index(node: JsonNode): Int {
+            val index = positions[node.textValue()] ?: throw SemanticInvalid("SEMANTIC_REGION_UNKNOWN")
+            if (regions[index].id !in allowed) throw SemanticInvalid("SEMANTIC_REGION_UNKNOWN")
+            return index
+        }
+        fun ref(node: JsonNode) = index(node).also { used.add(it) }
+        fun optional(node: JsonNode) = if (node.isNull) null else ref(node)
+        fun refs(node: JsonNode, limit: Int, allowEmpty: Boolean = false) =
+            node.array(limit).map(::ref).also {
+                if ((!allowEmpty && it.isEmpty()) || it.distinct().size != it.size) invalid()
+            }
+        fun raw(index: Int) = regions[index].ocr.text
+        fun names(ids: List<Int>) = ids.joinToString(" ") { MenuPairing.evidenceName(raw(it)) }.trim().takeIf(String::isNotBlank)
+            ?: invalid()
+        fun label(ids: List<Int>, vararg other: Int?) = (ids + other.filterNotNull()).distinct().joinToString(" · ", transform = ::raw)
+    }
+
+    private companion object {
+        val portion = Regex("""(?:[×xX]\s*(\d{1,8}(?:\.\d{1,6})?)|(\d{1,8}(?:\.\d{1,6})?)\s*(?:份|个|只|碗|人|串|例))""")
+        val explicitZero = Regex("""不加价|免费|无加价""")
+        val exactCount = Regex("""(?<!非)必选\s*(\d{1,2})\s*(?:项|种)""")
+        val minimum = Regex("""(?:至少|最少)\s*(\d{1,2})""")
+        val maximum = Regex("""(?:最多|限选)\s*(\d{1,2})""")
+
+        fun JsonNode.shape(vararg fields: String): JsonNode = also {
+            if (!isObject || fieldNames().asSequence().toSet() != fields.toSet()) invalid()
+        }
+        fun JsonNode.array(max: Int): List<JsonNode> = if (isArray && size() <= max) toList() else invalid()
+        fun JsonNode.enum(allowed: Set<String>) = textValue()?.takeIf { it in allowed } ?: invalid()
+        fun invalid(): Nothing = throw SemanticInvalid("SEMANTIC_CONTRACT_INVALID")
+    }
+}

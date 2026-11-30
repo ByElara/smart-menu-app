@@ -93,6 +93,10 @@ internal fun RecognitionScreen(vm: RecognitionViewModel, ui: RecognitionUi,
                 .testTag("fixture-mode"), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
             if (job?.providerName == "paddleocr-local") Text("本地 PaddleOCR · CPU", Modifier.fillMaxWidth().padding(12.dp)
                 .testTag("local-paddle-ocr"), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+            job?.pages.orEmpty().mapNotNull(::semanticSource).distinct().forEach { (tag, label) ->
+                Text(label, Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp).testTag(tag),
+                    style = MaterialTheme.typography.bodySmall)
+            }
             ui.error?.let { Text(it, Modifier.padding(12.dp).testTag("recognition-error"), color = MaterialTheme.colorScheme.error) }
             ui.feedback?.let { Text(it, Modifier.padding(12.dp).testTag("recognition-feedback")) }
             when {
@@ -132,6 +136,9 @@ internal fun RecognitionScreen(vm: RecognitionViewModel, ui: RecognitionUi,
                                 })
                                 if ("POSSIBLE_WRAP" in row.reasons || "AMBIGUOUS_SPLIT" in row.reasons) {
                                     Text("请核对折行或同排菜品归属。")
+                                }
+                                if (row.reasons.any { it.startsWith("SEMANTIC_") && it != "SEMANTIC_EVIDENCE" }) {
+                                    Text("语义结果有待复核字段，请对照原图。")
                                 }
                                 Row {
                                     TextButton(onClick = { source = row }) { Text("查看原图") }
@@ -195,6 +202,16 @@ internal fun RecognitionScreen(vm: RecognitionViewModel, ui: RecognitionUi,
             },
             confirmButton = { TextButton(onClick = { source = null }) { Text("关闭") } })
     }
+}
+
+private fun semanticSource(page: RecognitionPage): Pair<String, String>? = when (page.semanticStatus) {
+    "succeeded" -> if (page.semanticProvider == "fixture") "semantic-fixture" to "语义测试夹具 · 未调用 Qwen"
+        else "semantic-qwen" to "PaddleOCR + Qwen3.7-Flash"
+    "disabled" -> "semantic-disabled" to "Qwen 未启用 · 使用本地规则"
+    "withheld" -> "semantic-withheld" to "该页文本未授权外发 · 使用本地规则"
+    "fallback" -> "semantic-fallback" to if (page.semanticProvider == "fixture") "语义测试夹具失败，已使用本地规则"
+        else "Qwen 调用失败，已使用本地规则"
+    else -> null
 }
 
 @Composable
@@ -286,7 +303,8 @@ private fun Editor(vm: RecognitionViewModel, item: ReviewItem, form: ReviewForm,
                                 if (old.mode == "fixed") old.copy(amount = yuanValue(price.amount), unit = price.unit ?: old.unit,
                                     candidateId = price.id)
                                 else if (old.skus.none { it.candidateId == price.id }) old.copy(skus = old.skus + ReviewSkuForm(
-                                    price.spec.orEmpty(), price.unit ?: "份", yuanValue(price.amount), price.id))
+                                    price.spec.orEmpty(), price.unit ?: if ("SEMANTIC_EVIDENCE" in item.reasons) "" else "份",
+                                    yuanValue(price.amount), price.id))
                                 else old
                             }
                         }, enabled = !busy && form.skus.none { it.candidateId == price.id },
@@ -436,6 +454,7 @@ private fun roleLabel(role: String) = when (role) {
     "weight" -> "称重参考"; "promotion" -> "优惠价"; "original" -> "原价"; "add_on" -> "附加价"; else -> "售价候选"
 }
 private fun reasonLabel(reason: String) = when (reason) {
+    "SEMANTIC_EVIDENCE" -> "语义配对候选，金额按原文解析"
     "SPEC_ROW" -> "同栏规格行"; "BELOW_SAME_COLUMN" -> "同栏下方价格，待核对"
     "AMBIGUOUS_SAME_ROW" -> "同排多个菜价，归属待核对"; else -> "同排价格候选"
 }

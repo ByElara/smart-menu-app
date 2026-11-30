@@ -449,7 +449,7 @@ internal class MenuIntegrationTest @Autowired constructor(
     fun `flyway V8 relationship metadata matches existing entity definitions`() {
         val versions = db.queryForList("SELECT version FROM flyway_schema_history WHERE success ORDER BY installed_rank",
             String::class.java)
-        assertEquals((1..9).map(Int::toString), versions)
+        assertEquals((1..10).map(Int::toString), versions)
         fun metadata(table: String) = db.queryForList("""
             SELECT column_name,data_type,is_nullable,column_default
             FROM information_schema.columns
@@ -733,6 +733,96 @@ internal class MenuIntegrationTest @Autowired constructor(
             expectedVersion = saved["product"]["version"].asLong(), structure = SalesStructureInput()))
         assertTrue(deleted["option_groups"].isEmpty)
         assertTrue(deleted["sales_draft"].isNull)
+    }
+
+
+    @Test
+    fun semanticEvidencePrecedesPairingAndRecordsUsageWithoutWritingProducts() {
+        val (work, _) = semanticPageWork(160)
+        val reply = OcrReply("semantic-ocr", """{"fixture":"semantic"}""", listOf(
+            word("语义测试排骨", .04,.14), word("38元/份", .65,.14),
+            word("未定价语义菜", .04,.32), word("酸菜鱼", .04,.55), word("32元/斤", .65,.55),
+            word("未归属标题", .04,.70),
+        ))
+        val page = requireNotNull(recognition.prepareSemantic(work, reply, SemanticRoute("fixture", QWEN_MENU_MODEL)))
+        val regionIds = page.regions.map { it.id.toString() }
+        assertEquals(6, db.queryForObject("SELECT count(*) FROM recognition_region WHERE page_id=?", Int::class.java, work.page))
+        assertEquals("""{"fixture":"semantic"}""", db.queryForObject(
+            "SELECT raw_payload FROM recognition_ocr_attempt WHERE id=?", String::class.java, work.claim))
+        assertEquals(0, recognitionCall("GET", "/${work.task}/review")["items"].size())
+        fun item(n: Int, hint: String, p: Int? = null) = mapOf(
+            "name_region_ids" to listOf(regionIds[n]), "category_region_id" to null,
+            "sales_hint" to hint, "price_candidates" to listOfNotNull(p?.let {
+                mapOf("region_id" to regionIds[it], "role" to if (hint == "measured") "weight" else "sale",
+                    "spec_region_ids" to emptyList<String>())
+            }), "combo_components" to emptyList<String>(), "option_groups" to emptyList<String>(),
+            "uncertainties" to emptyList<String>(),
+        )
+        val wire = json.writeValueAsString(mapOf("contract_version" to SEMANTIC_CONTRACT,
+            "items" to listOf(item(0,"fixed",1),item(2,"fixed"),item(3,"measured",4)),
+            "unassigned_region_ids" to listOf(regionIds[5])))
+        val validated = SemanticContract(json).validate(wire, page, page.regions.map { it.id }.toSet())
+        val result = SemanticResult("succeeded", SemanticCall(wire, "synthetic-request", 320, 160), 23, validated)
+        recognition.finishSemantic(work, page, result)
+        recognition.finishSemantic(work, page, result)
+        val review = recognitionCall("GET", "/${work.task}/review")
+        assertEquals("fixture", review["pages"].single()["semantic_provider"].asText())
+        assertEquals("succeeded", review["pages"].single()["semantic_status"].asText())
+        val items = review["items"].toList()
+        assertEquals(3, items.size)
+        assertEquals(3800L, items[0]["candidates"].single()["amount_minor"].asLong())
+        assertTrue(items[1]["candidates"].isEmpty)
+        assertTrue(items[1]["edit"]["amount"].isNull)
+        assertEquals("weight", items[2]["candidates"].single()["price_role"].asText())
+        assertTrue(items[2]["edit"]["amount"].isNull)
+        val audit = db.queryForMap("SELECT * FROM recognition_semantic_attempt WHERE page_id=?", work.page)
+        assertEquals(320, audit["input_tokens"])
+        assertEquals(160, audit["output_tokens"])
+        assertEquals("synthetic-request", audit["request_id"])
+        assertTrue(audit["summary"].toString().contains(regionIds[5]))
+        assertEquals(0, db.queryForObject("SELECT count(*) FROM product WHERE recognition_task_id=?", Int::class.java, work.task))
+        recognitionCall("GET", "/${work.task}/review", status = 404, bearer = otherToken)
+        recognitionCall("GET", "/${work.task}/review", status = 404, bearer = secondToken)
+        val first = items[0]
+        val change = ReviewEdit("人工修改的语义测试排骨", mode = "fixed", unit = "份", amount = 3900)
+        recognitionCall("PUT", "/${work.task}/review/${first.uid("id")}", ReviewAction(1,"save",change))
+        recognitionCall("PUT", "/${work.task}/review/${first.uid("id")}", ReviewAction(2,"confirm",change))
+        val saved = recognitionCall("POST", "/${work.task}/save", ReviewBatch(listOf(ReviewSelection(first.uid("id"),3))))
+        val central = call("GET", "/products/${saved["productIds"].single().asText()}")
+        assertEquals(3900L, central["reference_prices"].single()["amount_minor"].asLong())
+        assertEquals("人工修改的语义测试排骨", central["product"]["name"].asText())
+    }
+
+    @Test
+    fun interruptedSemanticWorkKeepsEvidenceAndFallsBackOnce() {
+        val (work, provider) = semanticPageWork(161)
+        val input = OcrReply(null, "{}", listOf(word("测试回退菜名", .05,.2), word("12元/份", .60,.2)))
+        val page = requireNotNull(recognition.prepareSemantic(work, input, SemanticRoute("qwen", QWEN_MENU_MODEL)))
+        db.update("UPDATE recognition_page SET lease_until=now()-interval '1 second' WHERE id=?", work.page)
+        val resumed = requireNotNull(recognition.claim(provider))
+        assertNotEquals(work.claim, resumed.claim)
+        val stored = requireNotNull(recognition.interruptedSemantic(resumed))
+        assertEquals(page.regions.map { it.id }, stored.regions.map { it.id })
+        recognition.finishSemantic(work, page, SemanticResult("fallback"))
+        recognition.finishSemantic(resumed, stored, SemanticResult("fallback", SemanticCall(error = "SEMANTIC_INTERRUPTED")))
+        val result = recognitionCall("GET", "/${work.task}/review")
+        assertEquals("fallback", result["pages"].single()["semantic_status"].asText())
+        assertEquals("SEMANTIC_INTERRUPTED", result["pages"].single()["semantic_error"].asText())
+        assertEquals(1200L, result["items"].single()["candidates"].single()["amount_minor"].asLong())
+        assertEquals(1, db.queryForObject("SELECT count(*) FROM recognition_semantic_attempt WHERE page_id=?", Int::class.java, work.page))
+        assertEquals(1, db.queryForObject("SELECT count(*) FROM recognition_ocr_attempt WHERE page_id=?", Int::class.java, work.page))
+    }
+
+    private fun semanticPageWork(seed: Int): Pair<RecognitionPageWork, OcrIdentity> {
+        val session = UUID.randomUUID()
+        val (image, bytes) = photo(seed)
+        importCall("PUT", "/$session", ImportManifest(listOf(image)))
+        putPhoto(session, image, bytes)
+        val task = recognitionCall("PUT", "/imports/$session")["task"].uid("id")
+        val provider = OcrIdentity("semantic-local-$seed", "1", "fixture")
+        db.update("UPDATE recognition_task SET status='queued',provider_name=?,engine_version=?,provider_kind=? WHERE id=?",
+            provider.name, provider.version, provider.kind, task)
+        return requireNotNull(recognition.claim(provider)) to provider
     }
 
     private fun root(case: Int) = cases.first { it["id"].asInt() == case }["root_id"].asText()

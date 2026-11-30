@@ -5,6 +5,7 @@ import java.text.Normalizer
 internal data class PairedPrice(
     val region: Int, val text: String, val amount: Long?, val unit: String?,
     val role: String, val spec: String?, val reason: String,
+    val specRegions: List<Int> = emptyList(),
 )
 
 internal data class PairedDish(
@@ -13,7 +14,10 @@ internal data class PairedDish(
     val categoryRegion: Int? = null, val relations: List<PairedRelation> = emptyList(),
 )
 
-internal data class PairedRelation(val kind: String, val region: Int, val text: String)
+internal data class PairedRelation(
+    val kind: String, val region: Int, val text: String,
+    val evidence: List<Int> = emptyList(), val details: Map<String, Any?> = emptyMap(),
+)
 
 internal object MenuPairing {
     private data class Word(val index: Int, val raw: String, val text: String,
@@ -187,6 +191,11 @@ internal object MenuPairing {
             ?.takeIf { source -> normalize(source) == it.value.trim() }?.trim() ?: word.raw
         PairedPrice(word.index, raw, amount, unit, role, it.groups[3]?.value, "SAME_ROW")
     }
+
+    fun evidenceName(text: String) = cleanedName(normalize(text))
+
+    fun evidencePrices(index: Int, text: String) =
+        prices(Word(index, text, normalize(text), 0.0, 0.0, 0.0, 0.0), text)
 
     private fun normalize(text: String) = Normalizer.normalize(text, Normalizer.Form.NFKC).trim()
 }

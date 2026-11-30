@@ -1,6 +1,9 @@
 package com.menuapp.android.recognition
 
-internal data class RecognitionPage(val number: Int, val state: String, val retryable: Boolean, val error: String?)
+internal data class RecognitionPage(
+    val number: Int, val state: String, val retryable: Boolean, val error: String?,
+    val semanticProvider: String? = null, val semanticStatus: String? = null,
+)
 internal data class RecognitionJob(
     val id: String, val status: String, val providerKind: String?, val pages: List<RecognitionPage>,
     val providerName: String? = null,

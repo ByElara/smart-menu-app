@@ -2,9 +2,9 @@
 
 ## 决策
 
-2026-11-30 确认下一阶段首选阿里云百炼 Qwen3.7-Flash，固定快照为 `qwen3.7-flash-2026-07-15`。中文菜单需要同时解析菜名、单位、规格、套餐和表格关系。该型号的纯文本提取能力、官方 JSON Schema 支持和短请求定价适合先做对照试验。中文菜单的准确率必须从本项目的授权样本测得。本轮只归档决策。
+2026-11-30 确认首选阿里云百炼 Qwen3.7-Flash，固定快照为 `qwen3.7-flash-2026-07-15`。中文菜单需要同时解析菜名、单位、规格、套餐和表格关系。该型号的纯文本提取能力、结构化输出支持和短请求定价适合先做对照试验。真实菜单准确率待使用获准样本评估。当前工程接入与验证状态见[验收报告](../engineering/18-qwen-semantic-integration-v0.1.md)。
 
-后续由 Spring Boot 通过百炼 OpenAI 兼容 Chat Completions 接口调用。模型和区域端点由服务端配置，API Key 只从服务端环境变量读取。先使用非流式请求和严格 JSON Schema，固定模型快照和契约版本，记录 token 用量及模型返回标识。上线前按照实际工作空间的地域核验兼容接口 URL、非思考模式参数及快照权限。[固定模型说明](https://help.aliyun.com/zh/model-studio/qwen3-7-flash) · [结构化输出](https://www.alibabacloud.com/help/en/model-studio/qwen-structured-output) · [API Key 和区域](https://www.alibabacloud.com/help/en/model-studio/get-api-key)
+Spring Boot 使用百炼 OpenAI 兼容 Chat Completions 接口。项目 V0.1 固定非流式 JSON Object，提示词明确要求 JSON，后端按内部契约严格校验，记录 token 用量和响应 ID。JSON Object 约束返回为 JSON，字段结构和语义由本项目校验。JSON Schema 可额外要求供应商按指定结构输出。2026-11-30 复核时官方当前列表已将 Qwen3.7-Flash 系列同时列在两种模式中，本项目保持 JSON Object，指定工作空间兼容性仍待实测。模型、工作空间地域端点和密钥均由服务端配置。[固定模型说明](https://help.aliyun.com/zh/model-studio/qwen3-7-flash) · [结构化输出](https://help.aliyun.com/zh/model-studio/qwen-structured-output) · [API Key 和区域](https://help.aliyun.com/zh/model-studio/get-api-key)
 
 ## 价格及候选比较
 
@@ -12,7 +12,7 @@
 
 | 方案 | 公开能力及价格 | 本项目取舍 |
 |---|---|---|
-| Qwen3.7-Flash 固定快照 | 百炼明确列入 JSON Schema 支持列表。短请求全球价 ¥0.20/¥0.80。 [百炼价格](https://help.aliyun.com/zh/model-studio/model-pricing) · [结构化输出](https://www.alibabacloud.com/help/en/model-studio/qwen-structured-output) | 首选对照试验，固定版本，先测中文菜单关系解析 |
+| Qwen3.7-Flash 固定快照 | 项目采用 JSON Object。短请求全球价 ¥0.20/¥0.80。 [百炼价格](https://help.aliyun.com/zh/model-studio/model-pricing) · [结构化输出](https://help.aliyun.com/zh/model-studio/qwen-structured-output) | 首选对照试验，固定版本，先测中文菜单关系解析 |
 | DeepSeek V4.1 Flash | DeepSeek 原生 JSON Output 提供 JSON Object。原生实时价格空闲 ¥1/¥4，高峰 ¥2/¥8。百炼北京兼容入口另列 JSON Schema 支持。 [DeepSeek JSON 输出](https://api-docs.deepseek.com/guides/json_mode/) · [DeepSeek 价格](https://api-docs.deepseek.com/zh-cn/quick_start/pricing/) · [百炼结构化支持](https://help.aliyun.com/zh/model-studio/qwen-structured-output) | 文本备选，验证原生 JSON 输出后仍需业务 Schema 校验 |
 | 豆包 Seed 2.0 Lite | 方舟常规在线短请求文本价 ¥0.60/¥3.60，快照列明支持 JSON Schema。 [方舟模型列表](https://docs.volcengine.com/docs/ark/model-list?lang=zh) · [方舟模型价格](https://docs.volcengine.com/docs/ark/model-pricing?lang=zh) | 中文备选，比较候选完整性与单张耗时 |
 | 智谱 GLM-5.3-Flash | 智谱公报价 ¥0.80/¥2.80，模型支持结构化输出，具体 JSON Schema 约束按所选接入渠道复核。 [智谱 API 定价](https://docs.bigmodel.cn/cn/guide/start/pricing) · [模型说明](https://help.aliyun.com/zh/model-studio/glm-5-3-flash-by-zhipu) | 候选备选，多模态能力在本项目文本契约中无需使用 |

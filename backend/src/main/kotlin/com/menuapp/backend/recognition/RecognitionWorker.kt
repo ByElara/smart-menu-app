@@ -4,6 +4,7 @@ import com.menuapp.backend.imageimport.ImportObjectStore
 import jakarta.annotation.PreDestroy
 import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.ObjectProvider
+import org.springframework.beans.factory.annotation.Value
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
 import org.springframework.context.annotation.Configuration
 import org.springframework.context.annotation.Profile
@@ -21,11 +22,12 @@ import java.util.concurrent.TimeoutException
 @Profile("local-menu & !prod & !production")
 @ConditionalOnProperty(name = ["menu.recognition.enabled", "menu.import.enabled", "menu.database.enabled"], havingValue = "true")
 internal class RecognitionWorker(private val providers: ObjectProvider<OcrProvider>,
-    private val tasks: RecognitionTasks, private val objects: ImportObjectStore) {
+    private val tasks: RecognitionTasks, private val objects: ImportObjectStore, private val semantic: RecognitionSemantic,
+    @Value("\${MENU_OCR_TIMEOUT_SECONDS:30}") ocrTimeoutSeconds: Long) {
     private val logger = LoggerFactory.getLogger(javaClass)
     private val pool = Executors.newSingleThreadExecutor { action -> Thread(action, "menu-ocr").apply { isDaemon = true } }
     private val capacity = Semaphore(1)
-    private val deadline = Duration.ofSeconds(30)
+    private val deadline = Duration.ofSeconds(ocrTimeoutSeconds.coerceIn(10, 75))
 
     @Scheduled(fixedDelay = 750)
     fun runOnce() {
@@ -39,6 +41,18 @@ internal class RecognitionWorker(private val providers: ObjectProvider<OcrProvid
         }
         if (work == null) {
             capacity.release()
+            return
+        }
+        val interrupted = try {
+            tasks.interruptedSemantic(work)
+        } catch (_: Exception) {
+            capacity.release()
+            logger.warn("Could not check saved semantic work for page {}", work.page)
+            return
+        }
+        if (interrupted != null) {
+            capacity.release()
+            finishSemantic(work, interrupted, SemanticResult("fallback", SemanticCall(error = "SEMANTIC_INTERRUPTED")))
             return
         }
         var output: OcrReply? = null
@@ -64,7 +78,18 @@ internal class RecognitionWorker(private val providers: ObjectProvider<OcrProvid
             return
         }
         try {
-            tasks.complete(work, output, failure)
+            if (output == null || failure != null) {
+                tasks.complete(work, output, failure)
+                return
+            }
+            val route = semantic.route(work, provider.identity)
+            val page = tasks.prepareSemantic(work, output, route) ?: return
+            val result = try {
+                semantic.run(work, page, route)
+            } catch (_: Exception) {
+                SemanticResult("fallback", SemanticCall(error = "SEMANTIC_PROCESSING_ERROR"))
+            }
+            finishSemantic(work, page, result)
         } catch (_: Exception) {
             logger.warn("Recognition page result could not be finalized for {}", work.page)
             try {
@@ -72,6 +97,15 @@ internal class RecognitionWorker(private val providers: ObjectProvider<OcrProvid
             } catch (_: Exception) {
                 logger.warn("Recognition page lease will expire for {}", work.page)
             }
+        }
+    }
+
+    private fun finishSemantic(work: RecognitionPageWork, page: SemanticPage, result: SemanticResult) {
+        try {
+            tasks.finishSemantic(work, page, result)
+        } catch (_: Exception) {
+            // An expired lease will reuse the persisted OCR regions and run rules without issuing another paid request.
+            logger.warn("Semantic candidates could not be finalized for page {}", work.page)
         }
     }
 
