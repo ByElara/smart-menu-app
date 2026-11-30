@@ -73,7 +73,7 @@ private class LocalRecognitionApi(private val token: String) : RecognitionApi {
         val task = data.getJSONObject("task")
         return RecognitionJob(task.getString("id"), task.getString("status"), task.text("provider_kind"), data.rows("pages").map {
             RecognitionPage(it.getInt("page_no"), it.getString("status"), it.optBoolean("retryable"), it.text("error_code"))
-        })
+        }, task.text("provider_name"))
     }
 
     private fun reviewData(data: JSONObject) = RecognitionReview(job(data), data.rows("items").map { row ->

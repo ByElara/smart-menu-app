@@ -3,6 +3,7 @@ package com.menuapp.android.recognition
 internal data class RecognitionPage(val number: Int, val state: String, val retryable: Boolean, val error: String?)
 internal data class RecognitionJob(
     val id: String, val status: String, val providerKind: String?, val pages: List<RecognitionPage>,
+    val providerName: String? = null,
 ) {
     val waiting get() = status == "waiting_provider"
     val running get() = status in setOf("queued","processing")

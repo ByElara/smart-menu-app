@@ -18,7 +18,7 @@ internal data class PairedRelation(val kind: String, val region: Int, val text: 
 internal object MenuPairing {
     private data class Word(val index: Int, val raw: String, val text: String,
         val x: Double, val y: Double, val right: Double, val height: Double)
-    private val money = Regex("""(?<![0-9.])(?:[¥￥]\s*)?([0-9]{1,10}(?:\.[0-9]{1,2})?)\s*(?:元)?(?:\s*(?:[/／]|每)\s*(公斤|千克|100克|100g|kg|500g|斤|克|份|碗|例|个|人|锅|串|只))?(?:\s*[/／]\s*(小份|大份|中份|小|中|大))?""", RegexOption.IGNORE_CASE)
+    private val money = Regex("""(?<![0-9.])(?:[¥￥]\s*)?([0-9]{1,10}(?:\.[0-9]{1,2})?)\s*(?:元)?(?:\s*(?:[/／]|每)\s*(公斤|千克|100克|100g|kg|500g|斤|克|份|碗|例|个|人|锅|串|只|套))?(?:\s*[/／]\s*(小份|大份|中份|小|中|大))?""", RegexOption.IGNORE_CASE)
     private val weight = setOf("斤", "kg", "公斤", "千克", "克", "100克", "100g", "500g")
     private val spec = Regex("""^(小份|大份|中份|小碗|大碗|中碗|单人份|双人份)$""")
     private val category = Regex("""^(热菜|凉菜|小吃|小食|主食|汤类|饮品|套餐|饮料|招牌菜|.{1,12}(?:系列|分类))[:：]?$""")

@@ -1,5 +1,6 @@
 package com.menuapp.backend.recognition
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties
 import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.ObjectMapper
 import org.springframework.beans.factory.annotation.Value
@@ -19,8 +20,9 @@ internal data class OcrRequest(
     val image: OcrImage,
 )
 internal data class OcrPoint(val x: Double, val y: Double)
+@JsonIgnoreProperties(ignoreUnknown = true)
 internal data class OcrRegion(val text: String, val polygon: List<OcrPoint>, val confidence: Double? = null,
-    val readingOrder: Int? = null)
+    val readingOrder: Int? = null, val previewPolygon: List<OcrPoint>? = null)
 internal data class OcrReply(val requestId: String?, val rawPayload: String, val regions: List<OcrRegion>,
     val layout: JsonNode? = null)
 internal class OcrFailure(val code: String, val retryable: Boolean, val requestId: String? = null,
