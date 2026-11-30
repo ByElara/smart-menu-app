@@ -78,11 +78,14 @@ internal class RecognitionWorker(private val providers: ObjectProvider<OcrProvid
     private fun validate(reply: OcrReply) {
         if (reply.rawPayload.length > 2_000_000 || (reply.layout?.toString()?.length ?: 0) > 500_000 ||
             reply.regions.size > 2000 || reply.regions.any { region -> region.text.length > 2000 ||
-                region.polygon.size !in 3..64 || region.polygon.any { point -> point.x !in 0.0..1.0 || point.y !in 0.0..1.0 } ||
+                !validPolygon(region.polygon) || region.previewPolygon?.let { !validPolygon(it) } == true ||
                 region.confidence?.let { it !in 0.0..1.0 } == true }) {
             throw OcrFailure("OCR_RESPONSE_LIMIT_OR_GEOMETRY", false, reply.requestId, reply.rawPayload)
         }
     }
+
+    private fun validPolygon(points: List<OcrPoint>) = points.size in 3..64 &&
+        points.all { it.x in 0.0..1.0 && it.y in 0.0..1.0 }
 
     @PreDestroy
     fun stop() { pool.shutdownNow() }

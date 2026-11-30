@@ -233,7 +233,10 @@ internal class RecognitionTasks(
                 "confidence" to region.confidence, "ord" to (region.readingOrder ?: index+1)))
             id
         }
-        MenuPairing.pair(reply.regions).forEach { dish ->
+        val uprightRegions = reply.regions.map { region ->
+            region.previewPolygon?.let { region.copy(polygon = it) } ?: region
+        }
+        MenuPairing.pair(uprightRegions).forEach { dish ->
             val id = UUID.randomUUID()
             val sourceIds = (dish.regions + listOfNotNull(dish.categoryRegion) + dish.relations.map { it.region }).distinct()
                 .map { ids[it] }

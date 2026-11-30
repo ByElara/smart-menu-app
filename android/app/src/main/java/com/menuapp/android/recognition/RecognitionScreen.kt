@@ -91,6 +91,8 @@ internal fun RecognitionScreen(vm: RecognitionViewModel, ui: RecognitionUi,
             if (ui.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
             if (job?.providerKind == "fixture") Text("本地测试夹具 · 人工标注输入", Modifier.fillMaxWidth().padding(12.dp)
                 .testTag("fixture-mode"), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+            if (job?.providerName == "paddleocr-local") Text("本地 PaddleOCR · CPU", Modifier.fillMaxWidth().padding(12.dp)
+                .testTag("local-paddle-ocr"), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
             ui.error?.let { Text(it, Modifier.padding(12.dp).testTag("recognition-error"), color = MaterialTheme.colorScheme.error) }
             ui.feedback?.let { Text(it, Modifier.padding(12.dp).testTag("recognition-feedback")) }
             when {
@@ -210,7 +212,7 @@ private fun JobScreen(vm: RecognitionViewModel, job: RecognitionJob?, busy: Bool
                     "canceled" -> "识别已取消"
                     else -> "查询识别任务"
                 }, Modifier.testTag("recognition-status"), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge)
-                if (job?.waiting == true) Text("原图已保存，等待获批的识别服务。")
+                if (job?.waiting == true) Text("原图已保存，等待配置识别服务。")
                 if (job?.hasResults == true) Button(onClick = vm::showReview, enabled = !busy,
                     modifier = Modifier.testTag("open-review")) { Text("查看校对结果") }
                 if (job?.canRetry == true && !job.running && job.status != "canceled") {
