@@ -62,3 +62,42 @@ python scripts/ocr/generate_fixtures.py
 |---|---|
 | `smart-menu-ocr-v0.1-archive-debug.apk` | `dbba02b7c06ad3223c1f731709e6349ceb56dbed0258bd911a50e42d40fc2ae5` |
 | `smart-menu-ocr-v0.1-evidence.zip` | `3f78ed6dd417cc6a0567b98b73b3896fe9c5827a52d6c94b2635b8447c813653` |
+
+## PR #6 阶段验收修正
+
+修正从 `14e909a184228d2e5e6d8a4cb78b1d890dc41760` 继续提交至 [PR #6](https://github.com/ByElara/smart-menu-app/pull/6)。Flyway V8 的 `combo`、`combo_item`、`option_group` 和 `option_item` 补齐 `created_at`、`updated_at` 和 `version`。前两列均为 `timestamptz NOT NULL DEFAULT now()`。版本为 `bigint NOT NULL DEFAULT 1 CHECK (version > 0)`，与 V2 的 `product` 一致。
+
+### 复验结果
+
+- PostgreSQL 17.12 的独立测试库在启动前确认有 0 张业务表。Flyway V1–V8 八条记录全部成功。数据库查到四张表共 12 个新增字段，字段类型、默认值和非空约束与现有实体一致。
+- 后端重新运行 `test bootJar`，共 21 项通过，0 失败、0 错误、0 跳过。其中 16 项连接真实 PostgreSQL。通过识别校对 API 写入 1 个套餐、1 项组成、1 个自选组及 2 个选项，读回时所有新行版本为 1，创建和更新时间相同。
+- 菜单修订快照逐项比对菜品、套餐、组成、自选组及加料内容。重放相同确认入库请求后，回执、中央菜品详情和当前菜单修订均一致。
+- Android 重新执行 `:app:assembleDebug :app:assembleRelease :app:lintRelease --rerun-tasks`。两种构建成功。Release Lint 为 0 错误、10 警告，与基线逐条一致。模拟器实测记录沿用首次交付。
+
+本轮本地重建产物的 SHA-256 分别为 Debug `c3e9c4c5b95cb03cbdca3dbcebb1f52e814245366cf281c70ab90a4f76998a9d` 和未签名 Release `98a4638b1229756ed9f211ebc8cac2fdb559f34eb3d1bca2c704903f7f81d87f`。完整测试及 Lint 日志保存在本地 `.deps/ocr-v01-review/`。
+
+### Release Lint 十项
+
+以 `main` 的 `864d952143c3c8676adf22025b07e9f5524f5925` 为基线，使用相同的 Android SDK API 36、Build Tools 35.0.0、Gradle 8.14.3 和 JDK 21.0.8 分别强制重跑 `:app:lintRelease`。按文件、行号、类型和原始消息进行匹配。
+
+| 文件与行号 | 警告类型 | 风险 | PR #6 引入 | 修复安排 |
+|---|---|---|---|---|
+| [ImportFiles.kt:6](../../android/app/src/main/java/com/menuapp/android/imageimport/ImportFiles.kt#L6) | `ExifInterface`，导入平台实现 | 中 | 否 | 图片兼容性专项改用 AndroidX，复测照片方向与坐标 |
+| [ImportFiles.kt:41](../../android/app/src/main/java/com/menuapp/android/imageimport/ImportFiles.kt#L41) | `ExifInterface`，从图片流读取方向 | 中 | 否 | 与导入语句一并处理，同一底层原因 |
+| [AndroidManifest.xml:5](../../android/app/src/main/AndroidManifest.xml#L5) | `DataExtractionRules`，Android 12+ 数据提取规则缺失 | 中 | 否 | 正式发布前明确并验证云备份与设备间迁移规则 |
+| [strings.xml:3](../../android/app/src/main/res/values/strings.xml#L3) | `UnusedResources`，`check_health` | 低 | 否 | Debug 健康页使用，本轮无需修复 |
+| [strings.xml:4](../../android/app/src/main/res/values/strings.xml#L4) | `UnusedResources`，`checking_health` | 低 | 否 | Debug 健康页使用，本轮无需修复 |
+| [strings.xml:5](../../android/app/src/main/res/values/strings.xml#L5) | `UnusedResources`，`health_unavailable` | 低 | 否 | Debug 健康页使用，本轮无需修复 |
+| [strings.xml:6](../../android/app/src/main/res/values/strings.xml#L6) | `UnusedResources`，`health_response` | 低 | 否 | Debug 健康页使用，本轮无需修复 |
+| [AndroidManifest.xml:4](../../android/app/src/main/AndroidManifest.xml#L4) | `MissingApplicationIcon`，应用图标缺失 | 低 | 否 | 正式发布前补齐应用图标 |
+| [ImportCamera.kt:52](../../android/app/src/main/java/com/menuapp/android/imageimport/ImportCamera.kt#L52) | `UseKtx`，偏好设置编辑 | 低 | 否 | 可选代码清理，本轮无需修复 |
+| [ImportCamera.kt:74](../../android/app/src/main/java/com/menuapp/android/imageimport/ImportCamera.kt#L74) | `UseKtx`，字符串转 URI | 低 | 否 | 可选代码清理，本轮无需修复 |
+
+清单已设置 `allowBackup=false`。Android 12 及以上的部分设备仍可能执行设备间迁移，正式发布前需验证商家数据在目标设备上的处理策略。[Android 官方备份文档](https://developer.android.com/identity/data/autobackup#EnablingAutoBackup)
+
+### 当前边界
+
+- 独立销售单位仍只记录在校对与审计数据中，中央菜单 Schema 继续沿用 V1.0。
+- 套餐替换编辑、真实 OCR Provider、生产身份及 Android Release 服务连接均待实现。
+- 真实菜单样本使用授权尚未批准。本轮的数据库和应用构建测试使用隔离本地条件。
+- 原有预发行标签及附件对应 `14e909a`。数据库只读核验显示，已执行旧 V8 的试验库校验和为 `-799385128`，修正后为 `-796326991`。旧库直接启动修正版会遇到 Flyway 校验和不一致；本轮使用新建空库完成验收，旧库升级待单独验证。

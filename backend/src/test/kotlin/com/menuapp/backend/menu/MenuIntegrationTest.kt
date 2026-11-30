@@ -28,6 +28,7 @@ import java.awt.image.BufferedImage
 import java.io.ByteArrayOutputStream
 import java.security.MessageDigest
 import java.time.Instant
+import java.time.OffsetDateTime
 import java.util.HexFormat
 import javax.imageio.ImageIO
 
@@ -444,6 +445,26 @@ internal class MenuIntegrationTest @Autowired constructor(
     }
 
     @Test
+    fun `flyway V8 relationship metadata matches existing entity definitions`() {
+        val versions = db.queryForList("SELECT version FROM flyway_schema_history WHERE success ORDER BY installed_rank",
+            String::class.java)
+        assertEquals((1..8).map(Int::toString), versions)
+        fun metadata(table: String) = db.queryForList("""
+            SELECT column_name,data_type,is_nullable,column_default
+            FROM information_schema.columns
+            WHERE table_schema='public' AND table_name=?
+              AND column_name IN ('created_at','updated_at','version')
+            ORDER BY column_name
+        """.trimIndent(), table)
+
+        val expected = metadata("product")
+        assertEquals(listOf("created_at", "updated_at", "version"), expected.map { it["column_name"] })
+        listOf("combo", "combo_item", "option_group", "option_item").forEach { table ->
+            assertEquals(expected, metadata(table), table)
+        }
+    }
+
+    @Test
     fun `expired page lease is reclaimed and stale results cannot duplicate OCR evidence or confirmed products`() {
         val session = UUID.randomUUID()
         val (image, bytes) = photo(80)
@@ -484,17 +505,42 @@ internal class MenuIntegrationTest @Autowired constructor(
         recognitionCall("PUT", "/$task/review/$detectedId", ReviewAction(1,"confirm",relationEdit))
         val selections = ReviewBatch(listOf(ReviewSelection(detectedId,2)))
         val receipt = recognitionCall("POST", "/$task/save", selections)
-        assertEquals(receipt, recognitionCall("POST", "/$task/save", selections))
         val product = receipt["productIds"].single().asText()
         val central = call("GET", "/products/$product")
-        assertEquals(component.toString(), central["combo"]["items"].single()["component_product_id"].asText())
-        assertEquals(setOf(200L,0L), central["option_groups"].single()["items"].map { it["extra_minor"].asLong() }.toSet())
+        val combo = central["combo"]
+        val part = combo["items"].single()
+        val group = central["option_groups"].single()
+        val options = group["items"].toList()
+        assertEquals(component.toString(), part["component_product_id"].asText())
+        assertEquals(0, part["quantity"].decimalValue().compareTo("2".toBigDecimal()))
+        assertEquals(0L, part["extra_minor"].asLong())
+        assertFalse(group["required"].asBoolean())
+        assertEquals(0, group["min_select"].asInt())
+        assertEquals(1, group["max_select"].asInt())
+        assertEquals(mapOf("煎蛋" to 200L, "不加" to 0L),
+            options.associate { it["name"].asText() to it["extra_minor"].asLong() })
         assertEquals(setOf("fixed","combo","options"), central["sale_rules"].map { it["kind"].asText() }.toSet())
-        val snapshot = repo.rows("""
-            SELECT snapshot FROM menu_revision WHERE id=(SELECT saved_revision_id FROM master_menu WHERE id=:id)
+        (listOf(combo, part, group) + options).forEach { row ->
+            assertEquals(1L, row["version"].longValue())
+            val created = OffsetDateTime.parse(row["created_at"].asText())
+            assertEquals(created, OffsetDateTime.parse(row["updated_at"].asText()))
+        }
+        fun savedRevision() = repo.rows("""
+            SELECT to_jsonb(r) FROM menu_revision r
+            WHERE r.id=(SELECT saved_revision_id FROM master_menu WHERE id=:id)
         """.trimIndent(), mapOf("id" to menu)).single()
-        assertTrue(snapshot["combos"].any { it["product_id"].asText() == product })
-        assertTrue(snapshot["option_groups"].any { it["product_id"].asText() == product })
+        val revision = savedRevision()
+        val snapshot = revision["snapshot"]
+        assertEquals(central["product"], snapshot["products"].single { it["id"].asText() == product })
+        assertEquals(combo.deepCopy<ObjectNode>().apply { remove("items") },
+            snapshot["combos"].single { it["product_id"].asText() == product })
+        assertEquals(part, snapshot["combo_items"].single { it["combo_id"] == combo["id"] })
+        assertEquals(group.deepCopy<ObjectNode>().apply { remove("items") },
+            snapshot["option_groups"].single { it["product_id"].asText() == product })
+        assertEquals(options.toSet(), snapshot["option_items"].filter { it["group_id"] == group["id"] }.toSet())
+        assertEquals(receipt, recognitionCall("POST", "/$task/save", selections))
+        assertEquals(central, call("GET", "/products/$product"))
+        assertEquals(revision, savedRevision())
 
         val manual = ManualReviewDraft(UUID.randomUUID(), 1)
         fun added() = recognitionCall("POST", "/$task/review/manual", manual)["items"].filter { it.uid("id") == manual.id }.single()

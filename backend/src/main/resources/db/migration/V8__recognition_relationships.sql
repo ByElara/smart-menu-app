@@ -5,6 +5,9 @@ ALTER TABLE recognition_review_item
 
 CREATE TABLE combo (
     id uuid PRIMARY KEY,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    updated_at timestamptz NOT NULL DEFAULT now(),
+    version bigint NOT NULL DEFAULT 1 CHECK (version > 0),
     merchant_id uuid NOT NULL,
     store_id uuid NOT NULL,
     menu_id uuid NOT NULL,
@@ -16,6 +19,9 @@ CREATE TABLE combo (
 
 CREATE TABLE combo_item (
     id uuid PRIMARY KEY,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    updated_at timestamptz NOT NULL DEFAULT now(),
+    version bigint NOT NULL DEFAULT 1 CHECK (version > 0),
     merchant_id uuid NOT NULL,
     store_id uuid NOT NULL,
     menu_id uuid NOT NULL,
@@ -40,6 +46,9 @@ CREATE TABLE combo_item (
 
 CREATE TABLE option_group (
     id uuid PRIMARY KEY,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    updated_at timestamptz NOT NULL DEFAULT now(),
+    version bigint NOT NULL DEFAULT 1 CHECK (version > 0),
     merchant_id uuid NOT NULL,
     store_id uuid NOT NULL,
     menu_id uuid NOT NULL,
@@ -56,6 +65,9 @@ CREATE TABLE option_group (
 
 CREATE TABLE option_item (
     id uuid PRIMARY KEY,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    updated_at timestamptz NOT NULL DEFAULT now(),
+    version bigint NOT NULL DEFAULT 1 CHECK (version > 0),
     merchant_id uuid NOT NULL,
     store_id uuid NOT NULL,
     group_id uuid NOT NULL,
