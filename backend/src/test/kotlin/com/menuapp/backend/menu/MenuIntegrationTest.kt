@@ -436,9 +436,12 @@ internal class MenuIntegrationTest @Autowired constructor(
 
         val existing = call("POST", "/products", ProductInput("校对同名小料", billingUnit = "份", amountMinor = 200), 201)
         val addOn = rows.first { it["sales_hint"].asText() == "add_on" }
-        val deferAddon = ReviewEdit("校对同名小料", draftOnly = true)
-        recognitionCall("PUT", "/$task/review/${addOn.uid("id")}", ReviewAction(1, "confirm", deferAddon))
-        val duplicate = ReviewBatch(listOf(ReviewSelection(addOn.uid("id"), 2)))
+        recognitionCall("PUT", "/$task/review/${addOn.uid("id")}", ReviewAction(1, "confirm",
+            ReviewEdit("校对同名小料", draftOnly = true)), 400)
+        val manual = ManualReviewDraft(UUID.randomUUID(), addOn["page_no"].asInt())
+        recognitionCall("POST", "/$task/review/manual", manual)
+        recognitionCall("PUT", "/$task/review/${manual.id}", ReviewAction(1, "confirm", ReviewEdit("校对同名小料", draftOnly = true)))
+        val duplicate = ReviewBatch(listOf(ReviewSelection(manual.id, 2)))
         assertEquals("RECOGNITION_DUPLICATE", recognitionCall("POST", "/$task/save", duplicate, 409)["code"].asText())
         val newItem = recognitionCall("POST", "/$task/save", duplicate.copy(keepDuplicates = true))["productIds"].single()
         assertNotEquals(existing["product"]["id"], newItem)
@@ -770,6 +773,9 @@ internal class MenuIntegrationTest @Autowired constructor(
         assertEquals("succeeded", review["pages"].single()["semantic_status"].asText())
         val items = review["items"].toList()
         assertEquals(3, items.size)
+        val unmatched = review["unassigned_spans"].single()
+        assertEquals(regionIds[5], unmatched["id"].asText())
+        assertEquals("未归属标题", unmatched["raw_text"].asText())
         assertEquals(3800L, items[0]["candidates"].single()["amount_minor"].asLong())
         assertTrue(items[1]["candidates"].isEmpty)
         assertTrue(items[1]["edit"]["amount"].isNull)
@@ -791,6 +797,85 @@ internal class MenuIntegrationTest @Autowired constructor(
         val central = call("GET", "/products/${saved["productIds"].single().asText()}")
         assertEquals(3900L, central["reference_prices"].single()["amount_minor"].asLong())
         assertEquals("人工修改的语义测试排骨", central["product"]["name"].asText())
+    }
+
+    @Test
+    fun `review saves selected SKU and add on associations without standalone products`() {
+        val variant = create(ProductInput("复核组成多规格", mode = "variant", skus = listOf(
+            SkuInput(name = "小份", billingUnit = "份", amountMinor = 900),
+            SkuInput(name = "大份", billingUnit = "份", amountMinor = 1500),
+            SkuInput(name = "停用档", billingUnit = "份", amountMinor = 1600, active = false),
+        )))
+        val fixed = create(ProductInput("复核组成无规格", billingUnit = "份", amountMinor = 600))
+        val variantId = variant["product"].uid("id")
+        val fixedId = fixed["product"].uid("id")
+        val largeSku = variant["skus"].first { it["name"].asText() == "大份" }.uid("id")
+        val (work, _) = semanticPageWork(164)
+        val reply = OcrReply(null, "{}", listOf(
+            word("复核家庭套餐", .04,.15), word("复核独立加料", .04,.30), word("复核另一加料", .04,.45),
+        ))
+        val page = requireNotNull(recognition.prepareSemantic(work, reply, SemanticRoute("fixture", QWEN_MENU_MODEL)))
+        val source = page.regions.map { it.id.toString() }
+        val wire = json.writeValueAsString(mapOf("contract_version" to SEMANTIC_CONTRACT, "unassigned_region_ids" to emptyList<String>(),
+            "items" to listOf("combo", "add_on", "add_on").mapIndexed { i, hint -> mapOf(
+                "name_region_ids" to listOf(source[i]), "sales_hint" to hint, "category_region_id" to null,
+                "price_candidates" to emptyList<String>(), "combo_components" to emptyList<String>(),
+                "option_groups" to emptyList<String>(), "uncertainties" to emptyList<String>(),
+            ) }))
+        recognition.finishSemantic(work, page, SemanticResult("succeeded", output =
+            SemanticContract(json).validate(wire, page, page.regions.map { it.id }.toSet())))
+        val path = "/${work.task}/review"
+        val review = recognitionCall("GET", path)
+        val combo = review["items"][0].uid("id")
+        val addOn = review["items"][1].uid("id")
+        val another = review["items"][2].uid("id")
+        val components = review["component_products"]
+        assertEquals(2, components.first { it.uid("id") == variantId }["skus"].size())
+        assertTrue(components.first { it.uid("id") == fixedId }["skus"].isEmpty)
+        recognitionCall("PUT", "$path/$addOn", ReviewAction(1, "confirm", ReviewEdit("独立加料", draftOnly = true)), 400)
+        val attach = ReviewAddOn(1, combo, "review", "人工核对加料", null)
+        recognitionCall("POST", "$path/$addOn/add-on", attach, 404, otherToken)
+        val attached = recognitionCall("POST", "$path/$addOn/add-on", attach)
+        val host = attached["items"].first { it.uid("id") == combo }
+        val group = host["edit"]["optionGroups"].single()
+        assertTrue(group["options"].single()["extraMinor"].isNull)
+        assertEquals(source[1], host["relation_hints"].single()["evidenceIds"].single().asText())
+        recognitionCall("POST", "$path/$addOn/add-on", attach, 409)
+        val pending = ReviewAddOn(1, fixedId, "central", "核对中央加料", null)
+        val withPending = recognitionCall("POST", "$path/$another/add-on", pending)
+        val pendingHint = withPending["items"].first { it.uid("id") == another }["relation_hints"].last()["details"]
+        assertTrue(pendingHint["pending"].asBoolean())
+        assertTrue(pendingHint["extraMinor"].isNull)
+        assertTrue(call("GET", "/products/$fixedId")["option_groups"].isEmpty)
+        recognitionCall("POST", "$path/$another/add-on", pending.copy(version = 2, extraMinor = 250))
+        recognitionCall("POST", "$path/$another/add-on", pending.copy(version = 2, extraMinor = 250), 409)
+        val fixedGroup = call("GET", "/products/$fixedId")["option_groups"].single()
+        assertEquals(250, fixedGroup["items"].single()["extra_minor"].asInt())
+        val parts = listOf(ReviewComboItem(variantId, BigDecimal("2"), largeSku, 350),
+            ReviewComboItem(fixedId, BigDecimal.ONE, extraMinor = 0))
+        val edit = ReviewEdit("复核家庭套餐", unit = "套", amount = 5900, combo = parts,
+            optionGroups = listOf(ReviewOptionGroup("加料", options = listOf(ReviewOption("人工核对加料", 150)))))
+        val version = host["version"].asLong()
+        recognitionCall("PUT", "$path/$combo", ReviewAction(version, "confirm", edit.copy(combo =
+            listOf(parts[0], parts[1].copy(skuId = largeSku)))), 400)
+        recognitionCall("PUT", "$path/$combo", ReviewAction(version, "confirm", edit.copy(combo =
+            listOf(parts[0].copy(skuId = null), parts[1]))), 400)
+        recognitionCall("PUT", "$path/$combo", ReviewAction(version, "confirm", edit.copy(optionGroups =
+            listOf(ReviewOptionGroup("加料", options = listOf(ReviewOption("人工核对加料", null)))))), 400)
+        recognitionCall("PUT", "$path/$combo", ReviewAction(version, "confirm", edit))
+        val receipt = ReviewBatch(listOf(ReviewSelection(combo, version + 1)))
+        val saved = recognitionCall("POST", "/${work.task}/save", receipt)
+        assertEquals(saved, recognitionCall("POST", "/${work.task}/save", receipt))
+        val central = call("GET", "/products/${saved["productIds"].single().asText()}")
+        val details = central["combo"]["items"].associateBy { it.uid("component_product_id") }
+        assertEquals(largeSku, details.getValue(variantId).uid("component_sku_id"))
+        assertEquals(2, details.getValue(variantId)["quantity"].asInt())
+        assertEquals(350, details.getValue(variantId)["extra_minor"].asInt())
+        assertTrue(details.getValue(fixedId)["component_sku_id"].isNull)
+        assertEquals(150, central["option_groups"].single()["items"].single()["extra_minor"].asInt())
+        assertEquals(1, db.queryForObject("SELECT count(*) FROM product WHERE recognition_task_id=?", Int::class.java, work.task))
+        assertEquals(3, db.queryForObject("SELECT count(*) FROM recognition_review_audit WHERE action='attach_add_on' AND item_id IN (?,?,?)",
+            Int::class.java, combo, addOn, another))
     }
 
     @Test

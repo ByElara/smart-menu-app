@@ -94,6 +94,7 @@ internal class QwenSemanticProvider(
             三个单值都必须是 ID 或 null。替换项引用基础组成的证据。数量未知填 null。
             option_groups 的元素只含 name_region_ids、selection_region_ids、options。
             options 的元素只含 name_region_ids、extra_region_id。无明确加价证据填 null，选择限制只引用原文。
+            明确归属某主菜的加料写入该主菜的 option_groups，并引用加料组、名称及加价原文；归属不明则作为 sales_hint=add_on 的候选。
             uncertainties 只允许 name_unclear、price_unclear、ambiguous_pair、unit_unclear、relation_unclear、other。
             使用坐标区分多栏，保留多个真实候选。未归属区域写入 unassigned_region_ids。
             ID 必须全部来自本页输入。缺失菜名不造菜，无可关联价格时保留空数组。

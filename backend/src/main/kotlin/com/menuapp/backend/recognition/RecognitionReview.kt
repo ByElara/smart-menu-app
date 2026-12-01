@@ -2,6 +2,7 @@ package com.menuapp.backend.recognition
 
 import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.ObjectMapper
+import com.fasterxml.jackson.databind.node.ObjectNode
 import com.menuapp.backend.menu.*
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
 import org.springframework.context.annotation.Profile
@@ -26,6 +27,7 @@ data class ReviewAction(val version: Long, val action: String, val edit: ReviewE
 data class ManualReviewDraft(val id: UUID, val pageNumber: Int)
 data class ReviewSelection(val id: UUID, val version: Long)
 data class ReviewBatch(val items: List<ReviewSelection>, val keepDuplicates: Boolean = false)
+data class ReviewAddOn(val version: Long, val targetId: UUID, val targetKind: String, val name: String, val extraMinor: Long?)
 
 @Service
 @Profile("local-menu & !prod & !production")
@@ -52,8 +54,16 @@ internal class RecognitionReview(private val tasks: RecognitionTasks, private va
             WHERE i.merchant_id=:merchant AND i.store_id=:store AND i.task_id=:task
             ORDER BY p.page_no,sr.reading_order NULLS LAST,i.created_at,i.id
         """.trimIndent(), args)
+        val unassigned = repo.rows("""
+            SELECT jsonb_build_object('id',r.id,'page_no',p.page_no,'raw_text',r.raw_text,'polygon',r.polygon)
+            FROM recognition_semantic_attempt a JOIN recognition_page p ON p.id=a.page_id
+            JOIN recognition_region r ON r.page_id=p.id AND a.summary->'unassigned_region_ids' @> jsonb_build_array(r.id::text)
+            WHERE a.merchant_id=:merchant AND a.store_id=:store AND a.task_id=:task AND a.status='succeeded'
+            ORDER BY p.page_no,r.reading_order
+        """.trimIndent(), args)
         return status + mapOf("items" to items, "categories" to repo.categories(scope, false),
-            "component_products" to relations.components(scope))
+            "component_products" to central.components(scope), "attachment_products" to relations.attachmentProducts(scope),
+            "unassigned_spans" to unassigned)
     }
 
     @Transactional
@@ -104,12 +114,64 @@ internal class RecognitionReview(private val tasks: RecognitionTasks, private va
     }
 
     @Transactional
+    fun attachAddOn(scope: MenuScope, task: UUID, id: UUID, input: ReviewAddOn): Map<String, Any> {
+        requireOpen(scope, task)
+        val source = item(scope, task, id)
+        requireVersion(source.path("version").asLong(), input.version)
+        if (source.path("sales_hint").asText() != "add_on" || source.path("state").asText() in setOf("saved", "deleted")) {
+            invalid("请选择尚未关联的加料候选。")
+        }
+        val name = input.name.trim()
+        if (name.isEmpty() || name.length > 120) invalid("请填写有效的加料名称。")
+        CentralPriceRules.validate(input.extraMinor)
+        val prices = repo.rows("""
+            SELECT jsonb_build_object('id',price_region_id,'text',raw_text) FROM recognition_price_candidate
+            WHERE merchant_id=:merchant AND store_id=:store AND review_item_id=:id ORDER BY price_region_id,raw_text
+        """.trimIndent(), scope.parameters + ("id" to id))
+        val evidence = (source.path("source_regions").map(JsonNode::asText) + prices.map { it.path("id").asText() }).distinct()
+        val label = (listOf(source.path("raw_name").asText()) + prices.map { it.path("text").asText() }).distinct().joinToString(" · ")
+        val option = ReviewOption(name, input.extraMinor)
+        val pending = input.targetKind == "central" && input.extraMinor == null
+        val target = when (input.targetKind) {
+            "review" -> {
+                val host = item(scope, task, input.targetId)
+                val edit = edit(host)
+                if (host.path("sales_hint").asText() == "add_on" || host.path("state").asText() !in setOf("draft", "confirmed") ||
+                    edit.name.isBlank()) invalid("请选择同一任务中可编辑的主菜。")
+                val next = edit.copy(optionGroups = relations.withAddOn(edit.optionGroups, option))
+                validate(scope, host, next, false)
+                write(scope, task, host, "draft", next, "attach_add_on", relation = json.valueToTree(mapOf(
+                    "kind" to "add_on", "rawText" to label, "evidenceIds" to evidence,
+                    "details" to mapOf("sourceItemId" to id, "extraMinor" to input.extraMinor),
+                )))
+                edit.name
+            }
+            "central" -> {
+                repo.menu(scope, lock = true)
+                val host = repo.product(scope, input.targetId)
+                if (host.path("state").asText() != "active") invalid("请选择已启用的中央主菜。")
+                if (!pending) relations.addToProduct(scope, input.targetId, name, requireNotNull(input.extraMinor))
+                host.path("name").asText()
+            }
+            else -> invalid("请选择有效的主菜来源。")
+        }
+        write(scope, task, source, if (pending) "draft" else "saved", edit(source).copy(name = name, amount = input.extraMinor),
+            if (pending) "add_on_pending" else "attach_add_on", relation = json.valueToTree(mapOf(
+                "kind" to "add_on_target", "rawText" to label, "evidenceIds" to evidence,
+                "details" to mapOf("targetId" to input.targetId, "targetKind" to input.targetKind, "targetName" to target,
+                    "extraMinor" to input.extraMinor, "pending" to pending),
+            )))
+        return list(scope, task)
+    }
+
+    @Transactional
     fun save(scope: MenuScope, task: UUID, request: ReviewBatch): Map<String, Any> {
         requireOpen(scope, task)
         selections(request.items)
         repo.menu(scope, lock = true)
         val rows = request.items.map { selection ->
             val row = item(scope, task, selection.id)
+            if (row.path("sales_hint").asText() == "add_on") invalid("请先将加料关联到主菜。")
             if (row.path("state").asText() != "saved") {
                 requireVersion(row.path("version").asLong(), selection.version)
                 if (row.path("state").asText() != "confirmed") invalid("只可保存已确认菜品。")
@@ -189,6 +251,8 @@ internal class RecognitionReview(private val tasks: RecognitionTasks, private va
             invalid("原始称重价或附加价不可用作线上按份售价，请手动录入。")
         }
         if (!confirming) return
+        val hint = row.path("sales_hint").asText()
+        if (hint == "add_on") invalid("请先将加料关联到主菜。")
         if (edit.name.isBlank()) invalid("请填写菜名。")
         if (edit.mode == "fixed" && edit.skus.isNotEmpty() || edit.mode == "variant" &&
             (edit.unit != null || edit.amount != null || edit.candidateId != null)) invalid("销售方式与价格栏不一致。")
@@ -196,9 +260,7 @@ internal class RecognitionReview(private val tasks: RecognitionTasks, private va
             if (edit.amount != null || edit.skus.any { it.amount != null }) invalid("待补充草稿请留空线上售价。")
             return
         }
-        val hint = row.path("sales_hint").asText()
         if (hint == "combo" && edit.combo.isEmpty()) invalid("请确认套餐组成，或保存为待补充草稿。")
-        if (hint == "add_on") invalid("请将加料录入对应主菜的自选组，或将此条保存为待补充草稿。")
         if (hint == "measured") {
             val p = edit.portion ?: invalid("请确认线上每份内容和份量。")
             val q = p.quantity
@@ -229,11 +291,16 @@ internal class RecognitionReview(private val tasks: RecognitionTasks, private va
 
     private fun edit(row: JsonNode) = json.treeToValue(row.path("edit"), ReviewEdit::class.java)
 
-    private fun write(scope: MenuScope, task: UUID, row: JsonNode, state: String, edit: ReviewEdit, action: String, product: UUID? = null) {
+    private fun write(scope: MenuScope, task: UUID, row: JsonNode, state: String, edit: ReviewEdit, action: String,
+        product: UUID? = null, relation: ObjectNode? = null) {
         val args = scope.parameters + mapOf("task" to task, "id" to row.uid("id"), "state" to state,
-            "edit" to json.writeValueAsString(edit), "product" to product)
+            "edit" to json.writeValueAsString(edit), "product" to product,
+            "relations" to json.writeValueAsString(row.path("relation_hints").filterNot {
+                relation?.path("kind")?.asText() == "add_on_target" && it.path("kind").asText() == "add_on_target"
+            } + listOfNotNull(relation)))
         db.update("""
             UPDATE recognition_review_item SET state=:state,edit=CAST(:edit AS jsonb),product_id=:product,
+              relation_hints=CAST(:relations AS jsonb),
               updated_at=now(),version=version+1 WHERE merchant_id=:merchant AND store_id=:store AND task_id=:task AND id=:id
         """.trimIndent(), args)
         val after = item(scope, task, row.uid("id"))

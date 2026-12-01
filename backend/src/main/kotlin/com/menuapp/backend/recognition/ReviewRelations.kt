@@ -17,11 +17,43 @@ data class ReviewOptionGroup(
 )
 
 internal class ReviewRelations(private val repo: MenuRepository) {
-    fun components(scope: MenuScope) = repo.rows("""
+    fun attachmentProducts(scope: MenuScope) = repo.rows("""
         SELECT jsonb_build_object('id',id,'name',name) FROM product
         WHERE ${MenuRepository.menuFilter} AND state='active'
         ORDER BY name,id LIMIT 500
     """.trimIndent(), scope.parameters)
+
+    fun withAddOn(groups: List<ReviewOptionGroup>, option: ReviewOption): List<ReviewOptionGroup> {
+        val existing = groups.firstOrNull { key(it.name) == "加料" }
+        if (existing == null) return groups + ReviewOptionGroup("加料", options = listOf(option))
+        if (existing.options.any { key(it.name) == key(option.name) }) invalid("主菜的加料组已有同名选项，请在主菜内核对。")
+        return groups.map { if (it == existing) it.copy(options = it.options + option) else it }
+    }
+
+    fun addToProduct(scope: MenuScope, product: UUID, name: String, extra: Long) {
+        val args = scope.parameters + ("product" to product)
+        val groups = repo.rows("""
+            SELECT to_jsonb(g) FROM option_group g WHERE ${MenuRepository.menuFilter} AND product_id=:product
+        """.trimIndent(), args)
+        val group = groups.firstOrNull { key(it.path("name").asText()) == "加料" }
+        val groupId = if (group == null) {
+            if (groups.size >= 10) invalid("主菜已有 10 个自选组。")
+            val id = insertGroup(args, ReviewOptionGroup("加料"))
+            if (groups.isEmpty()) rule(args, "options")
+            id
+        } else group.uid("id")
+        val options = repo.rows("""
+            SELECT to_jsonb(i) FROM option_item i WHERE ${MenuRepository.scopeFilter} AND group_id=:group
+        """.trimIndent(), args + ("group" to groupId))
+        if (options.size >= 30 || options.any { key(it.path("name").asText()) == key(name) }) {
+            invalid("加料组已满或存在同名选项，请在主菜内核对。")
+        }
+        insertOption(args, groupId, ReviewOption(name, extra))
+        repo.db.update("""
+            UPDATE product SET version=version+1,updated_at=now() WHERE ${MenuRepository.menuFilter} AND id=:product
+        """.trimIndent(), args)
+        repo.revision(scope, saved = true)
+    }
 
     fun validate(scope: MenuScope, edit: ReviewEdit, confirming: Boolean) {
         if (edit.combo.size > 30 || edit.optionGroups.size > 10 || edit.optionGroups.any { group ->
@@ -34,13 +66,11 @@ internal class ReviewRelations(private val repo: MenuRepository) {
             }
             component.productId?.let { id ->
                 if (repo.product(scope, id).path("state").asText() != "active") invalid("请选择已启用的中央菜品。")
-                component.skuId?.let { sku ->
-                    val exists = repo.db.queryForObject("""
-                        SELECT EXISTS (SELECT 1 FROM product_sku WHERE ${MenuRepository.scopeFilter}
-                            AND product_id=:product AND id=:sku AND active)
-                    """.trimIndent(), scope.parameters + mapOf("product" to id, "sku" to sku), Boolean::class.java)
-                    if (exists != true) invalid("组成规格必须属于选中的菜品。")
-                }
+                val skus = repo.rows("""
+                    SELECT to_jsonb(id) FROM product_sku WHERE ${MenuRepository.scopeFilter} AND product_id=:product AND active
+                """.trimIndent(), scope.parameters + ("product" to id)).map { it.asText() }
+                if (component.skuId != null && component.skuId.toString() !in skus) invalid("组成规格必须属于选中的菜品。")
+                if (confirming && skus.size > 1 && component.skuId == null) invalid("请为多规格组成菜品选择具体规格。")
             } ?: run { if (component.skuId != null) invalid("请先选择组成菜品。") }
             if (confirming && (component.productId == null || component.quantity == null || component.extraMinor == null)) {
                 invalid("请确认每个套餐组成的菜品、份数和加价，无加价请填 0。")
@@ -81,20 +111,28 @@ internal class ReviewRelations(private val repo: MenuRepository) {
             rule(args, "combo")
         }
         edit.optionGroups.forEach { group ->
-            val id = UUID.randomUUID()
-            repo.db.update("""
-                INSERT INTO option_group (id,merchant_id,store_id,menu_id,product_id,name,required,min_select,max_select)
-                VALUES (:id,:merchant,:store,:menu,:product,:name,:required,:min,:max)
-            """.trimIndent(), args + mapOf("id" to id, "name" to group.name.trim(), "required" to (group.minSelect > 0),
-                "min" to group.minSelect, "max" to group.maxSelect))
-            group.options.forEach {
-                repo.db.update("""
-                    INSERT INTO option_item (id,merchant_id,store_id,group_id,name,extra_minor)
-                    VALUES (:id,:merchant,:store,:group,:name,:extra)
-                """.trimIndent(), args + mapOf("id" to UUID.randomUUID(), "group" to id, "name" to it.name.trim(), "extra" to it.extraMinor))
-            }
+            val id = insertGroup(args, group)
+            group.options.forEach { insertOption(args, id, it) }
         }
         if (edit.optionGroups.isNotEmpty()) rule(args, "options")
+    }
+
+    private fun insertGroup(args: Map<String, Any?>, group: ReviewOptionGroup): UUID {
+        val id = UUID.randomUUID()
+        repo.db.update("""
+            INSERT INTO option_group (id,merchant_id,store_id,menu_id,product_id,name,required,min_select,max_select)
+            VALUES (:id,:merchant,:store,:menu,:product,:name,:required,:min,:max)
+        """.trimIndent(), args + mapOf("id" to id, "name" to group.name.trim(), "required" to (group.minSelect > 0),
+            "min" to group.minSelect, "max" to group.maxSelect))
+        return id
+    }
+
+    private fun insertOption(args: Map<String, Any?>, group: UUID, option: ReviewOption) {
+        repo.db.update("""
+            INSERT INTO option_item (id,merchant_id,store_id,group_id,name,extra_minor)
+            VALUES (:id,:merchant,:store,:group,:name,:extra)
+        """.trimIndent(), args + mapOf("id" to UUID.randomUUID(), "group" to group,
+            "name" to option.name.trim(), "extra" to option.extraMinor))
     }
 
     private fun rule(args: Map<String, Any?>, kind: String) {

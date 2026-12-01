@@ -21,6 +21,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.menuapp.android.imageimport.ImportImage
 import com.menuapp.android.imageimport.previewBitmap
+import com.menuapp.android.menu.ComponentChoice
 import com.menuapp.android.menu.Field
 import com.menuapp.android.menu.Footer
 import com.menuapp.android.menu.Panel
@@ -44,6 +45,7 @@ internal fun RecognitionScreen(vm: RecognitionViewModel, ui: RecognitionUi,
     var source by remember { mutableStateOf<ReviewItem?>(null) }
     var reject by remember { mutableStateOf<ReviewItem?>(null) }
     var chooseManualPage by remember { mutableStateOf(false) }
+    var showUnassigned by remember { mutableStateOf(false) }
     val dirty = item != null && item.form != form
     fun back() { if (dirty) discard = true else vm.back() }
 
@@ -60,7 +62,7 @@ internal fun RecognitionScreen(vm: RecognitionViewModel, ui: RecognitionUi,
                 Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp).heightIn(min = 56.dp),
                     verticalAlignment = Alignment.CenterVertically) {
                     TextButton(onClick = ::back, enabled = !ui.busy, modifier = Modifier.testTag("recognition-back")) { Text("‹ 返回") }
-                    Text(if (item != null) "编辑菜品" else if (review != null) "识别结果校对" else "菜单识别",
+                    Text(if (item?.hint == "add_on") "关联加料" else if (item != null) "编辑菜品" else if (review != null) "识别结果校对" else "菜单识别",
                         Modifier.weight(1f), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 }
             }
@@ -68,6 +70,7 @@ internal fun RecognitionScreen(vm: RecognitionViewModel, ui: RecognitionUi,
         bottomBar = {
             Surface(shadowElevation = 2.dp) {
                 when {
+                    item?.hint == "add_on" -> Unit
                     item != null -> Footer {
                         OutlinedButton(onClick = { vm.change("save") }, enabled = !ui.busy,
                             modifier = Modifier.weight(1f).testTag("save-review-draft")) { Text("保存校对草稿") }
@@ -100,6 +103,7 @@ internal fun RecognitionScreen(vm: RecognitionViewModel, ui: RecognitionUi,
             ui.error?.let { Text(it, Modifier.padding(12.dp).testTag("recognition-error"), color = MaterialTheme.colorScheme.error) }
             ui.feedback?.let { Text(it, Modifier.padding(12.dp).testTag("recognition-feedback")) }
             when {
+                item?.hint == "add_on" && form != null && review != null -> AddOnEditor(vm, item, form, review, ui.busy) { source = item }
                 item != null && form != null -> Editor(vm, item, form, review?.categories.orEmpty(),
                     review?.componentProducts.orEmpty(), ui.busy)
                 review != null -> {
@@ -119,18 +123,34 @@ internal fun RecognitionScreen(vm: RecognitionViewModel, ui: RecognitionUi,
                                 }
                             }
                         }
+                        if (review.unassigned.isNotEmpty()) item {
+                            Panel {
+                                TextButton(onClick = { showUnassigned = !showUnassigned }, modifier = Modifier.testTag("unassigned-spans")) {
+                                    Text("未归属文字（${review.unassigned.size}）")
+                                }
+                            }
+                        }
+                        if (showUnassigned) items(review.unassigned, key = { it.region }) { span ->
+                            Panel { RelationEvidence("未归属文字 · 第 ${span.page} 页", span.raw, listOf(span.region)) }
+                        }
                         if (shown.isEmpty()) item { Text("当前没有可校对的菜品候选。") }
                         items(shown, key = { it.id }) { row ->
                             Panel {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    if (job?.status != "canceled" && (row.state == "confirmed" || row.state == "draft" && row.reviewed)) {
+                                    if (row.hint != "add_on" && job?.status != "canceled" && (row.state == "confirmed" || row.state == "draft" && row.reviewed)) {
                                         Checkbox(row.id in ui.selected, { vm.toggle(row.id) }, enabled = !ui.busy,
                                             modifier = Modifier.testTag("select-review-${row.number}-${row.form.name}"))
                                     }
                                     Text(row.form.name.ifBlank { "未命名菜品" }, fontWeight = FontWeight.Bold)
                                 }
                                 Text("第 ${row.number} 页 · ${row.categoryHint ?: "暂无分类建议"} · ${hintLabel(row.hint)}")
-                                Text(statusLabel(row.state))
+                                val attachment = row.attachment
+                                Text(when {
+                                    attachment?.pending == true -> "已选主菜：${attachment.targetName} · 加价待确认"
+                                    attachment != null -> "已关联到 ${attachment.targetName}"
+                                    row.hint == "add_on" && row.state != "saved" -> "待关联主菜"
+                                    else -> statusLabel(row.state)
+                                })
                                 Text(if (row.prices.isEmpty()) "暂无候选价格" else row.prices.joinToString("　") {
                                     "${it.spec?.let { spec -> "$spec " }.orEmpty()}${it.raw}（${roleLabel(it.role)}）"
                                 })
@@ -144,7 +164,9 @@ internal fun RecognitionScreen(vm: RecognitionViewModel, ui: RecognitionUi,
                                     TextButton(onClick = { source = row }) { Text("查看原图") }
                                     if (row.state != "saved" && job?.status != "canceled") {
                                         TextButton(onClick = { vm.edit(row) }, enabled = !ui.busy,
-                                            modifier = Modifier.testTag("edit-review-${row.form.name}")) { Text("编辑") }
+                                            modifier = Modifier.testTag("edit-review-${row.form.name}")) {
+                                            Text(if (row.hint == "add_on") "关联主菜" else "编辑")
+                                        }
                                         TextButton(onClick = { reject = row }, enabled = !ui.busy) { Text("删除候选") }
                                     }
                                 }
@@ -255,7 +277,7 @@ private fun JobScreen(vm: RecognitionViewModel, job: RecognitionJob?, busy: Bool
 
 @Composable
 private fun Editor(vm: RecognitionViewModel, item: ReviewItem, form: ReviewForm, categories: Map<String, String>,
-    componentProducts: Map<String, String>, busy: Boolean) {
+    componentProducts: List<ComponentChoice>, busy: Boolean) {
     var categoryMenu by remember { mutableStateOf(false) }
     val measured = item.hint == "measured"
     fun change(action: (ReviewForm) -> ReviewForm) = vm.editForm(action)
@@ -367,14 +389,82 @@ private fun Editor(vm: RecognitionViewModel, item: ReviewItem, form: ReviewForm,
     }
 }
 
+@Composable
+private fun AddOnEditor(vm: RecognitionViewModel, item: ReviewItem, form: ReviewForm, review: RecognitionReview,
+    busy: Boolean, original: () -> Unit) {
+    val taskChoices = review.items.filter {
+        it.hint != "add_on" && it.state in setOf("draft", "confirmed") && it.form.name.isNotBlank()
+    }.associate { it.id to it.form.name }
+    var kind by remember(item.id) { mutableStateOf(item.attachment?.targetKind ?: "review") }
+    var target by remember(item.id) { mutableStateOf(item.attachment?.target) }
+    var expanded by remember { mutableStateOf(false) }
+    val choices = if (kind == "review") taskChoices else review.attachmentProducts
+    val chosen = choices[target]
+    LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        item {
+            Panel {
+                Text("为加料选择主菜", fontWeight = FontWeight.Bold)
+                Text("第 ${item.number} 页 · ${item.rawName}")
+                item.relations.forEach { RelationEvidence(relationLabel(it.kind), it.raw, it.regions) }
+                TextButton(onClick = original) { Text("查看原图") }
+                Field("加料名称", form.name, { value -> vm.editForm { it.copy(name = value) } }, "addon-name")
+                item.prices.filter { it.role == "add_on" && it.amount != null }.distinctBy { it.amount }.forEach { price ->
+                    TextButton(onClick = { vm.editForm { it.copy(amount = yuanValue(price.amount)) } }) { Text("采用原文 ${price.raw}") }
+                }
+                Field("加价（元，未知留空）", form.amount, { value -> vm.editForm { it.copy(amount = value) } }, "addon-extra", KeyboardType.Decimal)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(kind == "review", { if (kind != "review") { kind = "review"; target = null } },
+                        { Text("本次识别") }, modifier = Modifier.testTag("addon-task"))
+                    FilterChip(kind == "central", { if (kind != "central") { kind = "central"; target = null } },
+                        { Text("中央菜单") }, modifier = Modifier.testTag("addon-central"))
+                }
+                Box {
+                    OutlinedButton(onClick = { expanded = true }, enabled = choices.isNotEmpty(), modifier = Modifier.testTag("addon-host")) {
+                        Text(chosen ?: "选择主菜")
+                    }
+                    DropdownMenu(expanded, onDismissRequest = { expanded = false }) {
+                        choices.forEach { (id, name) ->
+                            DropdownMenuItem(text = { Text(name) }, onClick = { target = id; expanded = false })
+                        }
+                    }
+                }
+                if (choices.isEmpty()) Text("当前没有可关联的主菜。")
+                if (kind == "central" && form.amount.isBlank()) Text("可先记录主菜，确认加价后再加入中央菜单的加料组。")
+                Button(onClick = { target?.let { vm.attach(it, kind) } }, enabled = !busy && chosen != null && form.name.isNotBlank(),
+                    modifier = Modifier.testTag("confirm-addon")) { Text("确认关联") }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RelationEvidence(label: String, raw: String, regions: List<String>) {
+    var expanded by remember { mutableStateOf(false) }
+    Column {
+        Text("$label · $raw", style = MaterialTheme.typography.bodyMedium)
+        if (regions.isNotEmpty()) TextButton(onClick = { expanded = !expanded }, contentPadding = PaddingValues(0.dp)) {
+            Text(if (expanded) "收起来源区域" else "查看来源区域（${regions.size}）")
+        }
+        if (expanded) Text(regions.joinToString("\n"), style = MaterialTheme.typography.bodySmall)
+    }
+}
+
+private fun relationLabel(kind: String) = when (kind) {
+    "combo_component" -> "套餐组成"
+    "combo_replacement" -> "套餐替换（待确认）"
+    "option_group" -> "自选组"
+    "option" -> "自选选项"
+    "add_on", "add_on_target" -> "加料"
+    else -> "未归属文字"
+}
+
 private fun LazyListScope.relationEditors(
-    row: ReviewItem, form: ReviewForm, products: Map<String, String>, change: ((ReviewForm) -> ReviewForm) -> Unit,
+    row: ReviewItem, form: ReviewForm, products: List<ComponentChoice>, change: ((ReviewForm) -> ReviewForm) -> Unit,
 ) {
-    if (row.relationText.isNotEmpty() || row.hint in setOf("combo", "add_on")) item {
+    if (row.relations.isNotEmpty() || row.hint == "combo") item {
         Panel {
             Text("套餐与加料线索", fontWeight = FontWeight.Bold)
-            row.relationText.forEach { Text(it) }
-            if (row.hint == "add_on") Text("请在对应主菜的自选组中确认加料与加价。")
+            row.relations.forEach { RelationEvidence(relationLabel(it.kind), it.raw, it.regions) }
             if (row.hint == "combo") Text("请从中央菜单选择并确认组成菜品。")
         }
     }
@@ -384,16 +474,38 @@ private fun LazyListScope.relationEditors(
         }
         Panel {
             var expanded by remember { mutableStateOf(false) }
+            val product = products.firstOrNull { it.id == part.productId }
             Box {
                 OutlinedButton(onClick = { expanded = true }, modifier = Modifier.testTag("combo-product-$i")) {
-                    Text(products[part.productId] ?: "选择组成菜品")
+                    Text(product?.name ?: "选择组成菜品")
                 }
                 DropdownMenu(expanded, onDismissRequest = { expanded = false }) {
-                    products.forEach { (id, name) ->
-                        DropdownMenuItem(text = { Text(name) }, onClick = {
+                    products.forEach { choice ->
+                        DropdownMenuItem(text = { Text(choice.name) }, onClick = {
                             expanded = false
-                            edit { it.copy(productId = id) }
+                            edit { if (it.productId == choice.id) it else it.copy(productId = choice.id, skuId = null) }
                         })
+                    }
+                }
+            }
+            val skus = product?.skus.orEmpty()
+            if (skus.isNotEmpty()) {
+                var skuMenu by remember(product?.id) { mutableStateOf(false) }
+                Box {
+                    OutlinedButton(onClick = { skuMenu = true }, modifier = Modifier.testTag("combo-sku-$i")) {
+                        Text(skus.firstOrNull { it.first == part.skuId }?.second ?: "选择组成规格")
+                    }
+                    DropdownMenu(skuMenu, onDismissRequest = { skuMenu = false }) {
+                        if (skus.size == 1) DropdownMenuItem(text = { Text("不指定规格") }, onClick = {
+                            skuMenu = false
+                            edit { it.copy(skuId = null) }
+                        })
+                        skus.forEach { (id, name) ->
+                            DropdownMenuItem(text = { Text(name) }, onClick = {
+                                skuMenu = false
+                                edit { it.copy(skuId = id) }
+                            })
+                        }
                     }
                 }
             }

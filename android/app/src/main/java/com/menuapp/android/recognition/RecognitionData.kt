@@ -1,5 +1,7 @@
 package com.menuapp.android.recognition
 
+import com.menuapp.android.menu.ComponentChoice
+
 internal data class RecognitionPage(
     val number: Int, val state: String, val retryable: Boolean, val error: String?,
     val semanticProvider: String? = null, val semanticStatus: String? = null,
@@ -23,8 +25,11 @@ internal data class ReviewSkuForm(
     val confirmed: Boolean = false,
 )
 internal data class ReviewComponentForm(
-    val productId: String? = null, val quantity: String = "", val extra: String = "",
+    val productId: String? = null, val quantity: String = "", val extra: String = "", val skuId: String? = null,
 )
+internal data class ReviewRelation(val kind: String, val raw: String, val regions: List<String>,
+    val target: String? = null, val targetKind: String? = null, val targetName: String? = null, val pending: Boolean = false)
+internal data class UnassignedSpan(val page: Int, val raw: String, val region: String)
 internal data class ReviewOptionForm(val name: String = "", val extra: String = "")
 internal data class ReviewOptionGroupForm(
     val name: String = "", val min: String = "0", val max: String = "1",
@@ -41,10 +46,13 @@ internal data class ReviewForm(
 internal data class ReviewItem(
     val id: String, val version: Long, val state: String, val rawName: String, val categoryHint: String?,
     val hint: String, val reasons: List<String>, val number: Int, val resourceId: String, val prices: List<CandidatePrice>,
-    val form: ReviewForm, val reviewed: Boolean, val sourceText: List<String>, val relationText: List<String> = emptyList(),
-)
+    val form: ReviewForm, val reviewed: Boolean, val sourceText: List<String>, val relations: List<ReviewRelation> = emptyList(),
+) {
+    val attachment get() = relations.firstOrNull { it.kind == "add_on_target" }
+}
 internal data class RecognitionReview(val task: RecognitionJob, val items: List<ReviewItem>, val categories: Map<String,String>,
-    val componentProducts: Map<String,String> = emptyMap())
+    val componentProducts: List<ComponentChoice> = emptyList(), val attachmentProducts: Map<String, String> = emptyMap(),
+    val unassigned: List<UnassignedSpan> = emptyList())
 
 internal interface RecognitionApi {
     suspend fun find(session: String): RecognitionJob?
@@ -55,6 +63,7 @@ internal interface RecognitionApi {
     suspend fun review(id: String): RecognitionReview
     suspend fun addManual(task: String, id: String, page: Int): RecognitionReview
     suspend fun edit(task: String, item: ReviewItem, action: String, form: ReviewForm?): RecognitionReview
+    suspend fun attach(task: String, item: ReviewItem, target: String, kind: String, name: String, extra: String): RecognitionReview
     suspend fun confirm(task: String, items: List<ReviewItem>): RecognitionReview
     suspend fun save(task: String, items: List<ReviewItem>, keepDuplicates: Boolean): Int
 }

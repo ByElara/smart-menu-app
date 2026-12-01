@@ -2,6 +2,8 @@
 
 Qwen 菜单语义理解 V0.1，状态为待项目负责人验收。以下记录截至 2026-11-30，供审核人依据代码、测试与运行证据给出结论。
 
+PR #9 的加料关联、套餐组成 SKU 及关系线索复验使用本轮更新后的报告和证据。下文记录首次交付。[验收修正](18-qwen-semantic-integration-v0.1.md#pr-9-验收修正) · [修正预发行](https://github.com/ByElara/smart-menu-app/releases/tag/delivery/2026-12-01-qwen-semantic-review-relations-v0.1)
+
 - 审查 [PR #9](https://github.com/ByElara/smart-menu-app/pull/9) 和[变更清单](https://github.com/ByElara/smart-menu-app/pull/9/files)。构建和设备验收所对应的实现提交为 [`764531eab9ceae7750e8b5b6d97353f2cc92cb1f`](https://github.com/ByElara/smart-menu-app/commit/764531eab9ceae7750e8b5b6d97353f2cc92cb1f)。
 - [工程验收报告](18-qwen-semantic-integration-v0.1.md)包括完整流程、JSON 契约示例、后端环境变量和单张合成图联调步骤。
 - [预发行附件](https://github.com/ByElara/smart-menu-app/releases/tag/delivery/2026-11-30-qwen-menu-semantic-v0.1)保存无联调凭证的 Debug APK 与证据 ZIP。两个附件均已下载并核对 SHA-256。预发行对应上面的实现提交。

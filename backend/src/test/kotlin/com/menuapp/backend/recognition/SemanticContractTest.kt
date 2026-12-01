@@ -71,7 +71,7 @@ internal class SemanticContractTest {
         assertTrue(item.comboDraft.all { it.productId == null && it.skuId == null })
         assertEquals(2, item.comboDraft.first().quantity?.toInt())
         assertEquals(0L, item.comboDraft.first().extraMinor)
-        assertNull(item.comboDraft.last().extraMinor)
+        assertEquals(1, item.comboDraft.size)
         assertEquals("红烧排骨 2份", item.dish.relations.first { it.kind == "combo_replacement" }.details["replaces"])
         val soup = item.optionDraft.first()
         assertEquals(1, soup.minSelect)
@@ -81,6 +81,7 @@ internal class SemanticContractTest {
         assertEquals(listOf(1800L,null), extras.options.map { it.extraMinor })
         assertEquals(0, extras.minSelect)
         assertEquals(2, extras.maxSelect)
+        assertEquals(2, item.dish.relations.count { it.kind == "add_on" })
     }
 
     @Test

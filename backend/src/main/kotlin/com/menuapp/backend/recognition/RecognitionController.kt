@@ -45,6 +45,10 @@ internal class RecognitionController(private val tasks: RecognitionTasks, privat
     fun edit(request: HttpServletRequest, @PathVariable task: UUID, @PathVariable item: UUID,
         @RequestBody body: ReviewAction) = review.change(access.scope(request, write = true), task, item, body)
 
+    @PostMapping("/{task}/review/{item}/add-on")
+    fun attachAddOn(request: HttpServletRequest, @PathVariable task: UUID, @PathVariable item: UUID,
+        @RequestBody body: ReviewAddOn) = review.attachAddOn(access.scope(request, write = true), task, item, body)
+
     @PostMapping("/{task}/save")
     fun save(request: HttpServletRequest, @PathVariable task: UUID, @RequestBody body: ReviewBatch) =
         review.save(access.scope(request, write = true), task, body)

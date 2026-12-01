@@ -72,6 +72,20 @@ internal class RecognitionViewModel(private val api: RecognitionApi?) : ViewMode
         }
     }
 
+    fun attach(target: String, kind: String) = jobAction { client, job ->
+        val row = state.value.editing ?: return@jobAction
+        val form = state.value.form ?: return@jobAction
+        val result = client.attach(job.id, row, target, kind, form.name, form.amount)
+        setReview(result)
+        val pending = result.items.firstOrNull { it.id == row.id }?.attachment?.pending == true
+        val feedback = when {
+            pending -> "已记录主菜，确认加价后可加入中央菜单的加料组"
+            kind == "review" -> "已关联到主菜，请在主菜校对中核对加料"
+            else -> "已加入中央主菜的加料组"
+        }
+        state.update { it.copy(editing = null, form = null, feedback = feedback) }
+    }
+
     fun toggle(id: String) = state.update { it.copy(selected = if (id in it.selected) it.selected - id else it.selected + id) }
 
     fun confirm() = jobAction { client, job ->

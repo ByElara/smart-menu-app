@@ -9,7 +9,7 @@ import java.text.Normalizer
 import java.util.UUID
 
 internal const val SEMANTIC_CONTRACT = "menu-semantic-v0.1"
-internal const val SEMANTIC_PROMPT = "menu-linking-v0.1"
+internal const val SEMANTIC_PROMPT = "menu-linking-v0.1.1"
 internal const val QWEN_MENU_MODEL = "qwen3.7-flash-2026-07-15"
 
 internal data class SemanticRegion(val id: UUID, val ocr: OcrRegion)
@@ -84,7 +84,8 @@ internal class SemanticContract(private val json: ObjectMapper) {
             }
         }
         val relations = mutableListOf<PairedRelation>()
-        val components = node["combo_components"].array(30).map { part ->
+        val componentNodes = node["combo_components"].array(30)
+        val components = componentNodes.mapNotNull { part ->
             part.shape("name_region_ids", "quantity_region_id", "extra_region_id", "replaces_region_id")
             val partNames = evidence.refs(part["name_region_ids"], 4)
             val quantity = evidence.optional(part["quantity_region_id"])
@@ -98,11 +99,13 @@ internal class SemanticContract(private val json: ObjectMapper) {
                 mapOf("quantity" to qty?.toPlainString(), "extraMinor" to add,
                     "replaces" to replacement?.let(evidence::raw)))
             // Existing review requires the merchant to select the central product and SKU if applicable.
-            ReviewComboItem(productId = null, quantity = qty, extraMinor = add)
+            if (replacement == null) ReviewComboItem(productId = null, quantity = qty, extraMinor = add) else null
         }
         val optionDrafts = node["option_groups"].array(10).mapNotNull { group ->
             group.shape("name_region_ids", "selection_region_ids", "options")
             val groupNames = evidence.refs(group["name_region_ids"], 4)
+            val groupName = evidence.names(groupNames).take(120)
+            val isAddOn = "加料" in groupName
             val selection = evidence.refs(group["selection_region_ids"], 4, allowEmpty = true)
             val rules = selection.joinToString(" ", transform = evidence::raw)
             val limits = selectionLimits(rules)
@@ -113,16 +116,23 @@ internal class SemanticContract(private val json: ObjectMapper) {
                 val optionNames = evidence.refs(option["name_region_ids"], 4)
                 val extra = evidence.optional(option["extra_region_id"])
                 val amount = extra?.let { evidencedExtra(it, evidence) }
-                relations += PairedRelation("option", optionNames.first(), evidence.label(optionNames, extra),
+                relations += PairedRelation(if (isAddOn) "add_on" else "option", optionNames.first(), evidence.label(optionNames, extra),
                     optionNames + listOfNotNull(extra), mapOf("extraMinor" to amount))
                 ReviewOption(evidence.names(optionNames).take(120), amount)
             }
             if (limits.min != null && limits.max != null && limits.min >= 0 &&
                 limits.max in maxOf(1, limits.min)..options.size && options.isNotEmpty()) {
-                ReviewOptionGroup(evidence.names(groupNames).take(120), limits.min, limits.max, options)
+                ReviewOptionGroup(groupName, limits.min, limits.max, options)
+            } else if (isAddOn && selection.isEmpty() && options.isNotEmpty()) {
+                // The explicit parent is usable. The merchant can edit the proposed 0–1 selection rule.
+                ReviewOptionGroup(groupName, options = options)
             } else null
         }
-        if (components.isNotEmpty() && hint != "combo") invalid()
+        if (componentNodes.isNotEmpty() && hint != "combo") invalid()
+        if (hint == "add_on") {
+            val priceRefs = prices.map { it.region }.distinct()
+            relations += PairedRelation("add_on", names.first(), evidence.label(names + priceRefs), names + priceRefs)
+        }
         val reasons = buildList {
             add("SEMANTIC_EVIDENCE")
             addAll(node["uncertainties"].array(6).map { "SEMANTIC_" + it.enum(uncertainties).uppercase(java.util.Locale.ROOT) })
@@ -130,7 +140,7 @@ internal class SemanticContract(private val json: ObjectMapper) {
             if (prices.size > 1) add("MULTIPLE_PRICES")
             if (hint == "measured" && prices.none { it.role == "weight" }) add("SEMANTIC_UNIT_UNCLEAR")
         }.distinct()
-        val effectiveHint = if (prices.any { it.role == "weight" } && hint != "combo") "measured" else hint
+        val effectiveHint = if (prices.any { it.role == "weight" } && hint !in setOf("combo", "add_on")) "measured" else hint
         val paired = PairedDish(rawName, name, names, category?.let(evidence::raw), effectiveHint, reasons,
             prices, category, relations)
         return SemanticDish(paired, components, optionDrafts)
