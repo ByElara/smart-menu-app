@@ -15,6 +15,12 @@
 
 ## OCR 接入当前边界
 
-阶段 2 已具备合成夹具、按页恢复、校对、补录和确认入库。本地 PaddleOCR 已用合成图验证 Android 闭环，PR #7 已合入主分支。Qwen V0.1 接收 OCR 文字、预览坐标和置信度，后端校验 JSON Object，失败使用既有规则。先在授权后验证一次合成图真连，再按相应文本外发授权评估真实样本的菜价配对、关系证据和人工修改率。[本地 OCR](16-paddleocr-local-v0.1.md) · [本轮语义验收](18-qwen-semantic-integration-v0.1.md)
+阶段 2 已具备合成夹具、按页恢复、校对、补录和确认入库。本地 PaddleOCR 已用合成图验证 Android 闭环，PR #7 已合入主分支。Qwen V0.1 接收 OCR 文字、预览坐标和置信度，后端校验 JSON Object，失败使用既有规则。PR #9 已以普通 Merge Commit 合并至 [`489e36b`](https://github.com/ByElara/smart-menu-app/commit/489e36b36eca11d04b08a32ba1c5968efe85d051)。[本地 OCR](16-paddleocr-local-v0.1.md) · [语义验收](18-qwen-semantic-integration-v0.1.md)
 
 阶段 3 的固定价、多规格、称重及组合销售编辑已随 PR #8 合入主分支。后续平台模拟或正式适配应核对线上份量、独立售价和可用关系。正式发布仍以美团授权和实测为准。[规则验收](17-central-menu-sales-rules-v0.1.md)
+
+## 下一阶段的 Android 面试 Demo
+
+当前目标为等级二。保留图片采集、本地 OCR、AI 菜单语义理解、人工校对、中央菜单与平台适配入口的完整演示路径。V1 仅实际适配美团外卖，京东秒送和淘宝闪购暂缓并保留入口，美团点餐小程序为 V2，支付宝点餐小程序已放弃。正式发布与试点保留在后续路线中。
+
+真实 Qwen 单页联调在 `codex/qwen-live-api-smoke-test-v0.1` 准备。负责人确认地域、兼容 Base URL 和预算并批准后，复用一页自生成菜单，从 Android 上传发起一次真实 `RecognitionTask`。验收看模型 JSON 和证据校验、缺价保留、Token 与费用记录、校对后中央菜单保存和冷启动读回。真实样本评测需要单独授权。[审批数据和联调步骤](19-qwen-live-api-smoke-test-v0.1.md)

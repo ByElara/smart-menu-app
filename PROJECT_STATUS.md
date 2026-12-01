@@ -8,8 +8,8 @@
 
 - 本地 PaddleOCR V0.1 已完成真实模型接入和合成菜单 Android 端到端验证，[PR #7](https://github.com/ByElara/smart-menu-app/pull/7) 已通过验收并合入 `main`，合并提交为 [`037fb7c`](https://github.com/ByElara/smart-menu-app/commit/037fb7c3afb1dd3dcbd8371c1cdbfd079c21f609)。[验收报告](docs/engineering/16-paddleocr-local-v0.1.md)
 - 中央菜单特殊销售规则 V0.1 已通过 [PR #8](https://github.com/ByElara/smart-menu-app/pull/8) 合入 `main`，合并提交为 [`fb82d60`](https://github.com/ByElara/smart-menu-app/commit/fb82d600953e4504159e26a70184ee0841c118cd)。称重、套餐、自选和加料组合编辑及重启回读已验证。[工程验收报告](docs/engineering/17-central-menu-sales-rules-v0.1.md)
-- [PR #9](https://github.com/ByElara/smart-menu-app/pull/9) 的 Qwen 菜单语义校对已补齐加料归属、套餐组成 SKU 和关系证据展示，等待负责人复验。Qwen 默认关闭，真实百炼 API 联调待批准。[本轮验收报告](docs/engineering/18-qwen-semantic-integration-v0.1.md#pr-9-验收修正) · [首次阶段验收材料](docs/engineering/18-qwen-semantic-review-handoff.md)
-- PR #9 加料关联生命周期修复已实现。校对主菜暂缓、无法识别或删除时，关联加料恢复待处理，保留人工修改与 OCR 证据。38 项后端测试通过，Pixel 7 实测暂缓后重新关联，等待负责人验收。[生命周期修复报告](docs/engineering/18-qwen-semantic-integration-v0.1.md#pr-9-加料关联生命周期修复)
+- [PR #9](https://github.com/ByElara/smart-menu-app/pull/9) 的 Qwen 菜单语义校对、套餐 SKU、关系证据及加料关联生命周期经负责人批准，于 2026-12-01 以普通 Merge Commit 合入 `main`，合并提交为 [`489e36b`](https://github.com/ByElara/smart-menu-app/commit/489e36b36eca11d04b08a32ba1c5968efe85d051)。[关系校对报告](docs/engineering/18-qwen-semantic-integration-v0.1.md#pr-9-验收修正) · [生命周期修复报告](docs/engineering/18-qwen-semantic-integration-v0.1.md#pr-9-加料关联生命周期修复)
+- 当前交付目标为等级二 Android 面试 Demo。单张合成菜单的 Android 离线预演已通过，下一步为真实 Qwen 语义闭环。Qwen 默认关闭，真实调用待单独批准，尚无实际用量或费用。[单页联调准备](docs/engineering/19-qwen-live-api-smoke-test-v0.1.md)
 - 第四阶段第三轮「菜单识别与人工校对」的源码检查点为 [`9f2858b`](https://github.com/ByElara/smart-menu-app/commit/9f2858b)，交付记录提交为 [`312c189`](https://github.com/ByElara/smart-menu-app/commit/312c189)。
 - 第五阶段第一轮「人工复核结果结构化」的 12 张候选图选区对照、结构校验和原始表已通过 [PR #5](https://github.com/ByElara/smart-menu-app/pull/5) 合并，开发基线为 `864d952`。[逐图对照报告](docs/testing/gold-standard-v0.1/manual-review-reconciliation-v0.1.md)
 - OCR 接入与识别闭环第一轮及 Flyway V8 验收修正已通过 [PR #6](https://github.com/ByElara/smart-menu-app/pull/6) 合并，基线为 `4d8b7af`。[工程验收报告](docs/engineering/15-ocr-integration-and-menu-closure.md)
@@ -45,7 +45,7 @@
 | 本地真实 OCR | PaddleOCR 3.7.0 与 PP-OCRv6 medium CPU 已接入现有 Provider 接口 | 两张合成图真实推理与坐标核验通过。Pixel 7 实测人工校对并保存两个菜品，其中一项保留 NULL 金额 | 合成菜单演示已验收并合并。真实菜单使用待授权 | [本地演示验收](docs/engineering/16-paddleocr-local-v0.1.md) |
 | 云 OCR 服务 | 候选与接口对比已归档，接入暂缓 | 真实样本及云服务指标尚未评估 | 服务商、预算、样本外发和联调均待审批 | [审批材料与评估设计](docs/engineering/13-ai-menu-recognition-and-review.md#评估设计与批准材料) |
 | 中央菜单特殊销售规则 | 新增称重份量与售价确认、套餐组成及替换、自选和加料编辑。识别确认入库沿用原流程 | 后端 24 项通过，Debug 和 Release 已构建。Pixel 7 已实测四个菜品保存和重启回读 | PR #8 已合并 | [规则验收](docs/engineering/17-central-menu-sales-rules-v0.1.md) |
-| 菜单语义理解 | 已接入默认关闭的 Qwen3.7-Flash Provider 和本地合成夹具。校对支持加料归属与解除、套餐组成 SKU 和关系证据 | 关系校对交付通过 33 项后端测试及 Pixel 7 验证，生命周期修复回归通过 38 项后端测试、Android Debug、Release 和 Release Lint | PR #9 等待复验。真实百炼 API 联调与真实文本外发待授权 | [关系校对验收](docs/engineering/18-qwen-semantic-integration-v0.1.md#pr-9-验收修正) · [生命周期修复](docs/engineering/18-qwen-semantic-integration-v0.1.md#pr-9-加料关联生命周期修复) |
+| 菜单语义理解 | 已接入默认关闭的 Qwen3.7-Flash Provider 和本地合成夹具。校对支持加料归属与解除、套餐组成 SKU 和关系证据 | 关系校对交付通过 33 项后端测试及 Pixel 7 验证，生命周期修复回归通过 38 项后端测试、Android Debug、Release 和 Release Lint | PR #9 已合并。真实百炼首次合成图联调需独立审批，真实商家文本外发另行授权 | [工程验收](docs/engineering/18-qwen-semantic-integration-v0.1.md) · [单页联调准备](docs/engineering/19-qwen-live-api-smoke-test-v0.1.md) |
 | 美团外卖正式发布 | 正式发布能力尚未完成 | 端到端发布、部分成功处理和安全重试待测试 | 美团外卖平台待授权，正式发布待验收 | [工程待确认项](docs/engineering/05-open-issues.md) |
 
 工程流程的验收结论来自项目负责人本次确认，测试依据来自原始报告、Git 和 Release 证据。历史预发行版继续保留原状态，当前无正式生产发行版。后端测试数量来自各轮 XML，Android 功能结果来自 Pixel 7 模拟器。Android JVM 测试任务记录为 `NO-SOURCE`，重建归档 APK 的设备复验仍待执行。
