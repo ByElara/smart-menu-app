@@ -23,4 +23,4 @@
 
 当前目标为等级二。保留图片采集、本地 OCR、AI 菜单语义理解、人工校对、中央菜单与平台适配入口的完整演示路径。V1 仅实际适配美团外卖，京东秒送和淘宝闪购暂缓并保留入口，美团点餐小程序为 V2，支付宝点餐小程序已放弃。正式发布与试点保留在后续路线中。
 
-真实 Qwen 首次单页试验已完成，契约拒绝并回退的结果保存在 [PR #12](https://github.com/ByElara/smart-menu-app/pull/12)。V0.1.1 的提示词、失败诊断与标题过滤通过离线检查，等待审核。负责人另行批准后，可从 Android 对同一合成页执行一次真实 `RecognitionTask`。复验检查诊断状态、价格证据、无价保留、Android 校对来源和调用次数。真实样本评测需要单独授权。[凭证和启动命令](20-local-and-cloud-secret-configuration-v0.1.md) · [修复报告](22-qwen-semantic-contract-fix-v0.1.1.md)
+真实 Qwen 首次单页结果与回退保存在 [PR #12](https://github.com/ByElara/smart-menu-app/pull/12)。[PR #13](https://github.com/ByElara/smart-menu-app/pull/13) 合并后，第二次单页真实 `RecognitionTask` 已通过契约校验，五道候选、价格证据、缺价与 Android 校对来源均已复核。默认语义关闭状态已恢复。多页、复杂销售规则和真实样本的模型表现另行验收，真实样本先取得授权。[凭证和启动命令](20-local-and-cloud-secret-configuration-v0.1.md) · [单页复验报告](23-qwen-live-api-single-page-v0.1.1.md)
