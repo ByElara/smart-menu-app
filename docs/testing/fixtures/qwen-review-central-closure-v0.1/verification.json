@@ -1,0 +1,341 @@
+{
+  "baseline": "984a75440ab2e02bc702b29d20417b38173716a9",
+  "task_id": "48eaef77-2d57-49a8-ba30-202c735eb648",
+  "page_id": "fef74292-1011-419f-b648-e6dd2195e9a0",
+  "database": "isolated_local_snapshot",
+  "new_ocr_calls": 0,
+  "new_model_calls": 0,
+  "counts": {
+    "before_review": 9,
+    "after_confirmation": 9,
+    "after_save": 14,
+    "after_replay": 14
+  },
+  "premature_save_http": 400,
+  "replay": {
+    "confirm_same_payload_http": 409,
+    "confirm_response": {
+      "code": "MENU_VERSION_CONFLICT",
+      "message": "记录已更新，请刷新后再操作。"
+    },
+    "save_same_payload_http": 200,
+    "same_product_ids": true,
+    "count_after_replay": 14
+  },
+  "products": [
+    {
+      "id": "82f3c84f-cf8f-4506-b064-3a0186eb1294",
+      "name": "红烧排骨",
+      "category": "热菜",
+      "amount_minor": 3800,
+      "product_state": "active",
+      "reference_status": "confirmed",
+      "billing_unit": "份",
+      "review_sales_unit": "份",
+      "review_state": "saved",
+      "source_region_id": "039fcd43-4d5f-457e-bff5-6c63a48f3d66",
+      "selected_candidate_id": "243a7615-9b12-484b-9f3b-9b5e11365e4e",
+      "reference_price_candidate_id": null,
+      "price_region_id": "99e5bb7a-fa37-4524-8f35-5801fe3cb49c"
+    },
+    {
+      "id": "6f5922d3-fec8-4035-a741-cf9a0e5981a0",
+      "name": "凉拌黄瓜",
+      "category": "凉菜",
+      "amount_minor": 1200,
+      "product_state": "active",
+      "reference_status": "confirmed",
+      "billing_unit": "份",
+      "review_sales_unit": "份",
+      "review_state": "saved",
+      "source_region_id": "60354e90-75a2-494b-b591-e10006c9dc89",
+      "selected_candidate_id": "0c697ee2-d38b-487f-8a72-4fd90c824aac",
+      "reference_price_candidate_id": null,
+      "price_region_id": "fc24fd95-2f2d-4dd4-bc34-4d91ebe44249"
+    },
+    {
+      "id": "c60720a1-c6c8-49ab-b9e9-9a0eb320ecc1",
+      "name": "番茄炒蛋",
+      "category": "热菜",
+      "amount_minor": 2800,
+      "product_state": "active",
+      "reference_status": "confirmed",
+      "billing_unit": "份",
+      "review_sales_unit": "份",
+      "review_state": "saved",
+      "source_region_id": "d0dce909-329d-4042-87ac-a03878c0baa2",
+      "selected_candidate_id": "e2174a73-4be4-43d5-80c0-d45e5d5af0d5",
+      "reference_price_candidate_id": null,
+      "price_region_id": "eebea548-dd9d-41d4-887e-248c586df6a7"
+    },
+    {
+      "id": "aec68f9f-b96c-45bb-9e38-e28109312200",
+      "name": "凉拌木耳",
+      "category": "凉菜",
+      "amount_minor": 1600,
+      "product_state": "active",
+      "reference_status": "confirmed",
+      "billing_unit": "份",
+      "review_sales_unit": "份",
+      "review_state": "saved",
+      "source_region_id": "afa0bd6f-6d67-421d-8d94-3e89528cf5e8",
+      "selected_candidate_id": "efbd968b-8b63-4ecf-a10e-725720bfb459",
+      "reference_price_candidate_id": null,
+      "price_region_id": "65290637-750a-4a02-a9cc-cc11ced6e15e"
+    },
+    {
+      "id": "fbfdfb01-f77c-4318-bd4b-722ee668bbf9",
+      "name": "清炒时蔬",
+      "category": "热菜",
+      "amount_minor": null,
+      "product_state": "draft",
+      "reference_status": "missing",
+      "billing_unit": null,
+      "review_sales_unit": null,
+      "review_state": "saved",
+      "source_region_id": "424d4a79-992d-4c4e-a8cf-14ac3ed5f957",
+      "selected_candidate_id": null,
+      "reference_price_candidate_id": null,
+      "price_region_id": null
+    }
+  ],
+  "ocr_evidence": [
+    {
+      "name": "凉拌木耳",
+      "id": "aec68f9f-b96c-45bb-9e38-e28109312200",
+      "source_name": "凉拌木耳",
+      "name_polygon": [
+        {
+          "x": 0.5364583333333334,
+          "y": 0.3172231985940246
+        },
+        {
+          "x": 0.63125,
+          "y": 0.3172231985940246
+        },
+        {
+          "x": 0.63125,
+          "y": 0.37258347978910367
+        },
+        {
+          "x": 0.5364583333333334,
+          "y": 0.37258347978910367
+        }
+      ],
+      "source_price": "16元/份",
+      "price_polygon": [
+        {
+          "x": 0.8364583333333333,
+          "y": 0.3172231985940246
+        },
+        {
+          "x": 0.9223958333333333,
+          "y": 0.3172231985940246
+        },
+        {
+          "x": 0.9223958333333333,
+          "y": 0.37346221441124783
+        },
+        {
+          "x": 0.8364583333333333,
+          "y": 0.37346221441124783
+        }
+      ],
+      "image_sha256": "fa8c6857fff8be7d5d4ba20de6db12985ce9a1b45993b7e960b349b493de6cf5",
+      "task_id": "48eaef77-2d57-49a8-ba30-202c735eb648",
+      "request_id": "chatcmpl-e07f8eaf-27ee-984a-a611-705338765e3b",
+      "review_actions": [
+        "batch_confirm",
+        "save",
+        "save_central"
+      ]
+    },
+    {
+      "name": "凉拌黄瓜",
+      "id": "6f5922d3-fec8-4035-a741-cf9a0e5981a0",
+      "source_name": "凉拌黄瓜",
+      "name_polygon": [
+        {
+          "x": 0.5359375,
+          "y": 0.20650263620386644
+        },
+        {
+          "x": 0.6307291666666667,
+          "y": 0.20650263620386644
+        },
+        {
+          "x": 0.6307291666666667,
+          "y": 0.2618629173989455
+        },
+        {
+          "x": 0.5359375,
+          "y": 0.2618629173989455
+        }
+      ],
+      "source_price": "12元/份",
+      "price_polygon": [
+        {
+          "x": 0.8375,
+          "y": 0.20650263620386644
+        },
+        {
+          "x": 0.9223958333333333,
+          "y": 0.20650263620386644
+        },
+        {
+          "x": 0.9223958333333333,
+          "y": 0.26362038664323373
+        },
+        {
+          "x": 0.8375,
+          "y": 0.26362038664323373
+        }
+      ],
+      "image_sha256": "fa8c6857fff8be7d5d4ba20de6db12985ce9a1b45993b7e960b349b493de6cf5",
+      "task_id": "48eaef77-2d57-49a8-ba30-202c735eb648",
+      "request_id": "chatcmpl-e07f8eaf-27ee-984a-a611-705338765e3b",
+      "review_actions": [
+        "batch_confirm",
+        "save",
+        "save_central"
+      ]
+    },
+    {
+      "name": "清炒时蔬",
+      "id": "fbfdfb01-f77c-4318-bd4b-722ee668bbf9",
+      "source_name": "清炒时蔬",
+      "name_polygon": [
+        {
+          "x": 0.0359375,
+          "y": 0.44639718804920914
+        },
+        {
+          "x": 0.13072916666666667,
+          "y": 0.44639718804920914
+        },
+        {
+          "x": 0.13072916666666667,
+          "y": 0.5026362038664324
+        },
+        {
+          "x": 0.0359375,
+          "y": 0.5026362038664324
+        }
+      ],
+      "source_price": null,
+      "price_polygon": null,
+      "image_sha256": "fa8c6857fff8be7d5d4ba20de6db12985ce9a1b45993b7e960b349b493de6cf5",
+      "task_id": "48eaef77-2d57-49a8-ba30-202c735eb648",
+      "request_id": "chatcmpl-e07f8eaf-27ee-984a-a611-705338765e3b",
+      "review_actions": [
+        "batch_confirm",
+        "save",
+        "save_central"
+      ]
+    },
+    {
+      "name": "番茄炒蛋",
+      "id": "c60720a1-c6c8-49ab-b9e9-9a0eb320ecc1",
+      "source_name": "番茄炒蛋",
+      "name_polygon": [
+        {
+          "x": 0.0359375,
+          "y": 0.3172231985940246
+        },
+        {
+          "x": 0.13072916666666667,
+          "y": 0.3172231985940246
+        },
+        {
+          "x": 0.13072916666666667,
+          "y": 0.37258347978910367
+        },
+        {
+          "x": 0.0359375,
+          "y": 0.37258347978910367
+        }
+      ],
+      "source_price": "28元/份",
+      "price_polygon": [
+        {
+          "x": 0.3359375,
+          "y": 0.3172231985940246
+        },
+        {
+          "x": 0.42239583333333336,
+          "y": 0.3172231985940246
+        },
+        {
+          "x": 0.42239583333333336,
+          "y": 0.37346221441124783
+        },
+        {
+          "x": 0.3359375,
+          "y": 0.37346221441124783
+        }
+      ],
+      "image_sha256": "fa8c6857fff8be7d5d4ba20de6db12985ce9a1b45993b7e960b349b493de6cf5",
+      "task_id": "48eaef77-2d57-49a8-ba30-202c735eb648",
+      "request_id": "chatcmpl-e07f8eaf-27ee-984a-a611-705338765e3b",
+      "review_actions": [
+        "batch_confirm",
+        "save",
+        "save_central"
+      ]
+    },
+    {
+      "name": "红烧排骨",
+      "id": "82f3c84f-cf8f-4506-b064-3a0186eb1294",
+      "source_name": "红烧排骨",
+      "name_polygon": [
+        {
+          "x": 0.0359375,
+          "y": 0.20738137082601055
+        },
+        {
+          "x": 0.13072916666666667,
+          "y": 0.20738137082601055
+        },
+        {
+          "x": 0.13072916666666667,
+          "y": 0.26362038664323373
+        },
+        {
+          "x": 0.0359375,
+          "y": 0.26362038664323373
+        }
+      ],
+      "source_price": "38元/份",
+      "price_polygon": [
+        {
+          "x": 0.3359375,
+          "y": 0.20650263620386644
+        },
+        {
+          "x": 0.42239583333333336,
+          "y": 0.20650263620386644
+        },
+        {
+          "x": 0.42239583333333336,
+          "y": 0.26362038664323373
+        },
+        {
+          "x": 0.3359375,
+          "y": 0.26362038664323373
+        }
+      ],
+      "image_sha256": "fa8c6857fff8be7d5d4ba20de6db12985ce9a1b45993b7e960b349b493de6cf5",
+      "task_id": "48eaef77-2d57-49a8-ba30-202c735eb648",
+      "request_id": "chatcmpl-e07f8eaf-27ee-984a-a611-705338765e3b",
+      "review_actions": [
+        "batch_confirm",
+        "save",
+        "save_central"
+      ]
+    }
+  ],
+  "original_rows_unchanged": true,
+  "baseline_products_and_rules_unchanged": true,
+  "backend_reboot_api_readback": true,
+  "android_cold_restart_readback": true
+}
