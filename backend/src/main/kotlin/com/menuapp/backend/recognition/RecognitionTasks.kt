@@ -82,8 +82,11 @@ internal class RecognitionTasks(
     fun task(scope: MenuScope, id: UUID): Map<String, Any> {
         val entry = entry(scope, id)
         val pages = repo.rows("""
-            SELECT to_jsonb(p) - 'lease_id' - 'lease_until' FROM recognition_page p
-            WHERE merchant_id=:merchant AND store_id=:store AND task_id=:id ORDER BY page_no
+            SELECT (to_jsonb(p) - 'lease_id' - 'lease_until') || jsonb_build_object(
+                'semantic_provider',s.provider,'semantic_status',s.status,'semantic_error',s.error_code)
+            FROM recognition_page p LEFT JOIN recognition_semantic_attempt s
+                ON s.merchant_id=p.merchant_id AND s.store_id=p.store_id AND s.task_id=p.task_id AND s.page_id=p.id
+            WHERE p.merchant_id=:merchant AND p.store_id=:store AND p.task_id=:id ORDER BY p.page_no
         """.trimIndent(), scope.parameters + ("id" to id))
         return mapOf("task" to entry, "pages" to pages)
     }
@@ -131,6 +134,10 @@ internal class RecognitionTasks(
                 UPDATE recognition_ocr_attempt SET finished_at=now(),error_code='TASK_CANCELED'
                 WHERE task_id=:id AND finished_at IS NULL
             """.trimIndent(), mapOf("id" to id))
+            db.update("""
+                UPDATE recognition_semantic_attempt SET status='canceled',finished_at=now(),error_code='TASK_CANCELED'
+                WHERE merchant_id=:merchant AND store_id=:store AND task_id=:id AND status='running'
+            """.trimIndent(), scope.parameters + ("id" to id))
         }
         return task(scope, id)
     }
@@ -173,7 +180,7 @@ internal class RecognitionTasks(
             UPDATE recognition_task SET status='processing',started_at=coalesce(started_at,now()),
                 finished_at=NULL,updated_at=now(),version=version+1 WHERE id=:task
         """.trimIndent(), args)
-        db.update("""
+        if (page.path("stage").asText() != "pairing") db.update("""
             INSERT INTO recognition_ocr_attempt (id,merchant_id,store_id,task_id,page_id,asset_id,provider_name,provider_version,provider_kind)
             VALUES (:claim,:merchant,:store,:task,:page,:asset,:provider,:engine,:kind)
         """.trimIndent(), args)
@@ -190,20 +197,92 @@ internal class RecognitionTasks(
 
     @Transactional
     fun complete(work: RecognitionPageWork, reply: OcrReply?, failure: OcrFailure?) {
+        if (!ownsPage(work)) return
+        if (reply != null && failure == null) {
+            val evidence = saveEvidence(work, reply)
+            saveCandidates(work, evidence, rules(evidence))
+        }
+        finishOcr(work, reply, failure)
+        finishPage(work, failure)
+    }
+
+    @Transactional
+    fun prepareSemantic(work: RecognitionPageWork, reply: OcrReply, route: SemanticRoute): SemanticPage? {
+        if (!ownsPage(work)) return null
+        val evidence = saveEvidence(work, reply)
+        finishOcr(work, reply, null)
+        val args = work.parameters() + mapOf("provider" to route.provider, "model" to route.model,
+            "prompt" to SEMANTIC_PROMPT, "contract" to SEMANTIC_CONTRACT)
+        db.update("""
+            INSERT INTO recognition_semantic_attempt (id,merchant_id,store_id,task_id,page_id,model_id,prompt_version,
+                contract_version,provider,status)
+            VALUES (:claim,:merchant,:store,:task,:page,:model,:prompt,:contract,:provider,'running')
+        """.trimIndent(), args)
+        db.update("""
+            UPDATE recognition_page SET stage='pairing',lease_until=now()+interval '90 seconds',updated_at=now(),version=version+1
+            WHERE id=:page AND lease_id=:claim
+        """.trimIndent(), args)
+        return semanticPage(work, evidence)
+    }
+
+    @Transactional(readOnly = true)
+    fun interruptedSemantic(work: RecognitionPageWork): SemanticPage? {
+        val args = work.parameters()
+        val saved = db.queryForObject("""
+            SELECT EXISTS (SELECT 1 FROM recognition_semantic_attempt
+                WHERE merchant_id=:merchant AND store_id=:store AND task_id=:task AND page_id=:page AND status='running')
+        """.trimIndent(), args, Boolean::class.java)
+        if (saved != true) return null
+        val regions = repo.rows("""
+            SELECT to_jsonb(r) FROM recognition_region r
+            WHERE merchant_id=:merchant AND store_id=:store AND page_id=:page ORDER BY reading_order,id
+        """.trimIndent(), args).map { row ->
+            fun points(field: String) = row.path(field).map { OcrPoint(it.path("x").asDouble(), it.path("y").asDouble()) }
+            SemanticRegion(row.uid("id"), OcrRegion(row.path("raw_text").asText(), points("polygon"),
+                row.path("confidence").takeUnless(JsonNode::isNull)?.asDouble(), row.path("reading_order").asInt(),
+                points("preview_polygon").takeIf(List<OcrPoint>::isNotEmpty)))
+        }
+        return semanticPage(work, regions)
+    }
+
+    @Transactional
+    fun finishSemantic(work: RecognitionPageWork, page: SemanticPage, result: SemanticResult) {
+        if (!ownsPage(work)) return
+        val dishes = result.output?.dishes ?: rules(page.regions)
+        val summary = mapOf("item_count" to dishes.size, "unassigned_region_ids" to result.output?.unassigned.orEmpty(),
+            "candidate_source" to if (result.output == null) "rules" else "semantic")
+        val args = work.parameters() + mapOf("state" to result.status, "request" to result.call.requestId,
+            "input" to result.call.inputTokens, "output" to result.call.outputTokens, "duration" to result.elapsed,
+            "error" to result.call.error, "summary" to json.writeValueAsString(summary))
+        val updated = db.update("""
+            UPDATE recognition_semantic_attempt SET status=:state,request_id=:request,input_tokens=:input,
+                output_tokens=:output,duration_ms=:duration,error_code=:error,summary=CAST(:summary AS jsonb),finished_at=now()
+            WHERE merchant_id=:merchant AND store_id=:store AND task_id=:task AND page_id=:page AND status='running'
+        """.trimIndent(), args)
+        if (updated != 1) return
+        saveCandidates(work, page.regions, dishes)
+        finishPage(work, null)
+    }
+
+    private fun ownsPage(work: RecognitionPageWork): Boolean {
         val parent = entry(work.scope, work.task, lock = true)
-        if (parent.path("status").asText() == "canceled") return
-        val params = work.scope.parameters + mapOf("task" to work.task, "page" to work.page, "claim" to work.claim)
-        val valid = db.queryForObject("""
+        if (parent.path("status").asText() == "canceled") return false
+        return db.queryForObject("""
             SELECT EXISTS (SELECT 1 FROM recognition_page WHERE id=:page AND lease_id=:claim AND status='processing')
-        """.trimIndent(), params, Boolean::class.java)
-        if (valid != true) return
-        if (reply != null && failure == null) saveOutput(work, reply)
+        """.trimIndent(), work.parameters(), Boolean::class.java) == true
+    }
+
+    private fun finishOcr(work: RecognitionPageWork, reply: OcrReply?, failure: OcrFailure?) {
         db.update("""
             UPDATE recognition_ocr_attempt SET request_id=:request, raw_payload=:raw, layout=CAST(:layout AS jsonb),
                 error_code=:error,finished_at=now() WHERE id=:claim
-        """.trimIndent(), params + mapOf("request" to (reply?.requestId ?: failure?.requestId)?.take(160),
+        """.trimIndent(), work.parameters() + mapOf("request" to (reply?.requestId ?: failure?.requestId)?.take(160),
             "raw" to (reply?.rawPayload ?: failure?.rawPayload)?.takeIf { it.length <= 2_000_000 },
             "layout" to reply?.layout?.toString(), "error" to failure?.code?.take(100)))
+    }
+
+    private fun finishPage(work: RecognitionPageWork, failure: OcrFailure?) {
+        val params = work.parameters()
         db.update("""
             UPDATE recognition_page SET status=:state,stage=:stage,error_code=:error,retryable=:retry,lease_id=NULL,
                 lease_until=NULL,updated_at=now(),version=version+1 WHERE id=:page
@@ -222,27 +301,58 @@ internal class RecognitionTasks(
         """.trimIndent(), params + ("state" to state))
     }
 
-    private fun saveOutput(work: RecognitionPageWork, reply: OcrReply) {
-        val args = work.scope.parameters + mapOf("task" to work.task, "page" to work.page)
-        val ids = reply.regions.mapIndexed { index, region ->
+    private fun RecognitionPageWork.parameters() = scope.parameters + mapOf("task" to task, "page" to page, "claim" to claim)
+
+    private fun semanticPage(work: RecognitionPageWork, evidence: List<SemanticRegion>): SemanticPage {
+        val image = work.request.image
+        val swapped = image.orientation in 5..8
+        return SemanticPage(work.request.pageNumber, if (swapped) image.height else image.width,
+            if (swapped) image.width else image.height, evidence)
+    }
+
+    private fun saveEvidence(work: RecognitionPageWork, reply: OcrReply): List<SemanticRegion> {
+        val args = work.parameters()
+        return reply.regions.mapIndexed { index, region ->
             val id = UUID.randomUUID()
+            val order = region.readingOrder ?: index + 1
             db.update("""
-                INSERT INTO recognition_region (id,merchant_id,store_id,page_id,raw_text,polygon,confidence,reading_order)
-                VALUES (:id,:merchant,:store,:page,:text,CAST(:polygon AS jsonb),:confidence,:ord)
+                INSERT INTO recognition_region (id,merchant_id,store_id,page_id,raw_text,polygon,preview_polygon,confidence,reading_order)
+                VALUES (:id,:merchant,:store,:page,:text,CAST(:polygon AS jsonb),CAST(:preview AS jsonb),:confidence,:ord)
             """.trimIndent(), args + mapOf("id" to id, "text" to region.text, "polygon" to json.writeValueAsString(region.polygon),
-                "confidence" to region.confidence, "ord" to (region.readingOrder ?: index+1)))
-            id
+                "preview" to region.previewPolygon?.let(json::writeValueAsString), "confidence" to region.confidence, "ord" to order))
+            SemanticRegion(id, region.copy(readingOrder = order))
         }
-        val uprightRegions = reply.regions.map { region ->
+    }
+
+    private fun rules(evidence: List<SemanticRegion>): List<SemanticDish> {
+        val uprightRegions = evidence.map { it.ocr }.map { region ->
             region.previewPolygon?.let { region.copy(polygon = it) } ?: region
         }
-        MenuPairing.pair(uprightRegions).forEach { dish ->
+        return MenuPairing.pair(uprightRegions).map(::SemanticDish)
+    }
+
+    private fun saveCandidates(work: RecognitionPageWork, evidence: List<SemanticRegion>, dishes: List<SemanticDish>) {
+        val args = work.parameters()
+        val ids = evidence.map { it.id }
+        dishes.forEach { candidate ->
+            val dish = candidate.dish
             val id = UUID.randomUUID()
-            val sourceIds = (dish.regions + listOfNotNull(dish.categoryRegion) + dish.relations.map { it.region }).distinct()
+            val semanticallyPaired = "SEMANTIC_EVIDENCE" in dish.reasons
+            val sourceIds = (dish.regions + listOfNotNull(dish.categoryRegion) +
+                dish.prices.takeIf { semanticallyPaired }.orEmpty().flatMap { listOf(it.region) + it.specRegions } +
+                dish.relations.flatMap { listOf(it.region) + it.evidence }).distinct()
                 .map { ids[it] }
             val relationHints = dish.relations.map {
-                mapOf("kind" to it.kind, "regionId" to ids[it.region], "rawText" to it.text)
+                mapOf("kind" to it.kind, "regionId" to ids[it.region], "rawText" to it.text,
+                    "evidenceIds" to it.evidence.distinct().map(ids::get), "details" to it.details)
             }
+            val prices = dish.prices.map { UUID.randomUUID() to it }
+            val variant = dish.hint == "variant"
+            val skus = if (!variant || !semanticallyPaired) emptyList() else prices.mapNotNull { (priceId, price) ->
+                price.spec?.takeIf { price.role == "sale" }?.let { ReviewSku(it, price.unit.orEmpty(), price.amount, priceId) }
+            }
+            val edit = ReviewEdit(dish.name.take(120), mode = if (variant) "variant" else "fixed", skus = skus,
+                combo = candidate.comboDraft, optionGroups = candidate.optionDraft)
             db.update("""
                 INSERT INTO recognition_review_item (id,merchant_id,store_id,task_id,page_id,source_region_id,source_regions,
                   raw_name,normalized_name,category_hint,sales_hint,reasons,edit,relation_hints)
@@ -251,15 +361,15 @@ internal class RecognitionTasks(
             """.trimIndent(), args + mapOf("id" to id, "region" to ids[dish.regions.first()], "regions" to json.writeValueAsString(sourceIds),
                 "raw" to dish.rawName, "name" to dish.name, "category" to dish.category, "hint" to dish.hint,
                 "reasons" to json.writeValueAsString(dish.reasons), "relationHints" to json.writeValueAsString(relationHints),
-                "edit" to json.writeValueAsString(ReviewEdit(dish.name.take(120), mode = if (dish.hint == "variant") "variant" else "fixed"))))
-            dish.prices.forEach { price ->
+                "edit" to json.writeValueAsString(edit)))
+            prices.forEach { (priceId, price) ->
                 db.update("""
                     INSERT INTO recognition_price_candidate (id,merchant_id,store_id,review_item_id,name_region_id,
                       price_region_id,raw_text,amount_minor,billing_unit,confidence,pairing_reason,price_role,suggested_spec)
                     VALUES (:price,:merchant,:store,:item,:name,:region,:text,:amount,:unit,:confidence,:reason,:role,:spec)
-                """.trimIndent(), args + mapOf("price" to UUID.randomUUID(), "item" to id, "name" to ids[dish.regions.first()],
+                """.trimIndent(), args + mapOf("price" to priceId, "item" to id, "name" to ids[dish.regions.first()],
                     "region" to ids[price.region], "text" to price.text, "amount" to price.amount, "unit" to price.unit,
-                    "confidence" to reply.regions[price.region].confidence, "reason" to price.reason, "role" to price.role,
+                    "confidence" to evidence[price.region].ocr.confidence, "reason" to price.reason, "role" to price.role,
                     "spec" to price.spec))
             }
         }

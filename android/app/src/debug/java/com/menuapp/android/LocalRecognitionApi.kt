@@ -2,6 +2,7 @@ package com.menuapp.android
 
 import com.menuapp.android.menu.minorPrice
 import com.menuapp.android.menu.yuanValue
+import com.menuapp.android.menu.ComponentChoice
 import com.menuapp.android.recognition.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -38,6 +39,10 @@ private class LocalRecognitionApi(private val token: String) : RecognitionApi {
     override suspend fun confirm(task: String, items: List<ReviewItem>) =
         reviewData(result("POST", "/$task/confirm", obj("items" to selection(items))))
 
+    override suspend fun attach(task: String, item: ReviewItem, target: String, kind: String, name: String, extra: String) =
+        reviewData(result("POST", "/$task/review/${item.id}/add-on", obj("version" to item.version, "targetId" to target,
+            "targetKind" to kind, "name" to name, "extraMinor" to minorPrice(extra))))
+
     override suspend fun save(task: String, items: List<ReviewItem>, keepDuplicates: Boolean) =
         result("POST", "/$task/save", obj("items" to selection(items), "keepDuplicates" to keepDuplicates))
             .getJSONArray("productIds").length()
@@ -72,7 +77,8 @@ private class LocalRecognitionApi(private val token: String) : RecognitionApi {
     private fun job(data: JSONObject): RecognitionJob {
         val task = data.getJSONObject("task")
         return RecognitionJob(task.getString("id"), task.getString("status"), task.text("provider_kind"), data.rows("pages").map {
-            RecognitionPage(it.getInt("page_no"), it.getString("status"), it.optBoolean("retryable"), it.text("error_code"))
+            RecognitionPage(it.getInt("page_no"), it.getString("status"), it.optBoolean("retryable"), it.text("error_code"),
+                it.text("semantic_provider"), it.text("semantic_status"))
         }, task.text("provider_name"))
     }
 
@@ -84,9 +90,17 @@ private class LocalRecognitionApi(private val token: String) : RecognitionApi {
                     price.text("billing_unit"), price.text("price_role").orEmpty(), price.text("suggested_spec"),
                     price.text("pairing_reason").orEmpty(), price.optDouble("confidence").takeUnless(Double::isNaN))
             }, form(row.getJSONObject("edit")), row.optBoolean("reviewed"), row.rows("source_spans").map { it.getString("raw_text") },
-            row.rows("relation_hints").map { it.getString("rawText") })
+            row.rows("relation_hints").map {
+                val details = it.optJSONObject("details")
+                ReviewRelation(it.getString("kind"), it.getString("rawText"), it.strings("evidenceIds"), details?.text("targetId"),
+                    details?.text("targetKind"), details?.text("targetName"), details?.optBoolean("pending") == true)
+            })
     }, data.rows("categories").associate { it.getString("id") to it.getString("name") },
-        data.rows("component_products").associate { it.getString("id") to it.getString("name") })
+        data.rows("component_products").map { product ->
+            ComponentChoice(product.getString("id"), product.getString("name"),
+                product.rows("skus").map { it.getString("id") to it.getString("name") })
+        }, data.rows("attachment_products").associate { it.getString("id") to it.getString("name") },
+        data.rows("unassigned_spans").map { UnassignedSpan(it.getInt("page_no"), it.getString("raw_text"), it.getString("id")) })
 
     private fun form(data: JSONObject): ReviewForm {
         val portion = data.optJSONObject("portion")
@@ -97,10 +111,12 @@ private class LocalRecognitionApi(private val token: String) : RecognitionApi {
             }, data.optBoolean("draftOnly"), portion?.text("content").orEmpty(),
             portion?.text("quantity").orEmpty(), portion?.text("unit").orEmpty(),
             data.text("salesUnit").orEmpty(),
-            data.rows("combo").map { ReviewComponentForm(it.text("productId"), it.text("quantity").orEmpty(), yuanValue(it.long("extraMinor"))) },
+            data.rows("combo").map { ReviewComponentForm(it.text("productId"), it.text("quantity").orEmpty(),
+                yuanValue(it.long("extraMinor")), it.text("skuId")) },
             data.rows("optionGroups").map { group ->
                 ReviewOptionGroupForm(group.getString("name"), group.getInt("minSelect").toString(), group.getInt("maxSelect").toString(),
-                    group.rows("options").map { ReviewOptionForm(it.getString("name"), yuanValue(it.long("extraMinor"))) })
+                    group.rows("options").map { ReviewOptionForm(it.getString("name"), yuanValue(it.long("extraMinor")), it.text("sourceItemId")) },
+                    group.optBoolean("generatedForAddOns"))
             })
     }
 
@@ -118,12 +134,15 @@ private class LocalRecognitionApi(private val token: String) : RecognitionApi {
                 if (quantity.isNotEmpty() && !quantity.matches(Regex("[0-9]{1,12}(\\.[0-9]{1,6})?"))) {
                     throw RecognitionIssue("请填写合法的套餐份数。")
                 }
-                obj("productId" to it.productId, "quantity" to quantity.toBigDecimalOrNull(), "extraMinor" to minorPrice(it.extra))
+                obj("productId" to it.productId, "skuId" to it.skuId, "quantity" to quantity.toBigDecimalOrNull(), "extraMinor" to minorPrice(it.extra))
             }), "optionGroups" to JSONArray(form.optionGroups.map { group ->
                 obj("name" to group.name,
                     "minSelect" to (group.min.toIntOrNull() ?: throw RecognitionIssue("请填写最少选择数量。")),
                     "maxSelect" to (group.max.toIntOrNull() ?: throw RecognitionIssue("请填写最多选择数量。")),
-                    "options" to JSONArray(group.options.map { obj("name" to it.name, "extraMinor" to minorPrice(it.extra)) }))
+                    "generatedForAddOns" to group.generatedForAddOns,
+                    "options" to JSONArray(group.options.map {
+                        obj("name" to it.name, "extraMinor" to minorPrice(it.extra), "sourceItemId" to it.sourceItemId)
+                    }))
             }), "skus" to JSONArray(form.skus.map {
                 obj("name" to it.name, "unit" to it.unit, "amount" to minorPrice(it.amount),
                     "candidateId" to it.candidateId, "confirmed" to it.confirmed)
