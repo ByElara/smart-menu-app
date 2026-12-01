@@ -23,4 +23,4 @@
 
 当前目标为等级二。保留图片采集、本地 OCR、AI 菜单语义理解、人工校对、中央菜单与平台适配入口的完整演示路径。V1 仅实际适配美团外卖，京东秒送和淘宝闪购暂缓并保留入口，美团点餐小程序为 V2，支付宝点餐小程序已放弃。正式发布与试点保留在后续路线中。
 
-真实 Qwen 单页联调在 `codex/qwen-live-api-smoke-test-v0.1` 准备。负责人确认地域、兼容 Base URL 和预算并批准后，复用一页自生成菜单，从 Android 上传发起一次真实 `RecognitionTask`。验收看模型 JSON 和证据校验、缺价保留、Token 与费用记录、校对后中央菜单保存和冷启动读回。真实样本评测需要单独授权。[审批数据和联调步骤](19-qwen-live-api-smoke-test-v0.1.md)
+真实 Qwen 单页联调准备已随 [PR #10](https://github.com/ByElara/smart-menu-app/pull/10) 合入 `main`。Windows 凭证脚本负责一次录入、显式启用时自动读取，云端沿用同名环境变量。待按本机配置完成 Key 录入且负责人另行批准单次调用后，从 Android 上传一页自生成菜单并发起真实 `RecognitionTask`。验收检查模型 JSON 和证据校验、缺价保留、Token 与费用记录、校对后中央菜单保存和冷启动读回。真实样本评测需要单独授权。[凭证和启动命令](20-local-and-cloud-secret-configuration-v0.1.md) · [单页验收](19-qwen-live-api-smoke-test-v0.1.md)
