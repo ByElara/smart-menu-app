@@ -142,3 +142,31 @@ Android 设备联调使用独立本地 PaddleOCR 3.7.0、PP-OCRv6 medium CPU 与
 | `smart-menu-qwen-semantic-review-relations-v0.1-evidence.zip` | `b70f7378f4b94e3b9a561cd0b9561310edeaef82b1b7826bbac194a1138c3c66` |
 
 实际百炼用量和费用均为零。真实商家图片或 OCR 文本的使用审批仍依照原授权台账。
+
+## PR #9 加料关联生命周期修复
+
+基线为 [`71e92674d1f89b87f5f78d3102b5dc67a0fc1e35`](https://github.com/ByElara/smart-menu-app/commit/71e92674d1f89b87f5f78d3102b5dc67a0fc1e35)。原逻辑在关联时把加料候选标记为 `saved`，主菜退出校对时只更新主菜。加料候选因此可能停在 `saved`，无法重新选择主菜。
+
+主菜执行暂缓、无法识别或删除时，后端在同一识别任务锁和数据库事务内核对双方关系。来源须属于同一商家、门店与任务，并仍指向当前主菜，且尚未形成中央商品。加料恢复为 `draft`，保留 OCR 原文、区域、原价候选和最新人工编辑的名称及加价。源行清除 `add_on_target`，主菜按稳定 `sourceItemId` 移除对应选项与关系线索。自动生成的加料组在移除其最后一个选项时删除，其他手工选项和组保留。
+
+草稿保存与确认继续保留关系。正常入库沿用中央菜单的原有选项结构。`targetKind=central` 仍可记录空加价，金额确认后才加入正式加料组。Android 用原校对页刷新服务端返回的状态，增量字段只在识别校对草稿中传递。Flyway、PaddleOCR、Qwen 识别逻辑和中央菜单结构沿用基线。
+
+每次变更检查请求版本，写入时再次匹配记录版本，并保存主菜与每条加料的独立前后快照。旧草稿可从有完整审计链且选项位置仍可证实的记录恢复来源 ID。旧版曾编辑过且无法证明来源的选项保留，避免误删手工选项；加料候选仍释放回待关联。已在旧版变成不可编辑的历史记录未做批量修复。
+
+### 本轮回归
+
+| 检查 | 实际结果 |
+|---|---|
+| `./gradlew bootJar test --rerun-tasks --offline` | JAR 构建成功。38 项通过，0 失败、0 跳过，其中 27 项在独立 PostgreSQL 17.12 执行。空库 V1–V10 迁移全部成功。 |
+| 新增数据库用例 | 5 个，包含暂缓、无法识别和删除三个参数化用例，以及并发和旧版审计恢复两个用例。验证多源解除、同名手工项保留、主菜相互隔离、中央加料待确认、证据与审计一致、重复请求、版本冲突和跨门店拒绝。既有套餐入库用例增加已入库关联保护的断言。 |
+| `./gradlew :app:assembleDebug :app:assembleRelease :app:lintRelease --offline` | Debug 和未签名 Release 构建成功。Release Lint 0 错误。10 条既有警告的文件、行号和类型均与上一轮一致。 |
+| Pixel 7 Android 16 模拟器 | 导入合成菜单，经本地 PaddleOCR 与语义夹具生成候选。在主菜校对页将已关联海苔加价改为 2.75 元并保存草稿。将主菜暂缓后，加料恢复待关联并保留 2.75 元和原始证据。用同一候选重新关联已有中央主菜，后端读回 275 分。无法识别、删除和并发由 PostgreSQL 集成覆盖。 |
+
+### 本轮预发行
+
+归档 APK 单独构建并通过签名验证，证据 ZIP 包括 3 张模拟器截图、构建与测试日志、Flyway 结果和模拟器读回记录。状态为等待负责人验收。真实百炼调用和费用为零，正式联调仍待批准。[PR #9](https://github.com/ByElara/smart-menu-app/pull/9) · [生命周期修复预发行](https://github.com/ByElara/smart-menu-app/releases/tag/delivery/2026-12-01-qwen-addon-lifecycle-v0.1)
+
+| 附件 | SHA-256 |
+|---|---|
+| `smart-menu-qwen-addon-lifecycle-v0.1-archive-debug.apk` | `fda9379985a3f2eb8c4234ccf074c075311fc1b7fb1e9e5f3f55d546bc9b0cea` |
+| `smart-menu-qwen-addon-lifecycle-v0.1-evidence.zip` | `179f8e6d9a0e4cb40fd14a9e3dbdff24d7318833e806607ff57d895b06812953` |

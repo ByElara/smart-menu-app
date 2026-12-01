@@ -30,10 +30,10 @@ internal data class ReviewComponentForm(
 internal data class ReviewRelation(val kind: String, val raw: String, val regions: List<String>,
     val target: String? = null, val targetKind: String? = null, val targetName: String? = null, val pending: Boolean = false)
 internal data class UnassignedSpan(val page: Int, val raw: String, val region: String)
-internal data class ReviewOptionForm(val name: String = "", val extra: String = "")
+internal data class ReviewOptionForm(val name: String = "", val extra: String = "", val sourceItemId: String? = null)
 internal data class ReviewOptionGroupForm(
     val name: String = "", val min: String = "0", val max: String = "1",
-    val options: List<ReviewOptionForm> = emptyList(),
+    val options: List<ReviewOptionForm> = emptyList(), val generatedForAddOns: Boolean = false,
 )
 internal data class ReviewForm(
     val name: String = "", val categoryId: String? = null, val mode: String = "fixed", val unit: String = "",

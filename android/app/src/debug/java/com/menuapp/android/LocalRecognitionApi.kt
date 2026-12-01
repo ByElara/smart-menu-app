@@ -115,7 +115,8 @@ private class LocalRecognitionApi(private val token: String) : RecognitionApi {
                 yuanValue(it.long("extraMinor")), it.text("skuId")) },
             data.rows("optionGroups").map { group ->
                 ReviewOptionGroupForm(group.getString("name"), group.getInt("minSelect").toString(), group.getInt("maxSelect").toString(),
-                    group.rows("options").map { ReviewOptionForm(it.getString("name"), yuanValue(it.long("extraMinor"))) })
+                    group.rows("options").map { ReviewOptionForm(it.getString("name"), yuanValue(it.long("extraMinor")), it.text("sourceItemId")) },
+                    group.optBoolean("generatedForAddOns"))
             })
     }
 
@@ -138,7 +139,10 @@ private class LocalRecognitionApi(private val token: String) : RecognitionApi {
                 obj("name" to group.name,
                     "minSelect" to (group.min.toIntOrNull() ?: throw RecognitionIssue("请填写最少选择数量。")),
                     "maxSelect" to (group.max.toIntOrNull() ?: throw RecognitionIssue("请填写最多选择数量。")),
-                    "options" to JSONArray(group.options.map { obj("name" to it.name, "extraMinor" to minorPrice(it.extra)) }))
+                    "generatedForAddOns" to group.generatedForAddOns,
+                    "options" to JSONArray(group.options.map {
+                        obj("name" to it.name, "extraMinor" to minorPrice(it.extra), "sourceItemId" to it.sourceItemId)
+                    }))
             }), "skus" to JSONArray(form.skus.map {
                 obj("name" to it.name, "unit" to it.unit, "amount" to minorPrice(it.amount),
                     "candidateId" to it.candidateId, "confirmed" to it.confirmed)

@@ -11,6 +11,8 @@ import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.CsvSource
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc
 import org.springframework.boot.test.context.SpringBootTest
@@ -31,6 +33,9 @@ import java.math.BigDecimal
 import java.time.Instant
 import java.time.OffsetDateTime
 import java.util.HexFormat
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import javax.imageio.ImageIO
 
 @SpringBootTest
@@ -854,14 +859,14 @@ internal class MenuIntegrationTest @Autowired constructor(
         val parts = listOf(ReviewComboItem(variantId, BigDecimal("2"), largeSku, 350),
             ReviewComboItem(fixedId, BigDecimal.ONE, extraMinor = 0))
         val edit = ReviewEdit("复核家庭套餐", unit = "套", amount = 5900, combo = parts,
-            optionGroups = listOf(ReviewOptionGroup("加料", options = listOf(ReviewOption("人工核对加料", 150)))))
+            optionGroups = listOf(ReviewOptionGroup("加料", options = listOf(ReviewOption("人工核对加料", 150, addOn)), generatedForAddOns = true)))
         val version = host["version"].asLong()
         recognitionCall("PUT", "$path/$combo", ReviewAction(version, "confirm", edit.copy(combo =
             listOf(parts[0], parts[1].copy(skuId = largeSku)))), 400)
         recognitionCall("PUT", "$path/$combo", ReviewAction(version, "confirm", edit.copy(combo =
             listOf(parts[0].copy(skuId = null), parts[1]))), 400)
         recognitionCall("PUT", "$path/$combo", ReviewAction(version, "confirm", edit.copy(optionGroups =
-            listOf(ReviewOptionGroup("加料", options = listOf(ReviewOption("人工核对加料", null)))))), 400)
+            listOf(ReviewOptionGroup("加料", options = listOf(ReviewOption("人工核对加料", null, addOn)), generatedForAddOns = true)))), 400)
         recognitionCall("PUT", "$path/$combo", ReviewAction(version, "confirm", edit))
         val receipt = ReviewBatch(listOf(ReviewSelection(combo, version + 1)))
         val saved = recognitionCall("POST", "/${work.task}/save", receipt)
@@ -876,6 +881,164 @@ internal class MenuIntegrationTest @Autowired constructor(
         assertEquals(1, db.queryForObject("SELECT count(*) FROM product WHERE recognition_task_id=?", Int::class.java, work.task))
         assertEquals(3, db.queryForObject("SELECT count(*) FROM recognition_review_audit WHERE action='attach_add_on' AND item_id IN (?,?,?)",
             Int::class.java, combo, addOn, another))
+        recognitionCall("PUT", "$path/$combo", ReviewAction(version + 2, "delete"), 400)
+        val after = recognitionCall("GET", path)
+        assertEquals("saved", after["items"].first { it.uid("id") == addOn }["state"].asText())
+        assertEquals(central, call("GET", "/products/${saved["productIds"].single().asText()}"))
+    }
+
+    @ParameterizedTest
+    @CsvSource("defer,deferred,171", "unreadable,unreadable,172", "delete,deleted,173")
+    fun `host transitions release all scoped draft add ons by source ID`(action: String, state: String, seed: Int) {
+        val path = addOnLifecycleReview(seed)
+        fun rows() = recognitionCall("GET", path)["items"].associateBy { it["normalized_name"].asText() }
+        val originals = rows()
+        val host = originals.getValue("生命周期主菜").uid("id")
+        val another = originals.getValue("生命周期另一主菜").uid("id")
+        val first = originals.getValue("生命周期海苔").uid("id")
+        val second = originals.getValue("生命周期鹌鹑蛋").uid("id")
+        val other = originals.getValue("生命周期芝士").uid("id")
+        val centralSource = originals.getValue("生命周期脆片").uid("id")
+        val central = create(ProductInput("生命周期中央主菜 $seed", billingUnit = "份", amountMinor = 1600))["product"].uid("id")
+        val manual = ReviewOption("同名手工选项", 450)
+        val hostEdit = ReviewEdit("已经核对主菜", unit = "份", amount = 3500,
+            optionGroups = listOf(ReviewOptionGroup("加料", options = listOf(manual)),
+                ReviewOptionGroup("手动汤底", options = listOf(ReviewOption("原味", 0)))))
+        recognitionCall("PUT", "$path/$host", ReviewAction(1, "save", hostEdit))
+        recognitionCall("POST", "$path/$first/add-on", ReviewAddOn(1, host, "review", "人工改名海苔", 230))
+        recognitionCall("POST", "$path/$second/add-on", ReviewAddOn(1, host, "review", "人工改名鹌鹑蛋", null))
+        recognitionCall("POST", "$path/$other/add-on", ReviewAddOn(1, another, "review", "另一个主菜的芝士", 200))
+        val pending = ReviewAddOn(1, central, "central", "中央加料脆片", null)
+        recognitionCall("POST", "$path/$centralSource/add-on", pending)
+        val attached = rows()
+        val editedHost = json.treeToValue(attached.getValue("生命周期主菜")["edit"], ReviewEdit::class.java)
+        val renamed = editedHost.copy(optionGroups = editedHost.optionGroups.map { g -> g.copy(options = g.options.map {
+            if (it.sourceItemId == first) it.copy(name = manual.name, extraMinor = 275) else it
+        }) })
+        val hostVersion = attached.getValue("生命周期主菜")["version"].asLong()
+        recognitionCall("PUT", "$path/$host", ReviewAction(hostVersion, "save", renamed))
+        assertEquals("saved", rows().getValue("生命周期海苔")["state"].asText())
+        recognitionCall("PUT", "$path/$host", ReviewAction(hostVersion, action), 409)
+        recognitionCall("PUT", "$path/$host", ReviewAction(hostVersion + 1, action), 404, secondToken)
+        assertEquals("saved", rows().getValue("生命周期鹌鹑蛋")["state"].asText())
+        recognitionCall("PUT", "$path/$host", ReviewAction(hostVersion + 1, action))
+        recognitionCall("PUT", "$path/$host", ReviewAction(hostVersion + 1, action), 409)
+
+        val after = rows()
+        val cleanedHost = after.getValue("生命周期主菜")
+        assertEquals(state, cleanedHost["state"].asText())
+        assertEquals(hostEdit, json.treeToValue(cleanedHost["edit"], ReviewEdit::class.java))
+        assertTrue(cleanedHost["relation_hints"].none { it["details"]?.has("sourceItemId") == true })
+        listOf("生命周期海苔", "生命周期鹌鹑蛋").forEach { key ->
+            val before = originals.getValue(key)
+            val detached = after.getValue(key)
+            assertEquals("draft", detached["state"].asText())
+            assertEquals(3, detached["version"].asInt())
+            assertTrue(detached["product_id"].isNull)
+            listOf("raw_name", "source_regions", "source_spans", "candidates", "relation_hints").forEach { field ->
+                assertEquals(before[field], detached[field], field)
+            }
+            val audit = db.queryForMap("""
+                SELECT before_value->>'state' AS previous,after_value->>'state' AS next
+                FROM recognition_review_audit WHERE item_id=? AND action='detach_add_on'
+            """.trimIndent(), detached.uid("id"))
+            assertEquals(mapOf("previous" to "saved", "next" to "draft"), audit)
+        }
+        val preserved = after.getValue("生命周期海苔")["edit"]
+        assertEquals(manual.name, preserved["name"].asText())
+        assertEquals(275, preserved["amount"].asInt())
+        assertTrue(after.getValue("生命周期鹌鹑蛋")["edit"]["amount"].isNull)
+        assertEquals(attached.getValue("生命周期另一主菜"), after.getValue("生命周期另一主菜"))
+        assertEquals(attached.getValue("生命周期芝士"), after.getValue("生命周期芝士"))
+        assertEquals(attached.getValue("生命周期脆片"), after.getValue("生命周期脆片"))
+        assertTrue(after.getValue("生命周期脆片")["edit"]["amount"].isNull)
+        assertTrue(call("GET", "/products/$central")["option_groups"].isEmpty)
+        recognitionCall("POST", "$path/$centralSource/add-on", pending.copy(version = 2, extraMinor = 350))
+        assertEquals(350, call("GET", "/products/$central")["option_groups"].single()["items"].single()["extra_minor"].asInt())
+        val reattach = ReviewAddOn(3, another, "review", preserved["name"].asText(), preserved["amount"].asLong())
+        recognitionCall("POST", "$path/$first/add-on", reattach)
+        recognitionCall("POST", "$path/$first/add-on", reattach, 409)
+        assertEquals(2, rows().getValue("生命周期另一主菜")["edit"]["optionGroups"].single()["options"].size())
+    }
+
+    @Test
+    fun `concurrent host transitions detach each source once`() {
+        val path = addOnLifecycleReview(174)
+        val initial = recognitionCall("GET", path)["items"]
+        val host = initial[0].uid("id")
+        val source = initial[2].uid("id")
+        recognitionCall("POST", "$path/$source/add-on", ReviewAddOn(1, host, "review", "并发来源", 200))
+        val ready = CountDownLatch(2)
+        val start = CountDownLatch(1)
+        val pool = Executors.newFixedThreadPool(2)
+        try {
+            val responses = listOf("defer", "delete").map { action -> pool.submit<Int> {
+                ready.countDown()
+                check(start.await(5, TimeUnit.SECONDS))
+                http.perform(request(HttpMethod.PUT, "/api/v1/recognition$path/$host")
+                    .header("Authorization", "Bearer $token").contentType("application/json")
+                    .content(json.writeValueAsString(ReviewAction(2, action)))).andReturn().response.status
+            } }
+            assertTrue(ready.await(5, TimeUnit.SECONDS))
+            start.countDown()
+            assertEquals(listOf(200, 409), responses.map { it.get(15, TimeUnit.SECONDS) }.sorted())
+        } finally {
+            start.countDown()
+            pool.shutdownNow()
+        }
+        val review = recognitionCall("GET", path)["items"]
+        assertTrue(review[0]["edit"]["optionGroups"].isEmpty)
+        assertEquals("draft", review[2]["state"].asText())
+        assertEquals(3, review[2]["version"].asInt())
+        assertEquals(1L, db.queryForMap("SELECT count(*) AS total FROM recognition_review_audit WHERE item_id=? AND action='detach_add_on'", source)["total"])
+    }
+
+    @Test
+    fun `legacy sources are recovered from audited insertion and never matched by text`() {
+        val path = addOnLifecycleReview(175)
+        val initial = recognitionCall("GET", path)["items"]
+        val provenHost = initial[0].uid("id")
+        val changedHost = initial[1].uid("id")
+        val first = initial[2].uid("id")
+        val second = initial[3].uid("id")
+        listOf(provenHost to first, changedHost to second).forEach { (host, source) ->
+            recognitionCall("POST", "$path/$source/add-on", ReviewAddOn(1, host, "review", "旧版加料", 200))
+            db.update("""
+                UPDATE recognition_review_item SET edit=edit #- '{optionGroups,0,options,0,sourceItemId}' #- '{optionGroups,0,generatedForAddOns}' WHERE id=?
+            """.trimIndent(), host)
+            db.update("""
+                UPDATE recognition_review_audit SET after_value=after_value
+                  #- '{edit,optionGroups,0,options,0,sourceItemId}' #- '{edit,optionGroups,0,generatedForAddOns}'
+                WHERE item_id=? AND action='attach_add_on'
+            """.trimIndent(), host)
+        }
+        val before = recognitionCall("GET", path)["items"]
+        assertEquals(first, before[0]["edit"]["optionGroups"].single()["options"].single().uid("sourceItemId"))
+        val edited = ReviewEdit("生命周期另一主菜", optionGroups = listOf(
+            ReviewOptionGroup("加料", options = listOf(ReviewOption("旧草稿中的手工替换", 900)))))
+        recognitionCall("PUT", "$path/$changedHost", ReviewAction(2, "save", edited))
+        recognitionCall("PUT", "$path/$provenHost", ReviewAction(2, "defer"))
+        recognitionCall("PUT", "$path/$changedHost", ReviewAction(3, "defer"))
+        val after = recognitionCall("GET", path)["items"]
+        assertTrue(after[0]["edit"]["optionGroups"].isEmpty)
+        assertEquals(edited, json.treeToValue(after[1]["edit"], ReviewEdit::class.java))
+        assertEquals(listOf("draft", "draft"), (2..3).map { after[it]["state"].asText() })
+    }
+
+    private fun addOnLifecycleReview(seed: Int): String {
+        val (work, _) = semanticPageWork(seed)
+        val names = listOf("生命周期主菜", "生命周期另一主菜", "生命周期海苔", "生命周期鹌鹑蛋", "生命周期芝士", "生命周期脆片")
+        val spans = names.mapIndexed { i, name -> word(name, .05, .15 + i * .12) } + word("加2元", .72, .39)
+        val page = requireNotNull(recognition.prepareSemantic(work, OcrReply(null, "{}", spans), SemanticRoute("fixture", QWEN_MENU_MODEL)))
+        val ids = page.regions.map { it.id.toString() }
+        val wire = json.writeValueAsString(mapOf("contract_version" to SEMANTIC_CONTRACT, "unassigned_region_ids" to emptyList<String>(),
+            "items" to names.indices.map { i -> mapOf("name_region_ids" to listOf(ids[i]), "sales_hint" to if (i < 2) "fixed" else "add_on",
+                "category_region_id" to null, "price_candidates" to if (i == 2) listOf(mapOf("region_id" to ids.last(),
+                    "role" to "add_on", "spec_region_ids" to emptyList<String>())) else emptyList<Map<String, Any>>(),
+                "combo_components" to emptyList<String>(), "option_groups" to emptyList<String>(), "uncertainties" to emptyList<String>()) }))
+        recognition.finishSemantic(work, page, SemanticResult("succeeded", output =
+            SemanticContract(json).validate(wire, page, page.regions.map { it.id }.toSet())))
+        return "/${work.task}/review"
     }
 
     @Test

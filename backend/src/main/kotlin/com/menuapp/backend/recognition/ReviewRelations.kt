@@ -11,9 +11,10 @@ import java.util.UUID
 data class ReviewComboItem(
     val productId: UUID?, val quantity: BigDecimal?, val skuId: UUID? = null, val extraMinor: Long? = null,
 )
-data class ReviewOption(val name: String, val extraMinor: Long?)
+data class ReviewOption(val name: String, val extraMinor: Long?, val sourceItemId: UUID? = null)
 data class ReviewOptionGroup(
     val name: String, val minSelect: Int = 0, val maxSelect: Int = 1, val options: List<ReviewOption> = emptyList(),
+    val generatedForAddOns: Boolean = false,
 )
 
 internal class ReviewRelations(private val repo: MenuRepository) {
@@ -25,9 +26,17 @@ internal class ReviewRelations(private val repo: MenuRepository) {
 
     fun withAddOn(groups: List<ReviewOptionGroup>, option: ReviewOption): List<ReviewOptionGroup> {
         val existing = groups.firstOrNull { key(it.name) == "加料" }
-        if (existing == null) return groups + ReviewOptionGroup("加料", options = listOf(option))
+        if (existing == null) return groups + ReviewOptionGroup("加料", options = listOf(option), generatedForAddOns = true)
         if (existing.options.any { key(it.name) == key(option.name) }) invalid("主菜的加料组已有同名选项，请在主菜内核对。")
         return groups.map { if (it == existing) it.copy(options = it.options + option) else it }
+    }
+
+    fun withoutAddOns(groups: List<ReviewOptionGroup>, sources: Set<UUID>): List<ReviewOptionGroup> {
+        if (sources.isEmpty()) return groups
+        return groups.mapNotNull { group ->
+            val options = group.options.filterNot { it.sourceItemId in sources }
+            if (options.isEmpty() && group.options.isNotEmpty() && group.generatedForAddOns) null else group.copy(options = options)
+        }
     }
 
     fun addToProduct(scope: MenuScope, product: UUID, name: String, extra: Long) {

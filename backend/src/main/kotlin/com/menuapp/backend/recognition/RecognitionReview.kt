@@ -61,7 +61,11 @@ internal class RecognitionReview(private val tasks: RecognitionTasks, private va
             WHERE a.merchant_id=:merchant AND a.store_id=:store AND a.task_id=:task AND a.status='succeeded'
             ORDER BY p.page_no,r.reading_order
         """.trimIndent(), args)
-        return status + mapOf("items" to items, "categories" to repo.categories(scope, false),
+        return status + mapOf("items" to items.map { row ->
+            if (row.path("state").asText() in setOf("draft", "confirmed") && linkedAddOns(row).isNotEmpty()) {
+                row.deepCopy<ObjectNode>().set<JsonNode>("edit", json.valueToTree(reviewEdit(scope, row)))
+            } else row
+        }, "categories" to repo.categories(scope, false),
             "component_products" to central.components(scope), "attachment_products" to relations.attachmentProducts(scope),
             "unassigned_spans" to unassigned)
     }
@@ -107,9 +111,18 @@ internal class RecognitionReview(private val tasks: RecognitionTasks, private va
             "delete" -> "deleted"
             else -> invalid("不支持的校对操作。")
         }
-        val edit = input.edit ?: edit(row)
+        val previous = reviewEdit(scope, row)
+        val edit = input.edit?.let { carryUnchangedSources(previous, it) } ?: previous
+        val sources = edit.optionGroups.flatMap { it.options }.mapNotNull { it.sourceItemId }
+        if (sources.distinct().size != sources.size || !linkedAddOns(row).containsAll(sources)) {
+            invalid("自选项的加料来源无效，请刷新校对结果。")
+        }
         validate(scope, row, edit, next == "confirmed")
-        write(scope, task, row, next, edit, input.action)
+        val detach = if (next in setOf("deferred", "unreadable", "deleted")) {
+            detachAddOns(scope, task, row, previous, edit)
+        } else emptySet()
+        write(scope, task, row, next, edit.copy(optionGroups = relations.withoutAddOns(edit.optionGroups, detach)), input.action,
+            hints = row.path("relation_hints").filterNot { hint -> detach.any { linkedSource(hint) == it } })
         return list(scope, task)
     }
 
@@ -135,10 +148,10 @@ internal class RecognitionReview(private val tasks: RecognitionTasks, private va
         val target = when (input.targetKind) {
             "review" -> {
                 val host = item(scope, task, input.targetId)
-                val edit = edit(host)
+                val edit = reviewEdit(scope, host)
                 if (host.path("sales_hint").asText() == "add_on" || host.path("state").asText() !in setOf("draft", "confirmed") ||
                     edit.name.isBlank()) invalid("请选择同一任务中可编辑的主菜。")
-                val next = edit.copy(optionGroups = relations.withAddOn(edit.optionGroups, option))
+                val next = edit.copy(optionGroups = relations.withAddOn(edit.optionGroups, option.copy(sourceItemId = id)))
                 validate(scope, host, next, false)
                 write(scope, task, host, "draft", next, "attach_add_on", relation = json.valueToTree(mapOf(
                     "kind" to "add_on", "rawText" to label, "evidenceIds" to evidence,
@@ -163,6 +176,88 @@ internal class RecognitionReview(private val tasks: RecognitionTasks, private va
             )))
         return list(scope, task)
     }
+
+    private fun detachAddOns(scope: MenuScope, task: UUID, host: JsonNode, previous: ReviewEdit, proposed: ReviewEdit): Set<UUID> {
+        val options = (previous.optionGroups + proposed.optionGroups).flatMap { it.options }.associateBy { it.sourceItemId }
+        val hostId = host.path("id").asText()
+        return linkedAddOns(host).filterTo(mutableSetOf()) { id ->
+            val source = findItem(scope, task, id) ?: return@filterTo false
+            if (source.path("sales_hint").asText() != "add_on" || source.path("state").asText() != "saved" ||
+                !source.path("product_id").isNull) return@filterTo false
+            val hints = source.path("relation_hints").toList()
+            val link = hints.singleOrNull { hint ->
+                val target = hint.path("details")
+                hint.path("kind").asText() == "add_on_target" && target.path("targetKind").asText() == "review" &&
+                    target.path("targetId").asText() == hostId
+            } ?: return@filterTo false
+            val sourceEdit = edit(source)
+            val updated = options[id]?.let { sourceEdit.copy(name = it.name, amount = it.extraMinor) } ?: sourceEdit
+            write(scope, task, source, "draft", updated, "detach_add_on", hints = hints.filterNot { it == link })
+            true
+        }
+    }
+
+    private fun linkedSource(hint: JsonNode): UUID? = hint.path("details").path("sourceItemId").textValue()
+        ?.takeIf { hint.path("kind").asText() == "add_on" }?.let(UUID::fromString)
+
+    private fun linkedAddOns(row: JsonNode) = row.path("relation_hints").mapNotNull(::linkedSource).toSet()
+
+    private data class LegacyOption(val group: Int, val option: Int, val generatedGroup: Boolean)
+
+    private fun reviewEdit(scope: MenuScope, row: JsonNode): ReviewEdit {
+        val current = edit(row)
+        val missing = linkedAddOns(row) - current.optionGroups.flatMap { it.options }.mapNotNull { it.sourceItemId }.toSet()
+        if (missing.isEmpty()) return current
+        val events = repo.rows("""
+            SELECT to_jsonb(a) FROM recognition_review_audit a
+            WHERE merchant_id=:merchant AND store_id=:store AND item_id=:id
+              AND (after_value->>'version')::bigint <= :version
+            ORDER BY (after_value->>'version')::bigint
+        """.trimIndent(), scope.parameters + mapOf("id" to row.uid("id"), "version" to row.path("version").asLong()))
+        val last = events.lastOrNull()?.path("after_value") ?: return current
+        if (last.path("version") != row.path("version") || edit(last).optionGroups != current.optionGroups) return current
+        val positions = mutableMapOf<UUID, LegacyOption>()
+        // Only audit-proven positions survive. Older drafts did not distinguish a replaced option from a manual one.
+        events.forEach { event ->
+            val before = event.path("before_value")
+            val after = event.path("after_value")
+            val oldGroups = edit(before).optionGroups
+            val newGroups = edit(after).optionGroups
+            val attach = event.path("action").asText() == "attach_add_on"
+            positions.entries.removeIf { (_, position) ->
+                val old = oldGroups.getOrNull(position.group)
+                val new = newGroups.getOrNull(position.group)
+                old != new && !(attach && appended(old, new))
+            }
+            val source = (linkedAddOns(after) - linkedAddOns(before)).singleOrNull()
+            if (attach && source != null) {
+                val index = newGroups.indices.singleOrNull { appended(oldGroups.getOrNull(it), newGroups[it]) }
+                if (index != null && newGroups[index].options.last().sourceItemId == null) {
+                    val generated = index == oldGroups.size || positions.values.any { it.group == index && it.generatedGroup }
+                    positions[source] = LegacyOption(index, newGroups[index].options.lastIndex, generated)
+                }
+            }
+        }
+        val proven = positions.filterKeys { it in missing }
+        val legacy = proven.entries.associate { (id, pos) -> (pos.group to pos.option) to id }
+        val generated = proven.values.filter { it.generatedGroup }.map { it.group }.toSet()
+        return current.copy(optionGroups = current.optionGroups.mapIndexed { groupIndex, group ->
+            group.copy(generatedForAddOns = group.generatedForAddOns || groupIndex in generated,
+                options = group.options.mapIndexed { optionIndex, option ->
+                    legacy[groupIndex to optionIndex]?.let { option.copy(sourceItemId = it) } ?: option
+                })
+        })
+    }
+
+    private fun appended(old: ReviewOptionGroup?, new: ReviewOptionGroup?): Boolean = new != null &&
+        if (old == null) new.options.size == 1 else new.options.size == old.options.size + 1 && new.copy(options = new.options.dropLast(1)) == old
+
+    private fun carryUnchangedSources(current: ReviewEdit, proposed: ReviewEdit): ReviewEdit = proposed.copy(
+        optionGroups = proposed.optionGroups.mapIndexed { index, group ->
+            val previous = current.optionGroups.getOrNull(index) ?: return@mapIndexed group
+            val withoutSources = previous.copy(generatedForAddOns = false, options = previous.options.map { it.copy(sourceItemId = null) })
+            if (group == withoutSources) previous else group
+        })
 
     @Transactional
     fun save(scope: MenuScope, task: UUID, request: ReviewBatch): Map<String, Any> {
@@ -278,10 +373,12 @@ internal class RecognitionReview(private val tasks: RecognitionTasks, private va
         }
     }
 
-    private fun item(scope: MenuScope, task: UUID, id: UUID) = repo.rows("""
+    private fun item(scope: MenuScope, task: UUID, id: UUID) = findItem(scope, task, id) ?: missing()
+
+    private fun findItem(scope: MenuScope, task: UUID, id: UUID) = repo.rows("""
         SELECT to_jsonb(r) FROM recognition_review_item r
         WHERE merchant_id=:merchant AND store_id=:store AND task_id=:task AND id=:id
-    """.trimIndent(), scope.parameters + mapOf("task" to task, "id" to id)).singleOrNull() ?: missing()
+    """.trimIndent(), scope.parameters + mapOf("task" to task, "id" to id)).singleOrNull()
 
     private fun requireOpen(scope: MenuScope, task: UUID) {
         if (tasks.entry(scope, task, lock = true).path("status").asText() == "canceled") {
@@ -292,17 +389,19 @@ internal class RecognitionReview(private val tasks: RecognitionTasks, private va
     private fun edit(row: JsonNode) = json.treeToValue(row.path("edit"), ReviewEdit::class.java)
 
     private fun write(scope: MenuScope, task: UUID, row: JsonNode, state: String, edit: ReviewEdit, action: String,
-        product: UUID? = null, relation: ObjectNode? = null) {
+        product: UUID? = null, relation: ObjectNode? = null, hints: List<JsonNode> = row.path("relation_hints").toList()) {
         val args = scope.parameters + mapOf("task" to task, "id" to row.uid("id"), "state" to state,
-            "edit" to json.writeValueAsString(edit), "product" to product,
-            "relations" to json.writeValueAsString(row.path("relation_hints").filterNot {
+            "edit" to json.writeValueAsString(edit), "product" to product, "version" to row.path("version").asLong(),
+            "relations" to json.writeValueAsString(hints.filterNot {
                 relation?.path("kind")?.asText() == "add_on_target" && it.path("kind").asText() == "add_on_target"
             } + listOfNotNull(relation)))
-        db.update("""
+        val changed = db.update("""
             UPDATE recognition_review_item SET state=:state,edit=CAST(:edit AS jsonb),product_id=:product,
               relation_hints=CAST(:relations AS jsonb),
-              updated_at=now(),version=version+1 WHERE merchant_id=:merchant AND store_id=:store AND task_id=:task AND id=:id
+              updated_at=now(),version=version+1
+            WHERE merchant_id=:merchant AND store_id=:store AND task_id=:task AND id=:id AND version=:version
         """.trimIndent(), args)
+        if (changed != 1) conflict("MENU_VERSION_CONFLICT", "记录已更新，请刷新后再操作。")
         val after = item(scope, task, row.uid("id"))
         db.update("""
             INSERT INTO recognition_review_audit (id,merchant_id,store_id,item_id,actor_id,action,before_value,after_value)
