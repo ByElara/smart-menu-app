@@ -17,6 +17,7 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.jdbc.core.JdbcTemplate
+import org.springframework.mock.env.MockEnvironment
 import org.springframework.test.context.ActiveProfiles
 import org.springframework.test.context.DynamicPropertyRegistry
 import org.springframework.test.context.DynamicPropertySource
@@ -802,6 +803,46 @@ internal class MenuIntegrationTest @Autowired constructor(
         val central = call("GET", "/products/${saved["productIds"].single().asText()}")
         assertEquals(3900L, central["reference_prices"].single()["amount_minor"].asLong())
         assertEquals("人工修改的语义测试排骨", central["product"]["name"].asText())
+    }
+
+    @Test
+    fun semanticFallbackStoresSafeDiagnosticAndSkipsMenuTitle() {
+        val (work, provider) = semanticPageWork(170)
+        val reply = OcrReply(null, "{}", listOf(
+            word("演示菜单·合成场景", .04,.02), word("热菜", .04,.15), word("红烧排骨", .04,.30),
+            word("38元/份", .65,.30), word("清炒时蔬", .04,.48),
+        ))
+        val route = SemanticRoute("fixture", QWEN_MENU_MODEL)
+        val page = requireNotNull(recognition.prepareSemantic(work, reply, route))
+        val wire = mapOf("contract_version" to SEMANTIC_CONTRACT, "unassigned_region_ids" to listOf("@1"),
+            "items" to listOf(mapOf("name_region_ids" to listOf("@3"), "category_region_id" to "@2", "sales_hint" to "fixed",
+                "price_candidates" to emptyList<String>(), "option_groups" to emptyList<String>(), "uncertainties" to emptyList<String>(),
+                "untrusted_secret_like_key" to "untrusted_model_payload")))
+        val file = Files.createTempFile(importRoot, "semantic-diagnostic-", ".json")
+        Files.writeString(file, json.writeValueAsString(mapOf(work.request.image.sha256 to wire)))
+        val environment = MockEnvironment().withProperty("MENU_SEMANTIC_ENABLED", "true")
+            .withProperty("MENU_SEMANTIC_FIXTURE_FILE", file.toString())
+        environment.setActiveProfiles("ocr-semantic-fixtures")
+        val semantic = RecognitionSemantic(json, environment)
+        assertEquals(route, semantic.route(work, provider))
+        val result = semantic.run(work, page, route)
+        assertNull(result.call.content)
+        recognition.finishSemantic(work, page, result)
+
+        val audit = db.queryForMap("SELECT provider, status, error_code, summary FROM recognition_semantic_attempt WHERE page_id=?", work.page)
+        assertEquals("fixture", audit["provider"])
+        assertEquals("fallback", audit["status"])
+        assertEquals("SEMANTIC_CONTRACT_INVALID", audit["error_code"])
+        val summary = json.readTree(audit["summary"].toString())
+        assertEquals("rules", summary["candidate_source"].asText())
+        assertEquals(json.readTree("""{"code":"FIELD_MISSING","field_path":"items[0].combo_components"}"""), summary["diagnostic"])
+        assertFalse(summary.toString().contains("untrusted_"))
+        val review = recognitionCall("GET", "/${work.task}/review")["items"].associateBy { it["normalized_name"].asText() }
+        assertEquals(setOf("红烧排骨", "清炒时蔬"), review.keys)
+        assertEquals(3800L, review.getValue("红烧排骨")["candidates"].single()["amount_minor"].asLong())
+        assertTrue(review.getValue("清炒时蔬")["candidates"].isEmpty)
+        val products = db.queryForObject("SELECT count(*) FROM product WHERE recognition_task_id=?", Int::class.java, work.task)
+        assertEquals(0, requireNotNull(products))
     }
 
     @Test
