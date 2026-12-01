@@ -26,6 +26,7 @@ internal object MenuPairing {
     private val weight = setOf("斤", "kg", "公斤", "千克", "克", "100克", "100g", "500g")
     private val spec = Regex("""^(小份|大份|中份|小碗|大碗|中碗|单人份|双人份)$""")
     private val category = Regex("""^(热菜|凉菜|小吃|小食|主食|汤类|饮品|套餐|饮料|招牌菜|.{1,12}(?:系列|分类))[:：]?$""")
+    private val pageTitle = Regex("""^.{0,24}菜单(?:\s*[·:|—-]\s*.{1,24})?$""")
     private val promoLabel = Regex("""原价|划线价|优惠价|折后价|会员价|现价""")
     private val relationLabel = Regex("""^(套餐包含|包含|组成|自选|可选|加料)\s*[:：]""")
 
@@ -54,7 +55,7 @@ internal object MenuPairing {
             var previousY = -1.0
             var previousStart = 0.0
             val columnStart = out.size
-            for (row in rows) {
+            for ((rowIndex, row) in rows.withIndex()) {
                 val same = row.filter { w -> cuts.count { w.x > it } == column }.sortedBy { it.x }
                 if (same.isEmpty()) continue
                 val rowY = same.first().y
@@ -82,6 +83,7 @@ internal object MenuPairing {
                     previousY = -1.0
                     continue
                 }
+                if (rowIndex == 0 && row.size == 1 && rowY <= .12 && sameRowPrices.isEmpty() && pageTitle.matches(text)) continue
                 if ((rawName.isEmpty() || spec.matches(rawName)) && sameRowPrices.isNotEmpty()) {
                     if (near) {
                         val previous = out.last()

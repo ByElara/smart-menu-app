@@ -1,9 +1,40 @@
 package com.menuapp.backend.recognition
 
+import com.fasterxml.jackson.databind.ObjectMapper
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
+import java.nio.file.Path
 
 class MenuPairingTest {
+    @Test
+    fun `recorded two column OCR drops the title and preserves every dish`() {
+        val fixture = Path.of("..", "docs", "testing", "fixtures", "qwen-live-api-smoke-v0.1", "ocr-regions.json")
+        val recorded = ObjectMapper().readTree(fixture.toFile())["regions"].map { region ->
+            val polygon = region["preview_polygon"].map { OcrPoint(it["x"].asDouble(), it["y"].asDouble()) }
+            OcrRegion(region["text"].asText(), polygon, region["confidence"].asDouble(), region["reading_order"].asInt())
+        }
+        assertEquals(12, recorded.size)
+        val items = MenuPairing.pair(recorded)
+        val expected = mapOf(
+            "红烧排骨" to ("热菜" to 3800L), "凉拌黄瓜" to ("凉菜" to 1200L),
+            "番茄炒蛋" to ("热菜" to 2800L), "凉拌木耳" to ("凉菜" to 1600L),
+            "清炒时蔬" to ("热菜" to null),
+        )
+        assertEquals(5, items.size)
+        assertEquals(expected, items.associate { it.name to (it.category to it.prices.singleOrNull()?.amount) })
+        assertTrue(items.single { it.name == "清炒时蔬" }.prices.isEmpty())
+        assertTrue(items.filter { it.name != "清炒时蔬" }.all { it.prices.single().unit == "份" })
+    }
+
+    @Test
+    fun `unpriced dish at the top remains a candidate`() {
+        val items = MenuPairing.pair(listOf(box("招牌时蔬", .03, .02), box("凉菜", .03, .13),
+            box("凉拌黄瓜", .03, .22), box("12元", .58, .22)))
+        assertEquals(listOf("招牌时蔬", "凉拌黄瓜"), items.map { it.name })
+        assertTrue(items.first().prices.isEmpty())
+        assertEquals("凉菜", items.last().category)
+    }
+
     @Test
     fun `ordinary two column menu preserves row prices category and missing amount`() {
         val rows = listOf(

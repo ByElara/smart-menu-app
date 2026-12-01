@@ -249,8 +249,12 @@ internal class RecognitionTasks(
     fun finishSemantic(work: RecognitionPageWork, page: SemanticPage, result: SemanticResult) {
         if (!ownsPage(work)) return
         val dishes = result.output?.dishes ?: rules(page.regions)
-        val summary = mapOf("item_count" to dishes.size, "unassigned_region_ids" to result.output?.unassigned.orEmpty(),
-            "candidate_source" to if (result.output == null) "rules" else "semantic")
+        val summary = buildMap {
+            put("item_count", dishes.size)
+            put("unassigned_region_ids", result.output?.unassigned.orEmpty())
+            put("candidate_source", if (result.output == null) "rules" else "semantic")
+            result.diagnostic?.let { put("diagnostic", mapOf("code" to it.code, "field_path" to it.fieldPath)) }
+        }
         val args = work.parameters() + mapOf("state" to result.status, "request" to result.call.requestId,
             "input" to result.call.inputTokens, "output" to result.call.outputTokens, "duration" to result.elapsed,
             "error" to result.call.error, "summary" to json.writeValueAsString(summary))

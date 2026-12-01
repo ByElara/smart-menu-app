@@ -1,6 +1,7 @@
 package com.menuapp.backend.recognition
 
 import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
+import com.fasterxml.jackson.databind.node.ObjectNode
 import com.menuapp.backend.menu.MenuScope
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
@@ -101,6 +102,61 @@ internal class SemanticContractTest {
     }
 
     @Test
+    fun diagnosticsLocateMissingNullAndExtraFieldsWithoutEchoingUnknownKeys() {
+        val wire = document(listOf(dish(1, prices = listOf(price(2))), dish(12)))
+        assertEquals(2, parser.validate(wire, page, allowed).dishes.size)
+        assertDiagnostic("FIELD_MISSING", "items[0].combo_components", editItem(wire) { remove("combo_components") })
+        for (field in listOf("combo_components", "option_groups", "uncertainties")) {
+            assertDiagnostic("ARRAY_EXPECTED", "items[0].$field", editItem(wire) { putNull(field) })
+        }
+        val error = assertDiagnostic("FIELD_EXTRA", "items[0]", editItem(wire) { put("private-key-like-text", "private-value") })
+        assertFalse(error.diagnostic.toString().contains("private"))
+        assertDiagnostic("ENUM_INVALID", "items[0].sales_hint", editItem(wire) { put("sales_hint", "unsupported") })
+        assertDiagnostic("FIELD_TYPE_INVALID", "items[0].sales_hint", editItem(wire) { put("sales_hint", 123) })
+    }
+
+    @Test
+    fun diagnosticsLocateRegionConflictsPricesAndRelations() {
+        val dishWithCategory = dish(1, prices = listOf(price(2)), category = id(30))
+        assertDiagnostic("REGION_ALREADY_ASSIGNED", "unassigned_region_ids[1]", document(listOf(dishWithCategory), ids(29, 30)))
+        assertDiagnostic("REGION_DUPLICATED", "unassigned_region_ids[1]", document(listOf(dishWithCategory), ids(29, 29)))
+        val wire = document(listOf(dishWithCategory))
+        assertDiagnostic("REGION_UNKNOWN", "items[0].price_candidates[0].region_id",
+            wire.replace(id(2), UUID.randomUUID().toString()), "SEMANTIC_REGION_UNKNOWN")
+        assertDiagnostic("PRICE_EVIDENCE_INVALID", "items[0].price_candidates[0].region_id", wire.replace(id(2), id(30)))
+        assertDiagnostic("RELATION_EVIDENCE_INVALID", "items[0].combo_components",
+            document(listOf(dish(1, parts = listOf(part(16, null, null, null))))))
+    }
+
+    @Test
+    fun promptDefinesRequiredEmptyAndNullFieldsAndProvidesCompleteExamples() {
+        val input = RecognitionSemantic.outbound(page, regions.take(2))
+        provider { request ->
+            val prompt = json.readTree(captureBody(request))["messages"][0]["content"].asText()
+            listOf("全部七个字段", "禁止省略字段或返回额外字段", "无内容时填 []", "缺失时明确填 null",
+                "菜单标题、商家名称、页面标题不得作为菜品", "分类标题只作为 category_region_id 的证据",
+                "套餐或加料关系的区域不得列入 unassigned_region_ids").forEach { assertTrue(prompt.contains(it), it) }
+            val example = json.readTree(prompt.substring(prompt.indexOf("\n{") + 1))
+            assertEquals(SEMANTIC_CONTRACT, example["contract_version"].asText())
+            val items = example["items"].toList()
+            val fields = setOf("name_region_ids", "category_region_id", "sales_hint", "price_candidates",
+                "combo_components", "option_groups", "uncertainties")
+            items.forEach {
+                assertEquals(fields, it.fieldNames().asSequence().toSet())
+                assertTrue((fields - setOf("sales_hint", "category_region_id")).all { key -> it[key].isArray })
+            }
+            assertEquals(listOf("fixed", "fixed", "variant", "combo"), items.map { it["sales_hint"].asText() })
+            assertTrue(items[0]["category_region_id"].isNull)
+            assertTrue(items[0]["price_candidates"].single()["spec_region_ids"].isEmpty)
+            assertTrue(items[1]["price_candidates"].isEmpty)
+            assertEquals(2, items[2]["price_candidates"].size())
+            assertTrue(items[3]["combo_components"].single()["replaces_region_id"].isNull)
+            assertTrue(items[3]["option_groups"].single()["options"][1]["extra_region_id"].isNull)
+            SemanticHttpResponse(400, "")
+        }.infer(input)
+    }
+
+    @Test
     fun requestUsesFixedModelTextOnlyJsonObjectAndMapsUsage() {
         var requestCount = 0
         val sample = regions.take(2)
@@ -198,6 +254,18 @@ internal class SemanticContractTest {
     }
 
     private fun failure(text: String) = assertThrows(SemanticInvalid::class.java) { parser.validate(text, page, allowed) }.reason
+    private fun assertDiagnostic(code: String, path: String, wire: String, legacyCode: String = "SEMANTIC_CONTRACT_INVALID"): SemanticInvalid {
+        val error = assertThrows(SemanticInvalid::class.java) { parser.validate(wire, page, allowed) }
+        assertEquals(legacyCode, error.reason)
+        assertEquals(SemanticDiagnostic(code, path), error.diagnostic)
+        return error
+    }
+
+    private fun editItem(wire: String, edit: ObjectNode.() -> Unit): String {
+        val root = json.readTree(wire)
+        (root["items"][0] as ObjectNode).edit()
+        return root.toString()
+    }
     private fun document(items: List<Any>, unmatched: List<String> = emptyList()) = json.writeValueAsString(mapOf(
         "contract_version" to SEMANTIC_CONTRACT, "items" to items, "unassigned_region_ids" to unmatched))
     private fun dish(name: Int, mode: String = "fixed", prices: List<Any> = emptyList(), category: String? = null,
