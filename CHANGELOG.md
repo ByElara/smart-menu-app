@@ -35,5 +35,6 @@
 | 2026-12-02 | 密集菜单无价行定向修复 | [PR #17](https://github.com/ByElara/smart-menu-app/pull/17) | 按整列缺价位置和相邻行边界识别无价菜 | OCR 9 项通过，本机 PP-OCRv6 合成图复验 49 条候选，待负责人批准 | [无价行复验](docs/engineering/25-bulk-review-product-details-v0.1.md#pr-17-无价行几何判定复验) |
 | 2026-12-02 | PR #17 正式合并 | [`cacb25a`](https://github.com/ByElara/smart-menu-app/commit/cacb25ac040f653e02b7e79636ecba9dec3d5f10) | 最终验收 `bfee28a` 随 P1、P2 和 Flyway V11 合入 `main`，历史附件仍由 `585e162` 追溯 | 最终验收为后端 54 项、OCR 自动化 9 项，Android 实际拍照闭环待验收 | [合并记录](docs/engineering/25-bulk-review-product-details-v0.1.md#pr-17-合并记录) |
 | 2026-12-02 | PR #18 主线整合与验收准备 | [PR #18](https://github.com/ByElara/smart-menu-app/pull/18) · 基线 `cacb25a` | 保留分类功能和 Flyway V12，补充跨租户、跨门店和只读角色测试 | 后端 58 项、空库 V1–V12、Android Debug 构建通过，原库 86 菜和 5 条分类关系保留，待负责人验收 | [整合复验](docs/engineering/26-bulk-product-categories-v0.1.md#主线整合与验收准备) |
+| 2026-12-02 | PR #18 正式合并 | [`ae32e0c`](https://github.com/ByElara/smart-menu-app/commit/ae32e0cbdbc76dcd83559feda828a3433da605da) | 最终验收 `5a680b5` 的批量多分类、套餐分类、Flyway V12 和权限负例合入 `main` | 负责人已批准。隔离库 V1–V12、后端 58 项和 Android Debug 构建通过，真机拍照闭环待验收 | [整合复验](docs/engineering/26-bulk-product-categories-v0.1.md#主线整合与验收准备) |
 
 审计提交、审阅及合并状态以 [GitHub Pull Requests](https://github.com/ByElara/smart-menu-app/pulls) 为准。[审计报告](docs/engineering/14-github-repository-integrity-audit.md)
