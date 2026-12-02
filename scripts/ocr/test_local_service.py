@@ -143,6 +143,22 @@ class DenseMenuTest(unittest.TestCase):
         self.assertEqual(raw, result["regions"][:len(raw)])
         self.assertEqual([[raw[-2]["readingOrder"]]], [row for row in result["layout"]["denseRows"] if len(row) == 1])
 
+    def test_unpriced_box_ninety_percent_of_pitch_fits_its_row(self):
+        result, raw = self.response([("菌菇豆腐", .10, .59475, .22, .61725),
+                                     ("跨入相邻行的文字", .42, .585, .57, .618)])
+        rows = result["layout"]["denseRows"]
+        self.assertEqual(48, sum(len(row) == 2 for row in rows))
+        self.assertEqual([[raw[-2]["readingOrder"]]], [row for row in rows if len(row) == 1])
+        self.assertEqual(raw, result["regions"][:len(raw)])
+
+    def test_unpriced_name_can_extend_into_its_empty_price_area(self):
+        result, raw = self.response([("香菇豆腐砂锅时蔬拼盘", .10, .6, .34, .612),
+                                     ("跨入相邻列的文字", .42, .6, .68, .612)])
+        rows = result["layout"]["denseRows"]
+        self.assertEqual(48, sum(len(row) == 2 for row in rows))
+        self.assertEqual([[raw[-2]["readingOrder"]]], [row for row in rows if len(row) == 1])
+        self.assertEqual(raw, result["regions"][:len(raw)])
+
 
 if __name__ == "__main__":
     unittest.main()

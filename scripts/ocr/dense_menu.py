@@ -90,13 +90,30 @@ def dense_row_tiles(regions):
     return tiles
 
 
+def _row_center_at(quad, x):
+    left, right = quad[0][0], quad[1][0]
+    left_y = mean((quad[0][1], quad[3][1]))
+    right_y = mean((quad[1][1], quad[2][1]))
+    return left_y + (right_y - left_y) * (x - left) / (right - left)
+
+
 def unpriced_row_orders(regions, rows):
-    """Return isolated name boxes on the price grid with an empty price slot."""
+    """Match original name boxes to empty cells in the full price grid."""
     columns = _price_columns([price for _, _, _, price in rows])
     if not columns:
         return []
-    tiles = {price["readingOrder"]: (name, quad) for name, _, quad, price in rows}
-    candidates = []
+    tiles = {price["readingOrder"]: (normalize("NFKC", name).strip(), quad) for name, _, quad, price in rows}
+    column_tiles = [[tiles[price["readingOrder"]] for _, _, _, _, price in column] for column in columns]
+    edges = [min(quad[0][0] for _, quad in column) for column in column_tiles] + [1.0]
+    grids = []
+    for column in columns:
+        gaps = [below[1] - above[1] for above, below in zip(column, column[1:])]
+        pitch = median(gaps)
+        # An empty cell can sit between two priced rows or just outside the grid.
+        empty_after = [-1] + [i for i, gap in enumerate(gaps) if gap >= 1.75 * pitch] + [len(column) - 1]
+        grids.append((pitch, empty_after))
+
+    candidates = {}
     for region in regions:
         name = normalize("NFKC", region["text"]).strip()
         if (region["confidence"] < .75 or not re.search(r"[\u3400-\u9fff]", name)
@@ -107,35 +124,30 @@ def unpriced_row_orders(regions, rows):
         polygon = region["previewPolygon"]
         xs = [point["x"] for point in polygon]
         ys = [point["y"] for point in polygon]
-        if max(xs) - min(xs) <= max(ys) - min(ys):
+        left, right = min(xs), max(xs)
+        top, bottom = min(ys), max(ys)
+        height = bottom - top
+        if not 0 < height < right - left:
             continue
         x, y = mean(xs), mean(ys)
-        for col, column in enumerate(columns):
-            pitch = median(b[1] - a[1] for a, b in zip(column, column[1:]))
-            if max(ys) - min(ys) > .65 * pitch:
+        for col, (pitch, empty_after) in enumerate(grids):
+            if left < edges[col] or right > edges[col + 1]:
                 continue
-            offsets = []
-            for _, _, _, _, price in column:
-                paired_name, quad = tiles[price["readingOrder"]]
-                left, right = quad[0][0], quad[1][0]
-                if min(xs) < left or max(xs) > right:
-                    continue
-                yl, yr = mean((quad[0][1], quad[3][1])), mean((quad[1][1], quad[2][1]))
-                offsets.append((abs(y - (yl + (yr - yl) * (x - left) / (right - left))), paired_name))
-            if not offsets:
+            row_centers = [_row_center_at(quad, x) for _, quad in column_tiles[col]]
+            if any(name == paired_name and abs(y - row_y) <= 1.25 * pitch
+                   for (paired_name, _), row_y in zip(column_tiles[col], row_centers)):
                 continue
-            distance, _ = min(offsets)
-            if .75 * pitch <= distance <= 1.25 * pitch and all(
-                gap > 1.25 * pitch or normalize("NFKC", paired_name).strip() != name for gap, paired_name in offsets
-            ):
-                candidates.append((col, y, pitch, region["readingOrder"], name))
-    orders = []
-    for col, y, pitch, order, name in candidates:
-        same_row = [(other_order, other_name) for other_col, other_y, _, other_order, other_name in candidates
-                    if other_col == col and abs(other_y - y) <= .5 * pitch]
-        if all(other_name == name for _, other_name in same_row) and order == min(i for i, _ in same_row):
-            orders.append(order)
-    return orders
+            for after in empty_after:
+                above = row_centers[after] if after >= 0 else row_centers[0] - 2 * pitch
+                below = row_centers[after + 1] if after + 1 < len(row_centers) else row_centers[-1] + 2 * pitch
+                center = mean((above, below))
+                # Row boundaries sit halfway to adjacent rows. Require most of the
+                # box to fit there so a tall single line can pass without joining rows.
+                overlap = min(bottom, mean((center, below))) - max(top, mean((above, center)))
+                if abs(y - center) <= .25 * pitch and overlap >= .85 * height:
+                    candidates.setdefault((col, after), []).append((region["readingOrder"], name))
+    return [min(order for order, _ in matches) for matches in candidates.values()
+            if len({name for _, name in matches}) == 1]
 
 
 def recognize_dense_rows(image, tiles, predict):

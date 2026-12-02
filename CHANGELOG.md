@@ -31,5 +31,6 @@
 | 2026-12-01 | Qwen 语义契约与标题识别 V0.1.1 | [交付标签](https://github.com/ByElara/smart-menu-app/tree/delivery/2026-12-01-qwen-semantic-contract-fix-v0.1.1) | 完整提示词示例、脱敏失败字段定位、顶部标题过滤 | 离线测试和后端构建见报告。真实请求 0 次，模型复验待审批 | [修复报告](docs/engineering/22-qwen-semantic-contract-fix-v0.1.1.md) |
 | 2026-12-01 | V0.1.1 真实 Qwen 单页复验 | [PR #13 合并基线](https://github.com/ByElara/smart-menu-app/commit/6162defbf15abaaf6b2859da31237c7fa4128719) · [证据标签](https://github.com/ByElara/smart-menu-app/tree/delivery/2026-12-01-qwen-live-api-v0.1.1) | 归档一次真实单页请求、脱敏审计与 Android 校对截图 | 契约校验通过，五道菜四条价格和一个缺价正确。中央菜单新增 0 项，语义已关闭 | [实测报告](docs/engineering/23-qwen-live-api-single-page-v0.1.1.md) |
 | 2026-12-02 | 密集菜单和取消后发批缺陷修复 | [PR #17](https://github.com/ByElara/smart-menu-app/pull/17) | 保留原始 OCR 区域及无价菜品。发送每批千问请求前检查持久化任务状态 | 后端 54 项、合成 OCR 7 项通过，待负责人审阅 | [缺陷复验](docs/engineering/25-bulk-review-product-details-v0.1.md#pr-17-缺陷修复复验) |
+| 2026-12-02 | 密集菜单无价行定向修复 | [PR #17](https://github.com/ByElara/smart-menu-app/pull/17) | 按整列缺价位置和相邻行边界识别无价菜 | OCR 9 项通过，本机 PP-OCRv6 合成图复验 49 条候选，待负责人批准 | [无价行复验](docs/engineering/25-bulk-review-product-details-v0.1.md#pr-17-无价行几何判定复验) |
 
 审计提交、审阅及合并状态以 [GitHub Pull Requests](https://github.com/ByElara/smart-menu-app/pulls) 为准。[审计报告](docs/engineering/14-github-repository-integrity-audit.md)
