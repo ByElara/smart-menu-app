@@ -59,9 +59,24 @@ internal class RecognitionReview(private val tasks: RecognitionTasks, private va
         """.trimIndent(), args)
         val unassigned = repo.rows("""
             SELECT jsonb_build_object('id',r.id,'page_no',p.page_no,'raw_text',r.raw_text,'polygon',r.polygon)
-            FROM recognition_semantic_attempt a JOIN recognition_page p ON p.id=a.page_id
-            JOIN recognition_region r ON r.page_id=p.id AND a.summary->'unassigned_region_ids' @> jsonb_build_array(r.id::text)
-            WHERE a.merchant_id=:merchant AND a.store_id=:store AND a.task_id=:task AND a.status='succeeded'
+            FROM recognition_page p JOIN recognition_region r ON r.page_id=p.id
+            WHERE p.merchant_id=:merchant AND p.store_id=:store AND p.task_id=:task AND (
+                EXISTS (SELECT 1 FROM recognition_semantic_attempt a
+                    WHERE a.page_id=p.id AND a.status='succeeded'
+                      AND a.summary->'unassigned_region_ids' @> jsonb_build_array(r.id::text))
+                OR (p.status='succeeded' AND EXISTS (
+                    SELECT 1 FROM recognition_ocr_attempt a
+                    WHERE a.page_id=p.id AND a.error_code IS NULL
+                      AND jsonb_typeof(a.layout->'originalRegionCount')='number'
+                      AND a.layout->'originalRegionCount' >= to_jsonb(r.reading_order)
+                ) AND NOT EXISTS (
+                    SELECT 1 FROM recognition_review_item i WHERE i.page_id=p.id AND (
+                        i.source_regions @> jsonb_build_array(r.id::text) OR EXISTS (
+                            SELECT 1 FROM recognition_price_candidate c WHERE c.review_item_id=i.id AND c.price_region_id=r.id
+                        )
+                    )
+                ))
+            )
             ORDER BY p.page_no,r.reading_order
         """.trimIndent(), args)
         return status + mapOf("items" to items.map { row ->

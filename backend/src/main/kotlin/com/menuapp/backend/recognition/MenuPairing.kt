@@ -1,5 +1,6 @@
 package com.menuapp.backend.recognition
 
+import com.fasterxml.jackson.databind.JsonNode
 import java.text.Normalizer
 
 internal data class PairedPrice(
@@ -239,16 +240,61 @@ internal object MenuPairing {
     fun evidencePrices(index: Int, text: String) =
         prices(Word(index, text, normalize(text), 0.0, 0.0, 0.0, 0.0), text)
 
-    fun pairPriceAnchoredRows(regions: List<OcrRegion>): List<PairedDish>? {
-        if (regions.isEmpty() || regions.size % 2 != 0) return null
-        return regions.chunked(2).mapIndexed { row, (nameRegion, priceRegion) ->
-            val name = normalize(nameRegion.text)
-            if (name.isBlank() || isNonDishMetadata(nameRegion)) return null
-            val price = evidencePrices(row * 2 + 1, priceRegion.text).singleOrNull()
-                ?.takeIf { it.amount != null && it.role == "sale" && it.spec == null } ?: return null
-            PairedDish(nameRegion.text, name, listOf(row * 2), null, "fixed",
-                listOf("PRICE_ANCHORED_ROW"), listOf(price.copy(reason = "PRICE_ANCHORED_ROW")))
+    fun denseOriginalCount(layout: JsonNode?, regionCount: Int): Int? =
+        layout?.path("originalRegionCount")?.takeIf(JsonNode::isInt)?.intValue()?.takeIf { it in 1..regionCount }
+
+    fun denseOutput(evidence: List<SemanticRegion>, layout: JsonNode?): SemanticOutput? {
+        if (layout?.path("priceAnchoredRows")?.asBoolean() != true) return null
+        val dishes = pairPriceAnchoredRows(evidence.map { it.ocr }, layout) ?: return null
+        val used = dishes.flatMap { it.regions + it.prices.map(PairedPrice::region) }.toSet()
+        val originals = denseOriginalCount(layout, evidence.size)?.let(evidence::take) ?: evidence
+        return SemanticOutput(dishes.map(::SemanticDish), originals.filterIndexed { index, _ -> index !in used }.map { it.id })
+    }
+
+    fun pairPriceAnchoredRows(regions: List<OcrRegion>, layout: JsonNode? = null): List<PairedDish>? {
+        if (layout != null && !layout.path("priceAnchoredRows").asBoolean()) return null
+        if (layout?.has("originalRegionCount") == true || layout?.has("denseRows") == true) {
+            val originalCount = denseOriginalCount(layout, regions.size) ?: return null
+            val rows = layout.path("denseRows")
+            if (!rows.isArray || rows.isEmpty || regions.withIndex().any { (index, region) ->
+                region.readingOrder != index + 1
+            }) return null
+            val used = mutableSetOf<Int>()
+            val dishes = mutableListOf<PairedDish>()
+            for (row in rows) {
+                if (!row.isArray || row.size() !in 1..2 || row.any { !it.isInt || it.intValue() !in 1..regions.size }) return null
+                val indexes = row.map { it.intValue() - 1 }
+                if (!indexes.all(used::add)) return null
+                val name = indexes.first()
+                if (indexes.size == 1) {
+                    if (name >= originalCount) return null
+                    val region = regions[name]
+                    val normalized = normalize(region.text)
+                    if (normalized.isNotBlank() && !isNonDishMetadata(region) && evidencePrices(name, region.text).none { it.amount != null }) {
+                        dishes += PairedDish(region.text, normalized, listOf(name), null, "fixed",
+                            listOf("PRICE_ANCHORED_ROW", "MISSING_PRICE"), emptyList())
+                    }
+                } else {
+                    val price = indexes[1]
+                    if (name < originalCount || price >= originalCount) return null
+                    dishes += anchoredDish(regions, name, price) ?: return null
+                }
+            }
+            if ((originalCount until regions.size).any { it !in used } || dishes.none { it.prices.isNotEmpty() }) return null
+            return dishes
         }
+        if (regions.isEmpty() || regions.size % 2 != 0) return null
+        return regions.indices.step(2).map { anchoredDish(regions, it, it + 1) ?: return null }
+    }
+
+    private fun anchoredDish(regions: List<OcrRegion>, nameIndex: Int, priceIndex: Int): PairedDish? {
+        val nameRegion = regions[nameIndex]
+        val name = normalize(nameRegion.text)
+        if (name.isBlank() || isNonDishMetadata(nameRegion)) return null
+        val price = evidencePrices(priceIndex, regions[priceIndex].text).singleOrNull()
+            ?.takeIf { it.amount != null && it.role == "sale" && it.spec == null } ?: return null
+        return PairedDish(nameRegion.text, name, listOf(nameIndex), null, "fixed",
+            listOf("PRICE_ANCHORED_ROW"), listOf(price.copy(reason = "PRICE_ANCHORED_ROW")))
     }
 
     private fun normalize(text: String) = Normalizer.normalize(text, Normalizer.Form.NFKC).trim()

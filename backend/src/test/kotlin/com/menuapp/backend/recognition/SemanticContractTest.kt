@@ -165,7 +165,7 @@ internal class SemanticContractTest {
         }
         val semantic = RecognitionSemantic(json, MockEnvironment())
         val seen = mutableListOf<String>()
-        val result = semantic.runBatches(page.copy(regions = mixed), mixed) { input ->
+        val result = semantic.runBatches(page.copy(regions = mixed), mixed, { true }) { input ->
             val batch = json.valueToTree<com.fasterxml.jackson.databind.JsonNode>(input).path("regions")
             val batchIds = batch.map { it.path("id").asText() }
             seen.addAll(batchIds)

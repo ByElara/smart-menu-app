@@ -204,10 +204,9 @@ internal class RecognitionTasks(
         if (!ownsPage(work)) return
         if (reply != null && failure == null) {
             val evidence = saveEvidence(work, reply)
-            val anchored = if (reply.layout?.path("priceAnchoredRows")?.asBoolean() == true) {
-                requireNotNull(MenuPairing.pairPriceAnchoredRows(reply.regions)).map(::SemanticDish)
-            } else null
-            saveCandidates(work, evidence, anchored ?: rules(evidence))
+            val anchored = MenuPairing.denseOutput(evidence, reply.layout)
+            val originals = MenuPairing.denseOriginalCount(reply.layout, evidence.size)?.let(evidence::take) ?: evidence
+            saveCandidates(work, evidence, anchored?.dishes ?: rules(originals))
         }
         finishOcr(work, reply, failure)
         finishPage(work, failure)
@@ -255,14 +254,24 @@ internal class RecognitionTasks(
     }
 
     fun replayPriceAnchoredOutput(work: RecognitionPageWork, page: SemanticPage): SemanticOutput? {
-        val anchored = db.queryForObject("""
-            SELECT EXISTS (SELECT 1 FROM recognition_ocr_attempt
+        val layout = repo.rows("""
+            SELECT layout FROM recognition_ocr_attempt
                 WHERE page_id=:page AND merchant_id=:merchant AND store_id=:store AND error_code IS NULL
-                AND layout->>'priceAnchoredRows'='true')
-        """.trimIndent(), work.parameters(), Boolean::class.java)
-        if (anchored != true) return null
-        return MenuPairing.pairPriceAnchoredRows(page.regions.map { it.ocr })
-            ?.map(::SemanticDish)?.let { SemanticOutput(it, emptyList()) }
+                AND layout->>'priceAnchoredRows'='true'
+                ORDER BY finished_at DESC, id LIMIT 1
+        """.trimIndent(), work.parameters()).singleOrNull()
+        return MenuPairing.denseOutput(page.regions, layout)
+    }
+
+    @Transactional(readOnly = true)
+    fun canSendSemantic(work: RecognitionPageWork): Boolean {
+        return db.queryForObject("""
+            SELECT EXISTS (
+                SELECT 1 FROM recognition_task t JOIN recognition_page p ON p.task_id=t.id
+                WHERE t.id=:task AND t.merchant_id=:merchant AND t.store_id=:store AND t.status='processing'
+                  AND p.id=:page AND p.status='processing' AND p.lease_id=:claim AND p.lease_until>now()
+            )
+        """.trimIndent(), work.parameters(), Boolean::class.java) == true
     }
 
     @Transactional
