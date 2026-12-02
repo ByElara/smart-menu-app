@@ -4,6 +4,8 @@
 
 ## 项目和版本
 
+2026-12-02 本地真机验收新增菜品与套餐多选加入分类。Flyway V12 及后端 51 项通过，Android 16 已用合成菜与套餐验证批量添加和原分类保留，现有验收库保留 86 道菜。以 PR #17 为基线，等待负责人审阅。[验收报告](docs/engineering/26-bulk-product-categories-v0.1.md)
+
 2026-12-02 本地真机验收新增密集三列菜单逐行重读、千问分批校验、一键保存及全选。Flyway V11 增加中央商品原料和分量，后端 50 项通过。真实样本的 86 行菜名与价格已逐行核对，平台发布待授权。[本轮报告](docs/engineering/25-bulk-review-product-details-v0.1.md)
 
 帮助小餐馆商家将实体菜单图片转成可校对的中央菜品和规格，后续按商家确认的配置发布到美团外卖。产品当前为 **V1.0，Android only**。本轮归档 APK 的 Android `versionName=0.1.0`、`versionCode=1`，各轮由 Git 提交、标签和文件 SHA-256 区分。

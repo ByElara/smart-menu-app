@@ -4,9 +4,12 @@ import java.math.BigDecimal
 
 internal data class Category(val id: String, val name: String, val sortOrder: Int, val count: Int, val version: Long)
 internal data class MenuSummary(val version: Long, val categories: List<Category>, val products: List<ProductRow>)
+internal data class ProductCategory(val id: String, val name: String)
+internal data class CategoryAssignment(val added: Int, val alreadyAssigned: Int)
 internal data class ProductRow(
-    val id: String, val name: String, val categoryId: String?, val categoryName: String?,
+    val id: String, val name: String, val categories: List<ProductCategory>,
     val mode: String, val state: String, val amount: Long?, val maximum: Long?, val skuCount: Int,
+    val isCombo: Boolean = false,
 )
 
 internal data class SkuForm(val id: String? = null, val name: String = "", val unit: String = "份",
@@ -58,6 +61,7 @@ internal data class ProductDetail(
     val onSale: Boolean,
     val priceStatus: String?,
     val hasSalesDraft: Boolean = false,
+    val categories: List<ProductCategory> = emptyList(),
 )
 
 internal interface MenuRepository {
@@ -66,6 +70,7 @@ internal interface MenuRepository {
     suspend fun components(): List<ComponentChoice>
     suspend fun saveCategory(category: Category?, name: String, sortOrder: Int?): Category
     suspend fun archiveCategory(category: Category)
+    suspend fun addProductsToCategory(categoryId: String, productIds: Set<String>): CategoryAssignment
     suspend fun saveProduct(form: ProductForm, draft: Boolean): ProductDetail
     suspend fun archiveProduct(detail: ProductDetail)
 }

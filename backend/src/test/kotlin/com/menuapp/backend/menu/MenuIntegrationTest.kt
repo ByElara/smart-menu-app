@@ -458,7 +458,7 @@ internal class MenuIntegrationTest @Autowired constructor(
     fun `flyway V8 relationship metadata matches existing entity definitions`() {
         val versions = db.queryForList("SELECT version FROM flyway_schema_history WHERE success ORDER BY installed_rank",
             String::class.java)
-        assertEquals((1..11).map(Int::toString), versions)
+        assertEquals((1..12).map(Int::toString), versions)
         fun metadata(table: String) = db.queryForList("""
             SELECT column_name,data_type,is_nullable,column_default
             FROM information_schema.columns
@@ -1134,6 +1134,33 @@ internal class MenuIntegrationTest @Autowired constructor(
         assertEquals("9英寸", updated["product"]["portion_description"].asText())
         val draft = call("GET", "/products/${receipt["productIds"][2].asText()}")
         assertEquals("draft", draft["product"]["state"].asText())
+    }
+
+    @Test
+    fun `batch categories keep legacy memberships and include saved combos`() {
+        val original = call("POST", "/categories", CategoryInput("批量验收原分类"), 201).uid("id")
+        val added = call("POST", "/categories", CategoryInput("批量验收新增分类"), 201).uid("id")
+        val dish = create(ProductInput("分类验收菜品", original, billingUnit = "份", amountMinor = 1200))["product"].uid("id")
+        val combo = create(ProductInput("分类验收套餐", billingUnit = "套", amountMinor = 2200,
+            structure = SalesStructureInput(combo = ComboInput("验收双份套餐",
+                listOf(ComboItemInput(productId = dish, quantity = BigDecimal("2"), extraMinor = 0))))))["product"].uid("id")
+        val route = "/categories/$added/products"
+        call("POST", route, CategoryProductsInput(listOf(dish, UUID.randomUUID())), 400)
+        assertTrue(call("GET", "?categoryId=$added")["products"].isEmpty)
+        val batch = CategoryProductsInput(listOf(dish, combo))
+        assertEquals(2, call("POST", route, batch)["added"].asInt())
+        assertEquals(2, call("POST", route, batch)["alreadyAssigned"].asInt())
+        val filtered = call("GET", "?categoryId=$added")["products"]
+        assertEquals(setOf(dish, combo), filtered.map { it.uid("id") }.toSet())
+        assertTrue(filtered.first { it.uid("id") == combo }["is_combo"].asBoolean())
+        assertEquals(listOf(dish), call("GET", "?categoryId=$original")["products"].map { it.uid("id") })
+        assertEquals(setOf(original, added), call("GET", "/products/$dish")["categories"].map { it.uid("id") }.toSet())
+        assertEquals(2, call("GET", "/categories").first { it.uid("id") == added }["product_count"].asInt())
+        assertEquals(1, db.queryForObject("""
+            SELECT count(*) FROM menu_revision WHERE menu_id=? AND id=(SELECT saved_revision_id FROM master_menu WHERE id=?)
+                AND snapshot->'product_categories' @> CAST(? AS jsonb)
+        """.trimIndent(), Int::class.java, menu, menu,
+            """[{"category_id":"$added","product_id":"$combo"}]"""))
     }
 
     private fun semanticPageWork(seed: Int): Pair<RecognitionPageWork, OcrIdentity> {
