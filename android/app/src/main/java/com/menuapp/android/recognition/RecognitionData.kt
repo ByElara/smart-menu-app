@@ -42,11 +42,13 @@ internal data class ReviewForm(
     val portionUnit: String = "",
     val salesUnit: String = "", val combo: List<ReviewComponentForm> = emptyList(),
     val optionGroups: List<ReviewOptionGroupForm> = emptyList(),
+    val ingredients: String = "", val productPortion: String = "", val description: String = "",
 )
 internal data class ReviewItem(
     val id: String, val version: Long, val state: String, val rawName: String, val categoryHint: String?,
     val hint: String, val reasons: List<String>, val number: Int, val resourceId: String, val prices: List<CandidatePrice>,
     val form: ReviewForm, val reviewed: Boolean, val sourceText: List<String>, val relations: List<ReviewRelation> = emptyList(),
+    val bulkReady: Boolean = false,
 ) {
     val attachment get() = relations.firstOrNull { it.kind == "add_on_target" }
 }
@@ -65,7 +67,7 @@ internal interface RecognitionApi {
     suspend fun edit(task: String, item: ReviewItem, action: String, form: ReviewForm?): RecognitionReview
     suspend fun attach(task: String, item: ReviewItem, target: String, kind: String, name: String, extra: String): RecognitionReview
     suspend fun confirm(task: String, items: List<ReviewItem>): RecognitionReview
-    suspend fun save(task: String, items: List<ReviewItem>, keepDuplicates: Boolean): Int
+    suspend fun save(task: String, items: List<ReviewItem>, keepDuplicates: Boolean, confirmAndSave: Boolean = false): Int
 }
 
 internal class RecognitionIssue(message: String, val code: String? = null) : Exception(message)

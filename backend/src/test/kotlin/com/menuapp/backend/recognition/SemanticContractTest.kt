@@ -129,6 +129,60 @@ internal class SemanticContractTest {
     }
 
     @Test
+    fun batchKeepsValidDishesAndLeavesRejectedEvidenceUnassigned() {
+        val metadata = SemanticRegion(UUID.randomUUID(), OcrRegion("14:32", box))
+        val batchPage = page.copy(regions = regions + metadata)
+        val aliases = mapOf("r1" to regions[0].id, "r2" to regions[1].id, "r3" to regions[2].id,
+            "r4" to regions[3].id, "r5" to metadata.id)
+        val wire = document(listOf(dish(1, prices = listOf(price(2))),
+            dish(3, prices = listOf(price(3))), dish(3, prices = listOf(price(4))), dish(12)))
+            .replace(id(1), "r1").replace(id(2), "r2").replace(id(3), "r3").replace(id(4), "r4")
+            .replace(id(12), "r5")
+        val result = parser.validateBatch(wire, batchPage, aliases.values.toSet(), aliases)
+        assertEquals(listOf("红烧排骨", "凉拌黄瓜"), result.output.dishes.map { it.dish.name })
+        assertEquals(listOf("PRICE_EVIDENCE_INVALID", "NAME_METADATA"), result.diagnostics.map { it.code })
+        assertTrue(metadata.id in result.output.unassigned)
+        assertFalse(regions[2].id in result.output.unassigned)
+    }
+
+    @Test
+    fun optionalCatalogDetailsDoNotChangePriceEvidence() {
+        val wire = document(listOf(dish(1, prices = listOf(price(2)))))
+        val enriched = editItem(wire) {
+            putObject("product_details").put("ingredients", "排骨").put("portion", "约 300 克")
+        }
+        val result = parser.validate(enriched, page, allowed).dishes.single()
+        assertEquals("排骨", result.details?.ingredients)
+        assertEquals("约 300 克", result.details?.portion)
+        assertEquals(3800L, result.dish.prices.single().amount)
+    }
+
+    @Test
+    fun qwenBatchesKeepPageCoordinatesAndPreserveResultsWhenOneBatchFails() {
+        val mixed = regions + (31..63).map { number ->
+            val polygon = box.map { it.copy(y = it.y + .3) }
+            SemanticRegion(UUID.randomUUID(), OcrRegion("合成菜", polygon, readingOrder = number))
+        }
+        val semantic = RecognitionSemantic(json, MockEnvironment())
+        val seen = mutableListOf<String>()
+        val result = semantic.runBatches(page.copy(regions = mixed), mixed, { true }) { input ->
+            val batch = json.valueToTree<com.fasterxml.jackson.databind.JsonNode>(input).path("regions")
+            val batchIds = batch.map { it.path("id").asText() }
+            seen.addAll(batchIds)
+            if ("r1" !in batchIds) return@runBatches SemanticCall(error = "SEMANTIC_TIMEOUT")
+            SemanticCall(document(listOf(dish(1, prices = listOf(price(2)))))
+                .replace(id(1), "r1").replace(id(2), "r2"), "test-request")
+        }
+        assertEquals(mixed.size, seen.distinct().size)
+        assertEquals(listOf("r1", "r2"), seen.take(2))
+        assertEquals("SEMANTIC_PARTIAL", result.call.error)
+        assertEquals(listOf("红烧排骨"), result.output!!.dishes.map { it.dish.name })
+        assertEquals(3800L, result.output.dishes.single().dish.prices.single().amount)
+        assertEquals(listOf(null, "SEMANTIC_TIMEOUT"), result.batches.map { it.error })
+        assertEquals(mixed.size - 2, result.output.unassigned.size)
+    }
+
+    @Test
     fun promptDefinesRequiredEmptyAndNullFieldsAndProvidesCompleteExamples() {
         val input = RecognitionSemantic.outbound(page, regions.take(2))
         provider { request ->

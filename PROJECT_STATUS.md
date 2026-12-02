@@ -1,8 +1,10 @@
 # 智能识别菜单 APP 项目状态
 
-最近更新于 2026-12-01（北京时间）。GitHub 的 [`main`](https://github.com/ByElara/smart-menu-app/tree/main) 和对应 Releases 是正式主档案。状态文件随每轮交付更新。
+最近更新于 2026-12-02（北京时间）。GitHub 的 [`main`](https://github.com/ByElara/smart-menu-app/tree/main) 和对应 Releases 是正式主档案。状态文件随每轮交付更新。
 
 ## 项目和版本
+
+2026-12-02 本地真机验收新增密集三列菜单逐行重读、千问分批校验、一键保存及全选。Flyway V11 增加中央商品原料和分量，后端 50 项通过。真实样本的 86 行菜名与价格已逐行核对，平台发布待授权。[本轮报告](docs/engineering/25-bulk-review-product-details-v0.1.md)
 
 帮助小餐馆商家将实体菜单图片转成可校对的中央菜品和规格，后续按商家确认的配置发布到美团外卖。产品当前为 **V1.0，Android only**。本轮归档 APK 的 Android `versionName=0.1.0`、`versionCode=1`，各轮由 Git 提交、标签和文件 SHA-256 区分。
 
@@ -53,6 +55,7 @@
 
 ## 待审批、已知边界与下一步
 
+- [PR #17](https://github.com/ByElara/smart-menu-app/pull/17) 完成密集菜单无价行定向修复。同一合成图的真实模型复验得到 49 条候选，OCR 自动化 9 项通过。后端 54 项、千问取消和租约检查沿用合并前审查证据。待负责人批准，Android 真机拍照闭环待验证。[无价行复验](docs/engineering/25-bulk-review-product-details-v0.1.md#pr-17-无价行几何判定复验)
 - 真实菜单清点 v0.1 已通过 [PR #3](https://github.com/ByElara/smart-menu-app/pull/3) 合并。21 个编号样本目录共 37 张原图，按文件字节去重为 35 张，排除已确认近重复后为 34 张。全部图片仍在本地，来源及使用授权待确认。[清点报告](docs/testing/menu-dataset-inventory-v0.1.md) · [逐图清单](docs/testing/menu-dataset-inventory-v0.1.csv)
 - 人工标准测试集 v0.1 的 12 张图选区预标注已通过 [PR #4](https://github.com/ByElara/smart-menu-app/pull/4) 合并。原始草稿保留 112 个文字区域和 49 个价格候选。授权台账覆盖 37 张，云 OCR 发送许可均未开通。[标注规范](docs/testing/menu-gold-standard-annotation-v0.1.md) · [草稿和核验](docs/testing/gold-standard-v0.1/README.md) · [授权登记](docs/testing/dataset-permission-ledger.csv)
 - 等待项目负责人确认 OCR 服务商、预算、可用样本和授权范围。批准后再用有权样本评估中文小字、多栏、价格单位、折行及现场拍摄质量，并分别记录字符识别和配对指标。

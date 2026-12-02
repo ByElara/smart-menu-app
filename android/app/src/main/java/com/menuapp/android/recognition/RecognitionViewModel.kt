@@ -14,16 +14,21 @@ internal data class RecognitionUi(
     val session: String? = null, val job: RecognitionJob? = null, val review: RecognitionReview? = null,
     val editing: ReviewItem? = null, val form: ReviewForm? = null, val selected: Set<String> = emptySet(),
     val busy: Boolean = false, val error: String? = null, val feedback: String? = null, val duplicate: Boolean = false,
-)
+    val explicitSelection: Boolean = false,
+) {
+    val bulkItems get() = review?.items.orEmpty().filter { it.bulkReady && (!explicitSelection || it.id in selected) }
+}
 
 internal class RecognitionViewModel(private val api: RecognitionApi?) : ViewModel() {
     val available get() = api != null
     private val state = MutableStateFlow(RecognitionUi())
     val ui = state.asStateFlow()
     private var pendingAddition: Pair<Int, String>? = null
+    private var duplicateSave: Pair<List<ReviewItem>, Boolean>? = null
 
     fun open(session: String) {
         pendingAddition = null
+        duplicateSave = null
         state.value = RecognitionUi(session = session)
         refresh()
     }
@@ -86,7 +91,14 @@ internal class RecognitionViewModel(private val api: RecognitionApi?) : ViewMode
         state.update { it.copy(editing = null, form = null, feedback = feedback) }
     }
 
-    fun toggle(id: String) = state.update { it.copy(selected = if (id in it.selected) it.selected - id else it.selected + id) }
+    fun toggle(id: String) = state.update {
+        it.copy(selected = if (id in it.selected) it.selected - id else it.selected + id, explicitSelection = true)
+    }
+
+    fun selectAll(select: Boolean) = state.update {
+        val ids = if (select) it.review?.items.orEmpty().filter { row -> row.bulkReady }.map { row -> row.id }.toSet() else emptySet()
+        it.copy(selected = ids, explicitSelection = true)
+    }
 
     fun confirm() = jobAction { client, job ->
         val selection = selected("draft").filter { it.reviewed }
@@ -96,21 +108,38 @@ internal class RecognitionViewModel(private val api: RecognitionApi?) : ViewMode
     }
 
     fun save(keepDuplicates: Boolean = false) = jobAction { client, job ->
-        val selection = selected("confirmed")
+        val (selection, bulk) = if (keepDuplicates) duplicateSave ?: (emptyList<ReviewItem>() to false)
+            else selected("confirmed") to false
         if (selection.isEmpty()) throw RecognitionIssue("请勾选已确认的菜品。")
-        val count = client.save(job.id, selection, keepDuplicates)
+        persist(client, job, selection, keepDuplicates, bulk)
+    }
+
+    fun confirmAndSave() = jobAction { client, job ->
+        val selection = state.value.bulkItems
+        if (selection.isEmpty()) throw RecognitionIssue("没有可以一键确认的菜品，请先核对待补字段。")
+        persist(client, job, selection, keepDuplicates = false, bulk = true)
+    }
+
+    private suspend fun persist(client: RecognitionApi, job: RecognitionJob, selection: List<ReviewItem>,
+        keepDuplicates: Boolean, bulk: Boolean) {
+        duplicateSave = selection to bulk
+        val count = client.save(job.id, selection, keepDuplicates, bulk)
         setReview(client.review(job.id))
+        duplicateSave = null
         state.update { it.copy(feedback = "已保存 $count 道菜到中央菜单", duplicate = false) }
     }
 
-    fun dismissDuplicate() = state.update { it.copy(duplicate = false) }
+    fun dismissDuplicate() {
+        duplicateSave = null
+        state.update { it.copy(duplicate = false) }
+    }
 
     fun back() {
         if (state.value.busy) return
         state.update {
             when {
                 it.editing != null -> it.copy(editing = null, form = null, error = null)
-                it.review != null -> it.copy(review = null, selected = emptySet(), error = null, feedback = null)
+                it.review != null -> it.copy(review = null, selected = emptySet(), explicitSelection = false, error = null, feedback = null)
                 else -> RecognitionUi()
             }
         }
@@ -121,7 +150,7 @@ internal class RecognitionViewModel(private val api: RecognitionApi?) : ViewMode
     }
 
     private fun setReview(review: RecognitionReview) = state.update { old ->
-        val stillAvailable = review.items.filter { it.state in setOf("draft", "confirmed") }.map { it.id }.toSet()
+        val stillAvailable = review.items.filter { it.bulkReady }.map { it.id }.toSet()
         old.copy(job = review.task, review = review, selected = old.selected.intersect(stillAvailable), error = null)
     }
 

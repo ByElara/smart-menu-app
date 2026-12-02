@@ -4,6 +4,7 @@
 
 | 日期 | 阶段与里程碑 | Commit / PR | 主要变更 | 测试与验收 | 报告 |
 |---|---|---|---|---|---|
+| 2026-12-02 | 真机菜单校对与全选 V0.1 | `delivery/2026-12-02-bulk-menu-review-v0.1` | 本地逐行重读、千问分批校验、预填和一键确认保存、全选与取消全选、Flyway V11 商品资料 | 50 项后端、3 项 OCR 本地测试通过，真机完成全选验收 | [本轮报告](docs/engineering/25-bulk-review-product-details-v0.1.md) |
 | 2026-11-28 | 项目初始化，产品 V1.0 基线首次入档 | [`d86cf70`](https://github.com/ByElara/smart-menu-app/commit/d86cf70) | PRD、HTML 原型、Menu Schema 与案例、四阶段竞品研究和原始 REA 进入根提交 | 产品和研究资料已归档。更早阶段的独立工程提交待核实 | [资料清单](docs/engineering/00-source-inventory.md)、[竞品总索引](前三阶段研究归档/美团管家菜单识别逆向研究总索引.md) |
 | 2026-11-28 | 后端环境，`milestone/backend-bootstrap` | [`d86cf70`](https://github.com/ByElara/smart-menu-app/commit/d86cf70) | Spring Boot、Compose PostgreSQL、Gradle Wrapper 和 Flyway V1 | 项目负责人已验收本地后端与空库迁移。原报告保留首次测试进程启动故障与后续验证结果 | [后端实测](docs/engineering/08-minimal-runtime-smoke-test.md) |
 | 2026-11-28 | Android 环境，`milestone/android-bootstrap` | [`12ac808`](https://github.com/ByElara/smart-menu-app/commit/12ac808) | 最小 Android 工程、联通健康检查及失败提示 | Debug 构建、安装、启动、重启和 HTTP 200 已测并验收 | [Android 验收](docs/engineering/10-android-environment-verification.md) |
@@ -29,5 +30,7 @@
 | 2026-12-01 | 真实 Qwen 首次单页联调 | [PR #12](https://github.com/ByElara/smart-menu-app/pull/12) · [`d8a1d69`](https://github.com/ByElara/smart-menu-app/commit/d8a1d69cd9a6cc075ee04f15f006cff0a771ead2) | Android 单页实际调用模型一次并归档审计 | HTTP 返回成功，语义契约校验拒绝，回退至本地规则。真实语义验收未通过 | [首次实测报告](https://github.com/ByElara/smart-menu-app/blob/d8a1d69cd9a6cc075ee04f15f006cff0a771ead2/docs/engineering/21-qwen-live-api-single-page-execution-v0.1.md) |
 | 2026-12-01 | Qwen 语义契约与标题识别 V0.1.1 | [交付标签](https://github.com/ByElara/smart-menu-app/tree/delivery/2026-12-01-qwen-semantic-contract-fix-v0.1.1) | 完整提示词示例、脱敏失败字段定位、顶部标题过滤 | 离线测试和后端构建见报告。真实请求 0 次，模型复验待审批 | [修复报告](docs/engineering/22-qwen-semantic-contract-fix-v0.1.1.md) |
 | 2026-12-01 | V0.1.1 真实 Qwen 单页复验 | [PR #13 合并基线](https://github.com/ByElara/smart-menu-app/commit/6162defbf15abaaf6b2859da31237c7fa4128719) · [证据标签](https://github.com/ByElara/smart-menu-app/tree/delivery/2026-12-01-qwen-live-api-v0.1.1) | 归档一次真实单页请求、脱敏审计与 Android 校对截图 | 契约校验通过，五道菜四条价格和一个缺价正确。中央菜单新增 0 项，语义已关闭 | [实测报告](docs/engineering/23-qwen-live-api-single-page-v0.1.1.md) |
+| 2026-12-02 | 密集菜单和取消后发批缺陷修复 | [PR #17](https://github.com/ByElara/smart-menu-app/pull/17) | 保留原始 OCR 区域及无价菜品。发送每批千问请求前检查持久化任务状态 | 后端 54 项、合成 OCR 7 项通过，待负责人审阅 | [缺陷复验](docs/engineering/25-bulk-review-product-details-v0.1.md#pr-17-缺陷修复复验) |
+| 2026-12-02 | 密集菜单无价行定向修复 | [PR #17](https://github.com/ByElara/smart-menu-app/pull/17) | 按整列缺价位置和相邻行边界识别无价菜 | OCR 9 项通过，本机 PP-OCRv6 合成图复验 49 条候选，待负责人批准 | [无价行复验](docs/engineering/25-bulk-review-product-details-v0.1.md#pr-17-无价行几何判定复验) |
 
 审计提交、审阅及合并状态以 [GitHub Pull Requests](https://github.com/ByElara/smart-menu-app/pulls) 为准。[审计报告](docs/engineering/14-github-repository-integrity-audit.md)

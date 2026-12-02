@@ -27,14 +27,14 @@ internal class RecognitionWorker(private val providers: ObjectProvider<OcrProvid
     private val logger = LoggerFactory.getLogger(javaClass)
     private val pool = Executors.newSingleThreadExecutor { action -> Thread(action, "menu-ocr").apply { isDaemon = true } }
     private val capacity = Semaphore(1)
-    private val deadline = Duration.ofSeconds(ocrTimeoutSeconds.coerceIn(10, 75))
+    private val deadline = Duration.ofSeconds(ocrTimeoutSeconds.coerceIn(10, 180))
 
     @Scheduled(fixedDelay = 750)
     fun runOnce() {
         val provider = providers.ifAvailable ?: return
         if (!capacity.tryAcquire()) return
         val work = try {
-            tasks.claim(provider.identity)
+            tasks.claim(provider.identity, maxOf(Duration.ofSeconds(90), deadline.plusSeconds(15)))
         } catch (_: Exception) {
             logger.warn("Recognition queue claim did not complete")
             null
@@ -52,7 +52,9 @@ internal class RecognitionWorker(private val providers: ObjectProvider<OcrProvid
         }
         if (interrupted != null) {
             capacity.release()
-            finishSemantic(work, interrupted, SemanticResult("fallback", SemanticCall(error = "SEMANTIC_INTERRUPTED")))
+            val anchored = tasks.replayPriceAnchoredOutput(work, interrupted)
+            finishSemantic(work, interrupted, SemanticResult("fallback", SemanticCall(error = "SEMANTIC_INTERRUPTED"),
+                output = anchored))
             return
         }
         var output: OcrReply? = null
@@ -83,11 +85,20 @@ internal class RecognitionWorker(private val providers: ObjectProvider<OcrProvid
                 return
             }
             val route = semantic.route(work, provider.identity)
-            val page = tasks.prepareSemantic(work, output, route) ?: return
+            val priceAnchored = output.layout?.path("priceAnchoredRows")?.asBoolean() == true
+            val denseAttempt = output.layout?.has("originalRegionCount") == true
+            if ((priceAnchored || denseAttempt) && (!semantic.canEnrichAnchored(route) ||
+                    MenuPairing.pairPriceAnchoredRows(output.regions, output.layout) == null)) {
+                tasks.complete(work, output, null)
+                return
+            }
+            val page = tasks.prepareSemantic(work, output, route, semantic.leaseSeconds(route)) ?: return
+            val anchored = MenuPairing.denseOutput(page.regions, output.layout)
+            val canSend = { tasks.canSendSemantic(work) }
             val result = try {
-                semantic.run(work, page, route)
+                if (anchored != null) semantic.enrichAnchored(anchored, canSend) else semantic.run(work, page, route, canSend)
             } catch (_: Exception) {
-                SemanticResult("fallback", SemanticCall(error = "SEMANTIC_PROCESSING_ERROR"))
+                SemanticResult("fallback", SemanticCall(error = "SEMANTIC_PROCESSING_ERROR"), output = anchored)
             }
             finishSemantic(work, page, result)
         } catch (_: Exception) {
@@ -115,6 +126,11 @@ internal class RecognitionWorker(private val providers: ObjectProvider<OcrProvid
                 !validPolygon(region.polygon) || region.previewPolygon?.let { !validPolygon(it) } == true ||
                 region.confidence?.let { it !in 0.0..1.0 } == true }) {
             throw OcrFailure("OCR_RESPONSE_LIMIT_OR_GEOMETRY", false, reply.requestId, reply.rawPayload)
+        }
+        if (reply.layout?.path("priceAnchoredRows")?.asBoolean() == true &&
+            !reply.layout.has("denseRows") && !reply.layout.has("originalRegionCount") &&
+            MenuPairing.pairPriceAnchoredRows(reply.regions) == null) {
+            throw OcrFailure("OCR_PRICE_ANCHORED_ROWS_INVALID", false, reply.requestId, reply.rawPayload)
         }
     }
 

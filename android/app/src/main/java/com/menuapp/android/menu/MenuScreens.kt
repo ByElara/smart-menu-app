@@ -323,6 +323,8 @@ private fun Detail(detail: ProductDetail, edit: () -> Unit, archive: () -> Unit)
                     Text("线上售价 · " + if (info.price.isBlank()) "待填写" else "¥${info.price} / ${info.salesUnit}")
                     Badge(if (info.confirmed) "线上份量与售价已确认" else "线上份量与售价待确认", !info.confirmed)
                 }
+                if (form.ingredients.isNotBlank()) Text("原料 · ${form.ingredients}")
+                if (form.productPortion.isNotBlank()) Text("分量 · ${form.productPortion}")
                 if (form.description.isNotBlank()) Text(form.description)
                 if (detail.hasSalesDraft) Text("套餐或自选草稿待补充。")
             }

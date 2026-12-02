@@ -458,7 +458,7 @@ internal class MenuIntegrationTest @Autowired constructor(
     fun `flyway V8 relationship metadata matches existing entity definitions`() {
         val versions = db.queryForList("SELECT version FROM flyway_schema_history WHERE success ORDER BY installed_rank",
             String::class.java)
-        assertEquals((1..10).map(Int::toString), versions)
+        assertEquals((1..11).map(Int::toString), versions)
         fun metadata(table: String) = db.queryForList("""
             SELECT column_name,data_type,is_nullable,column_default
             FROM information_schema.columns
@@ -825,7 +825,7 @@ internal class MenuIntegrationTest @Autowired constructor(
         environment.setActiveProfiles("ocr-semantic-fixtures")
         val semantic = RecognitionSemantic(json, environment)
         assertEquals(route, semantic.route(work, provider))
-        val result = semantic.run(work, page, route)
+        val result = semantic.run(work, page, route) { recognition.canSendSemantic(work) }
         assertNull(result.call.content)
         recognition.finishSemantic(work, page, result)
 
@@ -1083,6 +1083,97 @@ internal class MenuIntegrationTest @Autowired constructor(
     }
 
     @Test
+    fun denseReviewKeepsAllThreeColumnsAnUnpricedDishAndUnassignedEvidence() {
+        val (work) = semanticPageWork(170)
+        val reply = denseReply()
+        recognition.complete(work, reply, null)
+        val review = recognitionCall("GET", "/${work.task}/review")
+        val items = review["items"].associateBy { it["normalized_name"].asText() }
+        assertEquals(49, review["items"].size())
+        assertEquals(49, items.size)
+        for (index in 0 until 48) {
+            val row = items.getValue("合成菜品${index + 1}")
+            assertEquals((10L + index) * 100, row["candidates"].single()["amount_minor"].asLong())
+            assertEquals((10L + index) * 100, row["edit"]["amount"].asLong())
+        }
+        val unpriced = items.getValue("清蒸豆腐")
+        assertEquals("draft", unpriced["state"].asText())
+        assertTrue(unpriced["candidates"].isEmpty)
+        assertTrue(unpriced["edit"].path("amount").asText(null) == null)
+        assertEquals("清蒸豆腐", unpriced["source_spans"].single()["raw_text"].asText())
+        assertEquals(listOf("跨多行无法归属"), review["unassigned_spans"].map { it["raw_text"].asText() })
+        val saved = db.queryForList("SELECT raw_text FROM recognition_region WHERE page_id=? ORDER BY reading_order",
+            String::class.java, work.page)
+        assertEquals(reply.regions.map { it.text }, saved)
+        recognitionCall("GET", "/${work.task}/review", status = 404, bearer = secondToken)
+    }
+
+    @Test
+    fun malformedDenseMappingFallsBackToOriginalEvidenceWithoutDuplicateCandidates() {
+        val (work) = semanticPageWork(171)
+        val regions = listOf(word("合成炒饭", .08, .25), word("13元", .60, .25), word("合成炒饭", .08, .25))
+            .mapIndexed { index, region -> region.copy(readingOrder = index + 1) }
+        val layout = json.readTree("""{"priceAnchoredRows":true,"originalRegionCount":2,"denseRows":[[3,2],[3,2]]}""")
+        recognition.complete(work, OcrReply(null, "{}", regions, layout), null)
+        val item = recognitionCall("GET", "/${work.task}/review")["items"].single()
+        assertEquals("合成炒饭", item["normalized_name"].asText())
+        assertEquals(1300, item["candidates"].single()["amount_minor"].asInt())
+        assertEquals(3, db.queryForObject("SELECT count(*) FROM recognition_region WHERE page_id=?", Int::class.java, work.page))
+    }
+
+    @ParameterizedTest
+    @CsvSource("general,172", "details,173")
+    fun cancellationAfterFirstSemanticBatchStopsNextRequest(flow: String, seed: Int) {
+        val (work) = semanticPageWork(seed)
+        val reply = denseReply()
+        val page = requireNotNull(recognition.prepareSemantic(work, reply, SemanticRoute("qwen", QWEN_MENU_MODEL)))
+        val semantic = RecognitionSemantic(json, MockEnvironment())
+        var calls = 0
+        val canSend = {
+            if (calls == 1) recognitionCall("POST", "/${work.task}/cancel")
+            recognition.canSendSemantic(work)
+        }
+        assertTrue(recognition.canSendSemantic(work))
+        val infer: (Map<String, Any>) -> SemanticCall = {
+            calls++
+            assertEquals(1, calls, "The second batch must never reach the transport")
+            SemanticCall(requestId = "synthetic-first-batch", content = if (flow == "details") """{"products":[]}"""
+                else """{"contract_version":"$SEMANTIC_CONTRACT","items":[],"unassigned_region_ids":[]}""")
+        }
+        val result = if (flow == "details") {
+            val anchored = requireNotNull(recognition.replayPriceAnchoredOutput(work, page))
+            assertEquals(49, anchored.dishes.size)
+            assertEquals(listOf(page.regions[48].id), anchored.unassigned)
+            semantic.enrichAnchored(anchored, canSend, infer)
+        } else semantic.runBatches(page, page.regions, canSend, infer)
+        assertEquals(1, calls)
+        assertFalse(recognition.canSendSemantic(work))
+        assertEquals(2, result.batches.size)
+        assertEquals("synthetic-first-batch", result.batches[0].requestId)
+        assertNull(result.batches[0].error)
+        assertNull(result.batches[1].requestId)
+        assertEquals("SEMANTIC_TASK_INACTIVE", result.batches[1].error)
+        recognition.finishSemantic(work, page, result)
+        assertEquals("canceled", db.queryForObject("SELECT status FROM recognition_semantic_attempt WHERE page_id=?",
+            String::class.java, work.page))
+        assertTrue(recognitionCall("GET", "/${work.task}/review")["items"].isEmpty)
+    }
+
+    private fun denseReply(): OcrReply {
+        val prices = (0 until 48).map { index ->
+            word("${10 + index}元", .19 + index / 16 * .31, .20 + index % 16 * .04)
+        }
+        val originals = prices + listOf(word("跨多行无法归属", .36, .62), word("清蒸豆腐", .05, .84))
+        val names = (0 until 48).map { index ->
+            word("合成菜品${index + 1}", .05 + index / 16 * .31, .20 + index % 16 * .04)
+        }
+        val regions = (originals + names).mapIndexed { index, region -> region.copy(readingOrder = index + 1) }
+        val layout = json.valueToTree<JsonNode>(mapOf("priceAnchoredRows" to true, "originalRegionCount" to originals.size,
+            "denseRows" to (prices.indices.map { listOf(originals.size + it + 1, it + 1) } + listOf(listOf(originals.size)))))
+        return OcrReply("dense-synthetic", "{}", regions, layout)
+    }
+
+    @Test
     fun interruptedSemanticWorkKeepsEvidenceAndFallsBackOnce() {
         val (work, provider) = semanticPageWork(161)
         val input = OcrReply(null, "{}", listOf(word("测试回退菜名", .05,.2), word("12元/份", .60,.2)))
@@ -1100,6 +1191,40 @@ internal class MenuIntegrationTest @Autowired constructor(
         assertEquals(1200L, result["items"].single()["candidates"].single()["amount_minor"].asLong())
         assertEquals(1, db.queryForObject("SELECT count(*) FROM recognition_semantic_attempt WHERE page_id=?", Int::class.java, work.page))
         assertEquals(1, db.queryForObject("SELECT count(*) FROM recognition_ocr_attempt WHERE page_id=?", Int::class.java, work.page))
+    }
+
+    @Test
+    fun `prefills recognized product details and confirms a batch with one replay-safe save`() {
+        val (work) = semanticPageWork(77)
+        recognition.complete(work, OcrReply("bulk-fixture", "{}", listOf(
+            word("芝士咖喱牛肉披萨9英寸", .05, .25), word("29元", .63, .25),
+            word("瓶装饮料500ml", .05, .40), word("9元", .63, .40),
+            word("无价炒面", .05, .55),
+        )), null)
+        val rows = recognitionCall("GET", "/${work.task}/review")["items"]
+        assertEquals(3, rows.size())
+        assertTrue(rows.all { it["bulk_ready"].asBoolean() })
+        val pizza = rows.first()
+        assertEquals(2900, pizza["edit"]["amount"].asInt())
+        assertEquals("份", pizza["edit"]["unit"].asText())
+        assertEquals("9英寸", pizza["edit"]["details"]["portion"].asText())
+        assertTrue(pizza["edit"]["details"]["ingredients"].asText().contains("面粉"))
+        assertEquals("瓶", rows[1]["edit"]["unit"].asText())
+        assertTrue(rows[2]["edit"]["draftOnly"].asBoolean())
+        assertTrue(rows[2]["edit"]["amount"].isNull)
+        val batch = ReviewBatch(rows.map { ReviewSelection(it.uid("id"), it["version"].asLong()) }, confirmAndSave = true)
+        val receipt = recognitionCall("POST", "/${work.task}/save", batch)
+        assertEquals(receipt, recognitionCall("POST", "/${work.task}/save", batch))
+        val product = call("GET", "/products/${receipt["productIds"][0].asText()}")
+        assertEquals("9英寸", product["product"]["portion_description"].asText())
+        assertTrue(product["product"]["ingredients"].asText().contains("牛肉"))
+        val updated = call("PUT", "/products/${receipt["productIds"][0].asText()}",
+            ProductInput("芝士咖喱牛肉披萨9英寸", description = "商家自填说明", billingUnit = "份", amountMinor = 2900,
+                expectedVersion = product["product"]["version"].asLong()))
+        assertEquals("商家自填说明", updated["product"]["description"].asText())
+        assertEquals("9英寸", updated["product"]["portion_description"].asText())
+        val draft = call("GET", "/products/${receipt["productIds"][2].asText()}")
+        assertEquals("draft", draft["product"]["state"].asText())
     }
 
     private fun semanticPageWork(seed: Int): Pair<RecognitionPageWork, OcrIdentity> {
