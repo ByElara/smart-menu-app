@@ -1,6 +1,6 @@
 # 智能识别菜单 APP 项目状态
 
-最近更新于 2026-12-01（北京时间）。GitHub 的 [`main`](https://github.com/ByElara/smart-menu-app/tree/main) 和对应 Releases 是正式主档案。状态文件随每轮交付更新。
+最近更新于 2026-12-02（北京时间）。GitHub 的 [`main`](https://github.com/ByElara/smart-menu-app/tree/main) 和对应 Releases 是正式主档案。状态文件随每轮交付更新。
 
 ## 项目和版本
 
@@ -55,6 +55,7 @@
 
 ## 待审批、已知边界与下一步
 
+- [PR #17](https://github.com/ByElara/smart-menu-app/pull/17) 修复密集模式漏掉无价菜和千问取消后继续发批。合成环境后端 54 项、OCR 7 项通过，Flyway V11 和旧版商品资料兼容性通过。待负责人审阅，Android 真机拍照闭环待验证。[缺陷复验](docs/engineering/25-bulk-review-product-details-v0.1.md#pr-17-缺陷修复复验)
 - 真实菜单清点 v0.1 已通过 [PR #3](https://github.com/ByElara/smart-menu-app/pull/3) 合并。21 个编号样本目录共 37 张原图，按文件字节去重为 35 张，排除已确认近重复后为 34 张。全部图片仍在本地，来源及使用授权待确认。[清点报告](docs/testing/menu-dataset-inventory-v0.1.md) · [逐图清单](docs/testing/menu-dataset-inventory-v0.1.csv)
 - 人工标准测试集 v0.1 的 12 张图选区预标注已通过 [PR #4](https://github.com/ByElara/smart-menu-app/pull/4) 合并。原始草稿保留 112 个文字区域和 49 个价格候选。授权台账覆盖 37 张，云 OCR 发送许可均未开通。[标注规范](docs/testing/menu-gold-standard-annotation-v0.1.md) · [草稿和核验](docs/testing/gold-standard-v0.1/README.md) · [授权登记](docs/testing/dataset-permission-ledger.csv)
 - 等待项目负责人确认 OCR 服务商、预算、可用样本和授权范围。批准后再用有权样本评估中文小字、多栏、价格单位、折行及现场拍摄质量，并分别记录字符识别和配对指标。

@@ -86,16 +86,18 @@ internal class RecognitionWorker(private val providers: ObjectProvider<OcrProvid
             }
             val route = semantic.route(work, provider.identity)
             val priceAnchored = output.layout?.path("priceAnchoredRows")?.asBoolean() == true
-            if (priceAnchored && !semantic.canEnrichAnchored(route)) {
+            val denseAttempt = output.layout?.has("originalRegionCount") == true
+            if ((priceAnchored || denseAttempt) && (!semantic.canEnrichAnchored(route) ||
+                    MenuPairing.pairPriceAnchoredRows(output.regions, output.layout) == null)) {
                 tasks.complete(work, output, null)
                 return
             }
             val page = tasks.prepareSemantic(work, output, route, semantic.leaseSeconds(route)) ?: return
+            val anchored = MenuPairing.denseOutput(page.regions, output.layout)
+            val canSend = { tasks.canSendSemantic(work) }
             val result = try {
-                if (priceAnchored) semantic.enrichAnchored(page) else semantic.run(work, page, route)
+                if (anchored != null) semantic.enrichAnchored(anchored, canSend) else semantic.run(work, page, route, canSend)
             } catch (_: Exception) {
-                val anchored = if (priceAnchored) MenuPairing.pairPriceAnchoredRows(page.regions.map { it.ocr })
-                    ?.map(::SemanticDish)?.let { SemanticOutput(it, emptyList()) } else null
                 SemanticResult("fallback", SemanticCall(error = "SEMANTIC_PROCESSING_ERROR"), output = anchored)
             }
             finishSemantic(work, page, result)
@@ -126,6 +128,7 @@ internal class RecognitionWorker(private val providers: ObjectProvider<OcrProvid
             throw OcrFailure("OCR_RESPONSE_LIMIT_OR_GEOMETRY", false, reply.requestId, reply.rawPayload)
         }
         if (reply.layout?.path("priceAnchoredRows")?.asBoolean() == true &&
+            !reply.layout.has("denseRows") && !reply.layout.has("originalRegionCount") &&
             MenuPairing.pairPriceAnchoredRows(reply.regions) == null) {
             throw OcrFailure("OCR_PRICE_ANCHORED_ROWS_INVALID", false, reply.requestId, reply.rawPayload)
         }

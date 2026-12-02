@@ -12,7 +12,7 @@ import time
 
 import numpy as np
 from PIL import Image, UnidentifiedImageError
-from dense_menu import dense_row_tiles, recognize_dense_rows
+from dense_menu import dense_row_tiles, recognize_dense_rows, unpriced_row_orders
 
 
 MAX_BYTES = 25 * 1024 * 1024
@@ -117,19 +117,28 @@ class OcrHandler(BaseHTTPRequestHandler):
             ]
             if any(len(item["polygon"]) != 4 for item in regions):
                 raise ValueError("Expected a quadrilateral for each OCR region")
-            price_anchored = False
+            dense_layout = {"priceAnchoredRows": False}
             if self.server.recognize_row_tiles is not None:
                 tiles = dense_row_tiles(regions)
                 if tiles:
-                    with Image.open(io.BytesIO(data)) as original:
-                        display = original.transpose(TRANSPOSE[orientation]) if orientation in TRANSPOSE else original
-                        rows = recognize_dense_rows(display.convert("RGB"), tiles, self.server.recognize_row_tiles)
+                    original_count = len(regions)
+                    dense_layout["originalRegionCount"] = original_count
+                    try:
+                        with Image.open(io.BytesIO(data)) as original:
+                            display = original.transpose(TRANSPOSE[orientation]) if orientation in TRANSPOSE else original
+                            rows = recognize_dense_rows(display.convert("RGB"), tiles, self.server.recognize_row_tiles)
+                    except Exception as error:
+                        print("Dense menu row recovery failed:", type(error).__name__, flush=True)
+                        rows = []
                     if rows:
-                        regions = []
-                        for order, (name, confidence, quad, price) in enumerate(rows, 1):
-                            regions.append(region(name, confidence, quad, (1, 1), size, orientation, order * 2 - 1))
-                            regions.append({**price, "readingOrder": order * 2})
-                        price_anchored = True
+                        unpriced = unpriced_row_orders(regions, rows)
+                        pairs = []
+                        for name, confidence, quad, price in rows:
+                            order = len(regions) + 1
+                            regions.append(region(name, confidence, quad, (1, 1), size, orientation, order))
+                            pairs.append([order, price["readingOrder"]])
+                        dense_layout = {"priceAnchoredRows": True, "originalRegionCount": original_count,
+                                        "denseRows": pairs + [[order] for order in unpriced]}
             self.send_json(200, {
                 "requestId": request_id,
                 "source": {
@@ -149,7 +158,7 @@ class OcrHandler(BaseHTTPRequestHandler):
                     "previewWidth": preview_size[0],
                     "previewHeight": preview_size[1],
                     "inferenceMs": round((time.perf_counter() - start) * 1000, 1),
-                    "priceAnchoredRows": price_anchored,
+                    **dense_layout,
                 },
                 "regions": regions,
             })

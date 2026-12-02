@@ -175,12 +175,12 @@ internal class RecognitionSemantic(private val json: ObjectMapper, environment: 
         else -> SemanticRoute("qwen", QWEN_MENU_MODEL)
     }
 
-    fun run(work: RecognitionPageWork, page: SemanticPage, route: SemanticRoute): SemanticResult {
+    fun run(work: RecognitionPageWork, page: SemanticPage, route: SemanticRoute, canSend: () -> Boolean): SemanticResult {
         route.skip?.let { return SemanticResult(it, SemanticCall(error = route.error)) }
         val start = System.nanoTime()
         val sent = page.regions.filter { it.ocr.text.isNotBlank() && !privateText.containsMatchIn(it.ocr.text) }
         if (route.provider == "qwen") {
-            return runBatches(page, sent, requireNotNull(qwen)::infer)
+            return runBatches(page, sent, canSend, requireNotNull(qwen)::infer)
                 .copy(elapsed = (System.nanoTime() - start) / 1_000_000)
         }
         val input = outbound(page, sent)
@@ -204,17 +204,23 @@ internal class RecognitionSemantic(private val json: ObjectMapper, environment: 
 
     fun canEnrichAnchored(route: SemanticRoute) = enrichPriceAnchored && route.provider == "qwen" && route.skip == null
 
-    fun enrichAnchored(page: SemanticPage): SemanticResult {
+    fun enrichAnchored(anchored: SemanticOutput, canSend: () -> Boolean,
+        infer: (Map<String, Any>) -> SemanticCall = { requireNotNull(qwen).suggestDetails(it) }): SemanticResult {
         val started = System.nanoTime()
-        val pairs = requireNotNull(MenuPairing.pairPriceAnchoredRows(page.regions.map { it.ocr }))
         val proposed = mutableMapOf<String, com.menuapp.backend.menu.ProductDetailsInput>()
         val batches = mutableListOf<SemanticBatchAudit>()
-        val eligible = pairs.mapIndexedNotNull { index, dish ->
-            dish.name.takeUnless(privateText::containsMatchIn)?.let { mapOf("id" to "p${index + 1}", "name" to it) }
+        val calls = mutableListOf<SemanticCall>()
+        val eligible = anchored.dishes.mapIndexedNotNull { index, item ->
+            item.dish.name.takeUnless(privateText::containsMatchIn)?.let { mapOf("id" to "p${index + 1}", "name" to it) }
         }
-        val calls = eligible.take(180).chunked(30).mapIndexed { index, group ->
-            val call = if (Thread.currentThread().isInterrupted) SemanticCall(error = "SEMANTIC_INTERRUPTED")
-                else requireNotNull(qwen).suggestDetails(mapOf("products" to group))
+        for ((index, group) in eligible.take(180).chunked(30).withIndex()) {
+            val input = mapOf("products" to group)
+            val stopped = batchStopReason(canSend)
+            if (stopped != null) {
+                batches += SemanticBatchAudit(index + 1, group.size, 0, null, stopped, emptyList())
+                break
+            }
+            val call = infer(input)
             val allowed = group.mapNotNull { it["id"] }.toSet()
             var error = call.error
             val details = if (error == null) try {
@@ -233,22 +239,26 @@ internal class RecognitionSemantic(private val json: ObjectMapper, environment: 
             } else emptyMap()
             proposed.putAll(details)
             batches += SemanticBatchAudit(index + 1, group.size, details.size, call.requestId, error, emptyList())
-            call.copy(content = null)
+            calls += call.copy(content = null)
         }
-        val sourceRefs = pairs.flatMap { it.regions + it.prices.map(PairedPrice::region) }.toSet()
-        val dishes = pairs.mapIndexed { index, dish -> SemanticDish(dish, details = proposed["p${index + 1}"]) }
-        val unassigned = page.regions.filterIndexed { index, _ -> index !in sourceRefs }.map { it.id }
+        val dishes = anchored.dishes.mapIndexed { index, item -> item.copy(details = proposed["p${index + 1}"]) }
         val anyPassed = batches.any { it.error == null }
         val call = SemanticCall(requestId = calls.firstNotNullOfOrNull { it.requestId },
             inputTokens = calls.mapNotNull { it.inputTokens }.takeIf { it.isNotEmpty() }?.sum(),
             outputTokens = calls.mapNotNull { it.outputTokens }.takeIf { it.isNotEmpty() }?.sum(),
             error = batches.firstNotNullOfOrNull { it.error })
         return SemanticResult(if (anyPassed) "succeeded" else "fallback", call,
-            (System.nanoTime() - started) / 1_000_000, SemanticOutput(dishes, unassigned), batches = batches)
+            (System.nanoTime() - started) / 1_000_000, anchored.copy(dishes = dishes), batches = batches)
+    }
+
+    private fun batchStopReason(canSend: () -> Boolean): String? = when {
+        Thread.currentThread().isInterrupted -> "SEMANTIC_INTERRUPTED"
+        !canSend() -> "SEMANTIC_TASK_INACTIVE"
+        else -> null
     }
 
     internal fun runBatches(page: SemanticPage, sent: List<SemanticRegion>,
-        infer: (Map<String, Any>) -> SemanticCall): SemanticResult {
+        canSend: () -> Boolean, infer: (Map<String, Any>) -> SemanticCall): SemanticResult {
         if (sent.isEmpty() || sent.size > REGIONS_PER_BATCH * MAX_BATCHES) {
             return SemanticResult("fallback", SemanticCall(error = "SEMANTIC_INPUT_LIMIT"))
         }
@@ -261,11 +271,13 @@ internal class RecognitionSemantic(private val json: ObjectMapper, environment: 
         var usable = false
         for ((index, batch) in layoutBatches(sent).withIndex()) {
             val input = outbound(page, batch, aliases)
-            val call = when {
-                Thread.currentThread().isInterrupted -> SemanticCall(error = "SEMANTIC_INTERRUPTED")
-                json.writeValueAsString(input).length > 95_000 -> SemanticCall(error = "SEMANTIC_INPUT_LIMIT")
-                else -> infer(input)
+            val inputTooLarge = json.writeValueAsString(input).length > 95_000
+            val stopped = batchStopReason(canSend)
+            if (stopped != null) {
+                audits += SemanticBatchAudit(index + 1, batch.size, 0, null, stopped, emptyList())
+                break
             }
+            val call = if (inputTooLarge) SemanticCall(error = "SEMANTIC_INPUT_LIMIT") else infer(input)
             calls += call.copy(content = null)
             var error = call.error
             var diagnostics = emptyList<SemanticDiagnostic>()
