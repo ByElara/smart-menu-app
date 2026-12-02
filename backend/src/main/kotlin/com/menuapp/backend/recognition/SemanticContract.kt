@@ -4,12 +4,13 @@ import com.fasterxml.jackson.core.JsonParser
 import com.fasterxml.jackson.databind.DeserializationFeature
 import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.ObjectMapper
+import com.menuapp.backend.menu.ProductDetailsInput
 import java.math.BigDecimal
 import java.text.Normalizer
 import java.util.UUID
 
 internal const val SEMANTIC_CONTRACT = "menu-semantic-v0.1"
-internal const val SEMANTIC_PROMPT = "menu-linking-v0.1.2"
+internal const val SEMANTIC_PROMPT = "menu-linking-v0.1.4"
 internal const val QWEN_MENU_MODEL = "qwen3.7-flash-2026-07-15"
 
 internal data class SemanticRegion(val id: UUID, val ocr: OcrRegion)
@@ -18,6 +19,7 @@ internal data class SemanticDish(
     val dish: PairedDish,
     val comboDraft: List<ReviewComboItem> = emptyList(),
     val optionDraft: List<ReviewOptionGroup> = emptyList(),
+    val details: ProductDetailsInput? = null,
 )
 internal data class SemanticOutput(val dishes: List<SemanticDish>, val unassigned: List<UUID>)
 internal data class SemanticCall(
@@ -26,10 +28,16 @@ internal data class SemanticCall(
 )
 internal data class SemanticRoute(val provider: String, val model: String, val skip: String? = null, val error: String? = null)
 internal data class SemanticDiagnostic(val code: String, val fieldPath: String)
+internal data class SemanticValidation(val output: SemanticOutput, val diagnostics: List<SemanticDiagnostic>)
+internal data class SemanticBatchAudit(
+    val number: Int, val regionCount: Int, val candidateCount: Int, val requestId: String?,
+    val error: String?, val diagnostics: List<SemanticDiagnostic>,
+)
 internal data class SemanticResult(
     val status: String, val call: SemanticCall = SemanticCall(), val elapsed: Long? = null,
     val output: SemanticOutput? = null,
     val diagnostic: SemanticDiagnostic? = null,
+    val batches: List<SemanticBatchAudit> = emptyList(),
 )
 internal class SemanticInvalid(val reason: String, val diagnostic: SemanticDiagnostic? = null) : RuntimeException(reason)
 
@@ -50,30 +58,54 @@ internal class SemanticContract(private val json: ObjectMapper) {
     private val hints = setOf("fixed", "variant", "measured", "combo", "add_on")
     private val uncertainties = setOf("name_unclear", "price_unclear", "ambiguous_pair", "unit_unclear", "relation_unclear", "other")
 
-    fun validate(content: String, page: SemanticPage, allowed: Set<UUID>): SemanticOutput {
+    fun validate(content: String, page: SemanticPage, allowed: Set<UUID>): SemanticOutput =
+        validate(content, page, allowed, emptyMap(), partial = false).output
+
+    fun validateBatch(content: String, page: SemanticPage, allowed: Set<UUID>, aliases: Map<String, UUID>) =
+        validate(content, page, allowed, aliases, partial = true)
+
+    private fun validate(content: String, page: SemanticPage, allowed: Set<UUID>, aliases: Map<String, UUID>,
+        partial: Boolean): SemanticValidation {
         val root = Field(strictSemanticJson(json, content), "$").shape("contract_version", "items", "unassigned_region_ids")
         root["contract_version"].enum(setOf(SEMANTIC_CONTRACT))
-        val evidence = Evidence(page.regions, allowed)
+        val evidence = Evidence(page.regions, allowed, aliases)
         val firstNames = mutableSetOf<Int>()
-        val items = root["items"].array(180).map { item ->
-            val dish = mapDish(item, evidence)
-            if (!firstNames.add(dish.dish.regions.first())) item["name_region_ids"].at(0).invalid("REGION_DUPLICATED")
-            dish
+        val diagnostics = mutableListOf<SemanticDiagnostic>()
+        val unmatchedFields = root["unassigned_region_ids"].array(500)
+        val items = root["items"].array(180).mapNotNull { item ->
+            try {
+                val dish = mapDish(item, evidence)
+                if (!firstNames.add(dish.dish.regions.first())) item["name_region_ids"].at(0).invalid("REGION_DUPLICATED")
+                evidence.commit()
+                dish
+            } catch (error: SemanticInvalid) {
+                if (!partial) throw error
+                evidence.discard()
+                diagnostics.add(error.diagnostic ?: SemanticDiagnostic(error.reason, item.path))
+                null
+            }
         }
         val unmatched = mutableSetOf<Int>()
-        root["unassigned_region_ids"].array(500).forEach { field ->
-            val index = evidence.index(field)
-            if (!unmatched.add(index)) field.invalid("REGION_DUPLICATED")
-            if (index in evidence.used) field.invalid("REGION_ALREADY_ASSIGNED")
+        unmatchedFields.forEach { field ->
+            try {
+                val index = evidence.index(field)
+                if (!unmatched.add(index)) field.invalid("REGION_DUPLICATED")
+                if (index in evidence.used) field.invalid("REGION_ALREADY_ASSIGNED")
+            } catch (error: SemanticInvalid) {
+                if (!partial) throw error
+                diagnostics.add(error.diagnostic ?: SemanticDiagnostic(error.reason, field.path))
+            }
         }
         val unassigned = page.regions.filterIndexed { i, _ -> i !in evidence.used }.map { it.id }
-        return SemanticOutput(items, unassigned)
+        return SemanticValidation(SemanticOutput(items, unassigned), diagnostics)
     }
 
     private fun mapDish(node: Field, evidence: Evidence): SemanticDish {
-        node.shape("name_region_ids", "category_region_id", "sales_hint", "price_candidates",
+        val required = arrayOf("name_region_ids", "category_region_id", "sales_hint", "price_candidates",
             "combo_components", "option_groups", "uncertainties")
+        node.shape(*(if (node.value.has("product_details")) required + "product_details" else required))
         val names = evidence.refs(node["name_region_ids"], 6)
+        if (names.any(evidence::isNonDish)) node["name_region_ids"].invalid("NAME_METADATA")
         val category = evidence.optional(node["category_region_id"])
         val name = evidence.names(names, node["name_region_ids"])
         val rawName = names.joinToString("\n", transform = evidence::raw)
@@ -154,7 +186,12 @@ internal class SemanticContract(private val json: ObjectMapper) {
         val effectiveHint = if (prices.any { it.role == "weight" } && hint !in setOf("combo", "add_on")) "measured" else hint
         val paired = PairedDish(rawName, name, names, category?.let(evidence::raw), effectiveHint, reasons,
             prices, category, relations)
-        return SemanticDish(paired, components, optionDrafts)
+        val details = node.value.path("product_details").takeIf(JsonNode::isObject)?.let { proposed ->
+            fun suggestion(key: String, limit: Int) =
+                proposed.path(key).textValue()?.trim()?.takeIf { it.isNotEmpty() && it.length <= limit }
+            ProductDetailsInput(suggestion("ingredients", 1000), suggestion("portion", 160))
+        }
+        return SemanticDish(paired, components, optionDrafts, details)
     }
 
     private fun evidencedExtra(index: Int, evidence: Evidence): Long? {
@@ -182,15 +219,21 @@ internal class SemanticContract(private val json: ObjectMapper) {
         portion.find(raw)?.groupValues?.drop(1)?.firstOrNull(String::isNotEmpty)?.toBigDecimalOrNull()
             ?.takeIf { it.signum() > 0 }
 
-    private class Evidence(private val regions: List<SemanticRegion>, private val allowed: Set<UUID>) {
-        private val positions = regions.mapIndexed { i, r -> r.id.toString() to i }.toMap()
+    private class Evidence(private val regions: List<SemanticRegion>, private val allowed: Set<UUID>,
+        aliases: Map<String, UUID>) {
+        private val tokens = aliases.ifEmpty { regions.associate { it.id.toString() to it.id } }
+        private val positions = regions.mapIndexed { i, r -> r.id to i }.toMap()
+        private val pending = mutableSetOf<Int>()
         val used = mutableSetOf<Int>()
+        fun commit() { used.addAll(pending); pending.clear() }
+        fun discard() = pending.clear()
         fun index(node: Field): Int {
-            val index = positions[node.text("SEMANTIC_REGION_UNKNOWN")] ?: node.invalid("REGION_UNKNOWN", "SEMANTIC_REGION_UNKNOWN")
+            val token = node.text("SEMANTIC_REGION_UNKNOWN")
+            val index = positions[tokens[token]] ?: node.invalid("REGION_UNKNOWN", "SEMANTIC_REGION_UNKNOWN")
             if (regions[index].id !in allowed) node.invalid("REGION_UNKNOWN", "SEMANTIC_REGION_UNKNOWN")
             return index
         }
-        fun ref(node: Field) = index(node).also { used.add(it) }
+        fun ref(node: Field) = index(node).also { pending.add(it) }
         fun optional(node: Field) = if (node.value.isNull) null else ref(node)
         fun refs(node: Field, limit: Int, allowEmpty: Boolean = false): List<Int> {
             val fields = node.array(limit)
@@ -201,6 +244,7 @@ internal class SemanticContract(private val json: ObjectMapper) {
             }
         }
         fun raw(index: Int) = regions[index].ocr.text
+        fun isNonDish(index: Int) = MenuPairing.isNonDishMetadata(regions[index].ocr)
         fun names(ids: List<Int>, node: Field) = ids.joinToString(" ") { MenuPairing.evidenceName(raw(it)) }
             .trim().takeIf(String::isNotBlank) ?: node.invalid("NAME_EVIDENCE_INVALID")
         fun label(ids: List<Int>, vararg other: Int?) = (ids + other.filterNotNull()).distinct().joinToString(" · ", transform = ::raw)

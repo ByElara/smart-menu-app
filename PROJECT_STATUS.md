@@ -4,6 +4,8 @@
 
 ## 项目和版本
 
+2026-12-02 本地真机验收新增密集三列菜单逐行重读、千问分批校验、一键保存及全选。Flyway V11 增加中央商品原料和分量，后端 50 项通过。真实样本的 86 行菜名与价格已逐行核对，平台发布待授权。[本轮报告](docs/engineering/25-bulk-review-product-details-v0.1.md)
+
 帮助小餐馆商家将实体菜单图片转成可校对的中央菜品和规格，后续按商家确认的配置发布到美团外卖。产品当前为 **V1.0，Android only**。本轮归档 APK 的 Android `versionName=0.1.0`、`versionCode=1`，各轮由 Git 提交、标签和文件 SHA-256 区分。
 
 - 本地 PaddleOCR V0.1 已完成真实模型接入和合成菜单 Android 端到端验证，[PR #7](https://github.com/ByElara/smart-menu-app/pull/7) 已通过验收并合入 `main`，合并提交为 [`037fb7c`](https://github.com/ByElara/smart-menu-app/commit/037fb7c3afb1dd3dcbd8371c1cdbfd079c21f609)。[验收报告](docs/engineering/16-paddleocr-local-v0.1.md)

@@ -92,6 +92,32 @@ class MenuPairingTest {
         assertNull(prices.getValue("大").amount)
     }
 
+    @Test
+    fun `screen metadata is excluded and alternating same row dishes keep their own prices`() {
+        val rows = listOf(
+            box("14:32", .05, .03), box("示例餐馆", .33, .08),
+            box("红烧肉", .05, .25), box("38元", .25, .25),
+            box("拍黄瓜", .39, .25), box("12元", .60, .25),
+            box("清炒时蔬", .05, .40),
+        )
+        val items = MenuPairing.pair(rows)
+        assertEquals(listOf("红烧肉", "拍黄瓜", "清炒时蔬"), items.map { it.name })
+        assertEquals(listOf(3800L, 1200L), items.take(2).map { it.prices.single().amount })
+        assertEquals(listOf(listOf(2), listOf(4), listOf(6)), items.map { it.regions })
+        assertTrue(items.last().prices.isEmpty())
+    }
+
+    @Test
+    fun `price anchored rows remain separate even at identical height`() {
+        val rows = listOf(box("青椒炒牛肉", .08, .3), box("30元", .31, .3),
+            box("外婆菜炒肉", .4, .3), box("14元", .57, .3), box("肉沫粉丝", .67, .3), box("12元", .87, .3))
+        val items = requireNotNull(MenuPairing.pairPriceAnchoredRows(rows))
+        assertEquals(listOf("青椒炒牛肉", "外婆菜炒肉", "肉沫粉丝"), items.map { it.name })
+        assertEquals(listOf(3000L, 1400L, 1200L), items.map { it.prices.single().amount })
+        assertEquals(listOf(1, 3, 5), items.map { it.prices.single().region })
+        assertNull(MenuPairing.pairPriceAnchoredRows(rows.dropLast(1)))
+    }
+
     private fun box(text: String,x: Double,y: Double,w: Double=.09) = OcrRegion(text,
         listOf(OcrPoint(x,y),OcrPoint(x+w,y),OcrPoint(x+w,y+.028),OcrPoint(x,y+.028)))
 }

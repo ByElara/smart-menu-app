@@ -22,6 +22,7 @@ internal fun createRecognitionApi(): RecognitionApi? =
 private class LocalRecognitionApi(private val token: String) : RecognitionApi {
     private val http = OkHttpClient.Builder().callTimeout(10, TimeUnit.SECONDS).followRedirects(false)
         .retryOnConnectionFailure(false).build()
+    private val saveHttp = http.newBuilder().callTimeout(60, TimeUnit.SECONDS).build()
 
     override suspend fun find(session: String) = send("GET", "/imports/$session", missing = true)?.let(::job)
     override suspend fun start(session: String) = job(result("PUT", "/imports/$session"))
@@ -43,8 +44,9 @@ private class LocalRecognitionApi(private val token: String) : RecognitionApi {
         reviewData(result("POST", "/$task/review/${item.id}/add-on", obj("version" to item.version, "targetId" to target,
             "targetKind" to kind, "name" to name, "extraMinor" to minorPrice(extra))))
 
-    override suspend fun save(task: String, items: List<ReviewItem>, keepDuplicates: Boolean) =
-        result("POST", "/$task/save", obj("items" to selection(items), "keepDuplicates" to keepDuplicates))
+    override suspend fun save(task: String, items: List<ReviewItem>, keepDuplicates: Boolean, confirmAndSave: Boolean) =
+        result("POST", "/$task/save", obj("items" to selection(items), "keepDuplicates" to keepDuplicates,
+            "confirmAndSave" to confirmAndSave))
             .getJSONArray("productIds").length()
 
     private fun selection(items: List<ReviewItem>) = JSONArray(items.map { obj("id" to it.id, "version" to it.version) })
@@ -59,7 +61,8 @@ private class LocalRecognitionApi(private val token: String) : RecognitionApi {
                 .method(method, if (method == "GET") null else body?.toString().orEmpty().toRequestBody("application/json".toMediaType()))
                 .build()
             try {
-                http.newCall(request).execute().use { response ->
+                val client = if (route.endsWith("/save")) saveHttp else http
+                client.newCall(request).execute().use { response ->
                     if (missing && response.code == 404) return@withContext null
                     val parsed = response.body?.string()?.takeIf(String::isNotBlank)?.let(::JSONObject) ?: JSONObject()
                     if (!response.isSuccessful) {
@@ -94,7 +97,7 @@ private class LocalRecognitionApi(private val token: String) : RecognitionApi {
                 val details = it.optJSONObject("details")
                 ReviewRelation(it.getString("kind"), it.getString("rawText"), it.strings("evidenceIds"), details?.text("targetId"),
                     details?.text("targetKind"), details?.text("targetName"), details?.optBoolean("pending") == true)
-            })
+            }, row.optBoolean("bulk_ready"))
     }, data.rows("categories").associate { it.getString("id") to it.getString("name") },
         data.rows("component_products").map { product ->
             ComponentChoice(product.getString("id"), product.getString("name"),
@@ -104,6 +107,7 @@ private class LocalRecognitionApi(private val token: String) : RecognitionApi {
 
     private fun form(data: JSONObject): ReviewForm {
         val portion = data.optJSONObject("portion")
+        val details = data.optJSONObject("details")
         return ReviewForm(data.getString("name"), data.text("categoryId"), data.getString("mode"), data.text("unit").orEmpty(),
             yuanValue(data.long("amount")), data.text("candidateId"), data.rows("skus").map { row ->
                 ReviewSkuForm(row.getString("name"), row.getString("unit"), yuanValue(row.long("amount")),
@@ -117,7 +121,7 @@ private class LocalRecognitionApi(private val token: String) : RecognitionApi {
                 ReviewOptionGroupForm(group.getString("name"), group.getInt("minSelect").toString(), group.getInt("maxSelect").toString(),
                     group.rows("options").map { ReviewOptionForm(it.getString("name"), yuanValue(it.long("extraMinor")), it.text("sourceItemId")) },
                     group.optBoolean("generatedForAddOns"))
-            })
+            }, details?.text("ingredients").orEmpty(), details?.text("portion").orEmpty(), data.text("description").orEmpty())
     }
 
     private fun formJson(form: ReviewForm): JSONObject {
@@ -129,6 +133,8 @@ private class LocalRecognitionApi(private val token: String) : RecognitionApi {
         return obj("name" to form.name, "categoryId" to form.categoryId, "mode" to form.mode,
             "unit" to form.unit.ifBlank { null }, "amount" to minorPrice(form.amount), "candidateId" to form.candidateId,
             "draftOnly" to form.draftOnly, "portion" to portion, "salesUnit" to form.salesUnit.trim().ifEmpty { null },
+            "details" to obj("ingredients" to form.ingredients, "portion" to form.productPortion),
+            "description" to form.description,
             "combo" to JSONArray(form.combo.map {
                 val quantity = it.quantity.trim()
                 if (quantity.isNotEmpty() && !quantity.matches(Regex("[0-9]{1,12}(\\.[0-9]{1,6})?"))) {

@@ -12,6 +12,7 @@ import time
 
 import numpy as np
 from PIL import Image, UnidentifiedImageError
+from dense_menu import dense_row_tiles, recognize_dense_rows
 
 
 MAX_BYTES = 25 * 1024 * 1024
@@ -54,13 +55,13 @@ def region(text, score, polygon, analysis_size, original_size, orientation, orde
     }
 
 
-def prepare_image(data, size, orientation):
+def prepare_image(data, size, orientation, max_side=MAX_SIDE):
     with Image.open(io.BytesIO(data)) as image:
         if image.format not in ("JPEG", "PNG") or image.size != size or image.width * image.height > MAX_PIXELS:
             raise ValueError("Unexpected original image format or dimensions")
         display = image.transpose(TRANSPOSE[orientation]) if orientation in TRANSPOSE else image
         preview_size = display.size
-        display.thumbnail((MAX_SIDE, MAX_SIDE), Image.Resampling.LANCZOS)
+        display.thumbnail((max_side, max_side), Image.Resampling.LANCZOS)
         rgb = np.asarray(display.convert("RGB"))
         return np.ascontiguousarray(rgb[:, :, ::-1]), display.size, preview_size
 
@@ -100,7 +101,7 @@ class OcrHandler(BaseHTTPRequestHandler):
             digest = hashlib.sha256(data).hexdigest()
             if len(data) != length or digest != self.headers["X-Image-SHA256"]:
                 raise ValueError("Original image checksum mismatch")
-            pixels, analysis_size, preview_size = prepare_image(data, size, orientation)
+            pixels, analysis_size, preview_size = prepare_image(data, size, orientation, self.server.max_side)
         except (ValueError, TypeError, OSError, Image.DecompressionBombError, UnidentifiedImageError):
             self.send_json(422, {"requestId": request_id, "error": "INVALID_ORIGINAL_IMAGE"})
             return
@@ -116,6 +117,19 @@ class OcrHandler(BaseHTTPRequestHandler):
             ]
             if any(len(item["polygon"]) != 4 for item in regions):
                 raise ValueError("Expected a quadrilateral for each OCR region")
+            price_anchored = False
+            if self.server.recognize_row_tiles is not None:
+                tiles = dense_row_tiles(regions)
+                if tiles:
+                    with Image.open(io.BytesIO(data)) as original:
+                        display = original.transpose(TRANSPOSE[orientation]) if orientation in TRANSPOSE else original
+                        rows = recognize_dense_rows(display.convert("RGB"), tiles, self.server.recognize_row_tiles)
+                    if rows:
+                        regions = []
+                        for order, (name, confidence, quad, price) in enumerate(rows, 1):
+                            regions.append(region(name, confidence, quad, (1, 1), size, orientation, order * 2 - 1))
+                            regions.append({**price, "readingOrder": order * 2})
+                        price_anchored = True
             self.send_json(200, {
                 "requestId": request_id,
                 "source": {
@@ -135,6 +149,7 @@ class OcrHandler(BaseHTTPRequestHandler):
                     "previewWidth": preview_size[0],
                     "previewHeight": preview_size[1],
                     "inferenceMs": round((time.perf_counter() - start) * 1000, 1),
+                    "priceAnchoredRows": price_anchored,
                 },
                 "regions": regions,
             })
@@ -148,12 +163,16 @@ def main():
     parser.add_argument("--port", type=int, default=18081)
     parser.add_argument("--model", choices=("medium", "small"), default="medium")
     parser.add_argument("--threads", type=int, default=4)
+    parser.add_argument("--recover-dense-rows", action="store_true",
+                        help="Re-read dense three-column price grids row by row")
+    parser.add_argument("--max-side", type=int, choices=range(960, MAX_SIDE + 1, 32), default=MAX_SIDE,
+                        metavar="PIXELS", help="Maximum image side for inference (960–1920, in steps of 32)")
     parser.add_argument("--cache-dir", type=Path, default=Path(".deps/paddleocr-local-v01/models"))
     args = parser.parse_args()
     os.environ["PADDLE_PDX_CACHE_HOME"] = str(args.cache_dir.absolute())
     os.environ["PADDLE_PDX_DISABLE_MODEL_SOURCE_CHECK"] = "True"
     os.environ.setdefault("PADDLE_PDX_MODEL_SOURCE", "BOS")
-    from paddleocr import PaddleOCR
+    from paddleocr import PaddleOCR, TextRecognition
 
     model = f"PP-OCRv6_{args.model}"
     engine = PaddleOCR(
@@ -169,6 +188,8 @@ def main():
         cpu_threads=args.threads,
         enable_mkldnn=False,
     )
+    row_engine = TextRecognition(model_name=f"{model}_rec", device="cpu", cpu_threads=args.threads,
+                                 enable_mkldnn=False) if args.recover_dense_rows else None
     with HTTPServer(("127.0.0.1", args.port), OcrHandler) as server:
         server.identity = {
             "model": model,
@@ -177,6 +198,8 @@ def main():
             "device": "cpu",
         }
         server.engine = engine
+        server.recognize_row_tiles = row_engine.predict if row_engine is not None else None
+        server.max_side = args.max_side
         print(json.dumps({"ready": True, **server.identity}), flush=True)
         server.serve_forever()
 

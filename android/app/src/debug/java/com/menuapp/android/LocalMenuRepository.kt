@@ -55,6 +55,7 @@ private class LocalMenuRepository(private val token: String) : MenuRepository {
                 "amountMinor" to minorPrice(sku.price), "active" to sku.active)
         }
         val body = json("name" to form.name, "categoryId" to form.categoryId, "description" to form.description,
+            "details" to json("ingredients" to form.ingredients, "portion" to form.productPortion),
             "mode" to form.mode, "billingUnit" to form.unit.takeIf { flat },
             "amountMinor" to if (flat) minorPrice(form.price) else null, "skus" to JSONArray(specs),
             "measured" to form.measured.takeIf { form.mode == "measured" }?.let {
@@ -106,7 +107,8 @@ private class LocalMenuRepository(private val token: String) : MenuRepository {
             row.optionalString("category_id"), row.optionalString("description").orEmpty(), data.getString("mode"),
             fixed?.optionalString("billing_unit") ?: if (rule == null) "份" else "",
             yuanValue(fixed?.optionalLong("amount_minor")), confirmed + drafts, measured,
-            if (salesDraft == null) durable else readSales(salesDraft, draft = true, durable)),
+            if (salesDraft == null) durable else readSales(salesDraft, draft = true, durable),
+            row.optionalString("ingredients").orEmpty(), row.optionalString("portion_description").orEmpty()),
             row.getString("state"), links.isNotEmpty(), links.any { it.getString("observed_state") == "on_sale" },
             fixed?.optionalString("status"), salesDraft != null)
     }

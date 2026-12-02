@@ -29,7 +29,19 @@ data class ProductInput(
     val expectedVersion: Long? = null,
     val measured: MeasuredInput? = null,
     val structure: SalesStructureInput? = null,
+    val details: ProductDetailsInput? = null,
 )
+
+data class ProductDetailsInput(val ingredients: String? = null, val portion: String? = null)
+
+internal fun productDetails(input: ProductDetailsInput): ProductDetailsInput {
+    val ingredients = input.ingredients?.trim()?.takeIf(String::isNotEmpty)
+    val portion = input.portion?.trim()?.takeIf(String::isNotEmpty)
+    if (ingredients.orEmpty().length > 1000 || portion.orEmpty().length > 160) {
+        invalid("原料最多 1000 个字符，商品分量最多 160 个字符。")
+    }
+    return ProductDetailsInput(ingredients, portion)
+}
 
 data class MeasuredInput(
     val quantity: BigDecimal? = null, val quantityUnit: String? = null,

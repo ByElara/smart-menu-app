@@ -10,6 +10,7 @@ import org.springframework.context.annotation.Profile
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Isolation
 import org.springframework.transaction.annotation.Transactional
+import java.time.Duration
 import java.util.UUID
 
 internal data class RecognitionPageWork(val task: UUID, val page: UUID, val scope: MenuScope, val claim: UUID,
@@ -83,7 +84,9 @@ internal class RecognitionTasks(
         val entry = entry(scope, id)
         val pages = repo.rows("""
             SELECT (to_jsonb(p) - 'lease_id' - 'lease_until') || jsonb_build_object(
-                'semantic_provider',s.provider,'semantic_status',s.status,'semantic_error',s.error_code)
+                'semantic_provider',s.provider,
+                'semantic_status',CASE WHEN s.status='succeeded' AND s.error_code='SEMANTIC_PARTIAL'
+                    THEN 'partial' ELSE s.status END,'semantic_error',s.error_code)
             FROM recognition_page p LEFT JOIN recognition_semantic_attempt s
                 ON s.merchant_id=p.merchant_id AND s.store_id=p.store_id AND s.task_id=p.task_id AND s.page_id=p.id
             WHERE p.merchant_id=:merchant AND p.store_id=:store AND p.task_id=:id ORDER BY p.page_no
@@ -143,7 +146,7 @@ internal class RecognitionTasks(
     }
 
     @Transactional
-    fun claim(identity: OcrIdentity): RecognitionPageWork? {
+    fun claim(identity: OcrIdentity, leaseDuration: Duration = Duration.ofSeconds(90)): RecognitionPageWork? {
         val ids = mapOf("engine" to identity.version, "provider" to identity.name, "kind" to identity.kind)
         // Lock the parent first, as retry, cancel, and completion do.
         val selected = repo.rows("""
@@ -173,9 +176,10 @@ internal class RecognitionTasks(
               WHERE page_id=:page AND finished_at IS NULL
         """.trimIndent(), args)
         db.update("""
-            UPDATE recognition_page SET status='processing',lease_id=:claim,lease_until=now()+interval '90 seconds',
+            UPDATE recognition_page SET status='processing',lease_id=:claim,
+                lease_until=now()+(:leaseSeconds * interval '1 second'),
                 updated_at=now(),version=version+1 WHERE id=:page
-        """.trimIndent(), args)
+        """.trimIndent(), args + ("leaseSeconds" to leaseDuration.seconds))
         db.update("""
             UPDATE recognition_task SET status='processing',started_at=coalesce(started_at,now()),
                 finished_at=NULL,updated_at=now(),version=version+1 WHERE id=:task
@@ -200,14 +204,18 @@ internal class RecognitionTasks(
         if (!ownsPage(work)) return
         if (reply != null && failure == null) {
             val evidence = saveEvidence(work, reply)
-            saveCandidates(work, evidence, rules(evidence))
+            val anchored = if (reply.layout?.path("priceAnchoredRows")?.asBoolean() == true) {
+                requireNotNull(MenuPairing.pairPriceAnchoredRows(reply.regions)).map(::SemanticDish)
+            } else null
+            saveCandidates(work, evidence, anchored ?: rules(evidence))
         }
         finishOcr(work, reply, failure)
         finishPage(work, failure)
     }
 
     @Transactional
-    fun prepareSemantic(work: RecognitionPageWork, reply: OcrReply, route: SemanticRoute): SemanticPage? {
+    fun prepareSemantic(work: RecognitionPageWork, reply: OcrReply, route: SemanticRoute,
+        leaseSeconds: Long = 90): SemanticPage? {
         if (!ownsPage(work)) return null
         val evidence = saveEvidence(work, reply)
         finishOcr(work, reply, null)
@@ -219,9 +227,10 @@ internal class RecognitionTasks(
             VALUES (:claim,:merchant,:store,:task,:page,:model,:prompt,:contract,:provider,'running')
         """.trimIndent(), args)
         db.update("""
-            UPDATE recognition_page SET stage='pairing',lease_until=now()+interval '90 seconds',updated_at=now(),version=version+1
+            UPDATE recognition_page SET stage='pairing',lease_until=now()+(:leaseSeconds * interval '1 second'),
+                updated_at=now(),version=version+1
             WHERE id=:page AND lease_id=:claim
-        """.trimIndent(), args)
+        """.trimIndent(), args + ("leaseSeconds" to leaseSeconds))
         return semanticPage(work, evidence)
     }
 
@@ -245,6 +254,17 @@ internal class RecognitionTasks(
         return semanticPage(work, regions)
     }
 
+    fun replayPriceAnchoredOutput(work: RecognitionPageWork, page: SemanticPage): SemanticOutput? {
+        val anchored = db.queryForObject("""
+            SELECT EXISTS (SELECT 1 FROM recognition_ocr_attempt
+                WHERE page_id=:page AND merchant_id=:merchant AND store_id=:store AND error_code IS NULL
+                AND layout->>'priceAnchoredRows'='true')
+        """.trimIndent(), work.parameters(), Boolean::class.java)
+        if (anchored != true) return null
+        return MenuPairing.pairPriceAnchoredRows(page.regions.map { it.ocr })
+            ?.map(::SemanticDish)?.let { SemanticOutput(it, emptyList()) }
+    }
+
     @Transactional
     fun finishSemantic(work: RecognitionPageWork, page: SemanticPage, result: SemanticResult) {
         if (!ownsPage(work)) return
@@ -252,8 +272,13 @@ internal class RecognitionTasks(
         val summary = buildMap {
             put("item_count", dishes.size)
             put("unassigned_region_ids", result.output?.unassigned.orEmpty())
-            put("candidate_source", if (result.output == null) "rules" else "semantic")
+            put("candidate_source", when {
+                dishes.any { "PRICE_ANCHORED_ROW" in it.dish.reasons } -> "price_anchored"
+                result.output == null -> "rules"
+                else -> "semantic"
+            })
             result.diagnostic?.let { put("diagnostic", mapOf("code" to it.code, "field_path" to it.fieldPath)) }
+            if (result.batches.isNotEmpty()) put("batches", result.batches)
         }
         val args = work.parameters() + mapOf("state" to result.status, "request" to result.call.requestId,
             "input" to result.call.inputTokens, "output" to result.call.outputTokens, "duration" to result.elapsed,
@@ -356,7 +381,7 @@ internal class RecognitionTasks(
                 price.spec?.takeIf { price.role == "sale" }?.let { ReviewSku(it, price.unit.orEmpty(), price.amount, priceId) }
             }
             val edit = ReviewEdit(dish.name.take(120), mode = if (variant) "variant" else "fixed", skus = skus,
-                combo = candidate.comboDraft, optionGroups = candidate.optionDraft)
+                combo = candidate.comboDraft, optionGroups = candidate.optionDraft, details = candidate.details)
             db.update("""
                 INSERT INTO recognition_review_item (id,merchant_id,store_id,task_id,page_id,source_region_id,source_regions,
                   raw_name,normalized_name,category_hint,sales_hint,reasons,edit,relation_hints)

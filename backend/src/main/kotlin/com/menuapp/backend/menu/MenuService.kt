@@ -89,6 +89,8 @@ internal class MenuService(private val repo: MenuRepository, private val json: O
 
         val title = name(input.name, "菜品名称")
         val description = input.description?.trim()?.takeIf { it.isNotEmpty() }
+        val details = input.details?.let(::productDetails) ?: ProductDetailsInput(
+            previous?.path("ingredients")?.textValue(), previous?.path("portion_description")?.textValue())
         if (description != null && description.length > 2000) invalid("菜品描述最多 2000 个字符。")
         input.categoryId?.let {
             val category = repo.category(scope, it)
@@ -142,13 +144,16 @@ internal class MenuService(private val repo: MenuRepository, private val json: O
             else -> "incomplete"
         }
         val args = scope.parameters + mapOf("id" to id, "name" to title, "description" to description,
+            "ingredients" to details.ingredients, "portionDescription" to details.portion,
             "category" to input.categoryId, "state" to state)
         if (previous == null) {
-            db.update("""INSERT INTO product (id,merchant_id,store_id,menu_id,category_id,name,description,state,recognition_task_id,source_region_id)
-                VALUES (:id,:merchant,:store,:menu,:category,:name,:description,:state,:originTask,:originRegion)""",
+            db.update("""INSERT INTO product (id,merchant_id,store_id,menu_id,category_id,name,description,ingredients,
+                portion_description,state,recognition_task_id,source_region_id)
+                VALUES (:id,:merchant,:store,:menu,:category,:name,:description,:ingredients,:portionDescription,:state,:originTask,:originRegion)""",
                 args + mapOf("originTask" to origin?.taskId, "originRegion" to origin?.regionId))
         } else {
-            db.update("""UPDATE product SET name=:name,description=:description,category_id=:category,
+            db.update("""UPDATE product SET name=:name,description=:description,ingredients=:ingredients,
+                portion_description=:portionDescription,category_id=:category,
                 state=:state,updated_at=now(),version=version+1 WHERE ${MenuRepository.menuFilter} AND id=:id""", args)
         }
         val oldRules = jsonRows(current, "sale_rules")

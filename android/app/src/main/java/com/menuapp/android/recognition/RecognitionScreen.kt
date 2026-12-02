@@ -39,6 +39,7 @@ internal fun RecognitionScreen(vm: RecognitionViewModel, ui: RecognitionUi,
     val review = ui.review
     val item = ui.editing
     val form = ui.form
+    val bulkCount = ui.bulkItems.size
     var pendingOnly by remember { mutableStateOf(false) }
     var discard by remember { mutableStateOf(false) }
     var cancel by remember { mutableStateOf(false) }
@@ -78,12 +79,8 @@ internal fun RecognitionScreen(vm: RecognitionViewModel, ui: RecognitionUi,
                             modifier = Modifier.weight(1f).testTag("confirm-item")) { Text("确认菜品") }
                     }
                     review != null && job?.status != "canceled" -> Footer {
-                        OutlinedButton(onClick = vm::confirm, enabled = !ui.busy &&
-                            review.items.any { it.id in ui.selected && it.state == "draft" && it.reviewed },
-                            modifier = Modifier.weight(1f).testTag("batch-confirm-review")) { Text("确认已校对项") }
-                        Button(onClick = { vm.save() }, enabled = !ui.busy &&
-                            review.items.any { it.id in ui.selected && it.state == "confirmed" },
-                            modifier = Modifier.weight(1f).testTag("save-to-central")) { Text("保存到中央菜单") }
+                        Button(onClick = vm::confirmAndSave, enabled = !ui.busy && bulkCount > 0,
+                            modifier = Modifier.weight(1f).testTag("confirm-and-save")) { Text("确认无误并保存（$bulkCount）") }
                     }
                     else -> Unit
                 }
@@ -113,6 +110,18 @@ internal fun RecognitionScreen(vm: RecognitionViewModel, ui: RecognitionUi,
                         item {
                             Panel {
                                 Text("本次候选 ${rows.size} 道 · ${rows.count { it.state == "draft" }} 道待确认")
+                                Text("请核对预填的售价、计价单位、原料和分量。原料、分量建议以实际配方和规格为准。")
+                                Text("勾选可只保存所选菜品。缺价条目以待补充草稿保存，仍需检查的条目会留在校对列表。")
+                                if (job?.status != "canceled" && rows.any { it.bulkReady }) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        TextButton(onClick = { vm.selectAll(true) }, enabled = !ui.busy,
+                                            modifier = Modifier.testTag("select-all-review")) { Text("全选") }
+                                        TextButton(onClick = { vm.selectAll(false) },
+                                            enabled = !ui.busy && (ui.selected.isNotEmpty() || !ui.explicitSelection),
+                                            modifier = Modifier.testTag("clear-all-review")) { Text("取消全选") }
+                                        if (ui.explicitSelection) Text("已选 ${ui.selected.size} 项")
+                                    }
+                                }
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     FilterChip(!pendingOnly, { pendingOnly = false }, { Text("全部") })
                                     FilterChip(pendingOnly, { pendingOnly = true }, { Text("待处理") })
@@ -137,7 +146,7 @@ internal fun RecognitionScreen(vm: RecognitionViewModel, ui: RecognitionUi,
                         items(shown, key = { it.id }) { row ->
                             Panel {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    if (row.hint != "add_on" && job?.status != "canceled" && (row.state == "confirmed" || row.state == "draft" && row.reviewed)) {
+                                    if (row.bulkReady && job?.status != "canceled") {
                                         Checkbox(row.id in ui.selected, { vm.toggle(row.id) }, enabled = !ui.busy,
                                             modifier = Modifier.testTag("select-review-${row.number}-${row.form.name}"))
                                     }
@@ -154,6 +163,17 @@ internal fun RecognitionScreen(vm: RecognitionViewModel, ui: RecognitionUi,
                                 Text(if (row.prices.isEmpty()) "暂无候选价格" else row.prices.joinToString("　") {
                                     "${it.spec?.let { spec -> "$spec " }.orEmpty()}${it.raw}（${roleLabel(it.role)}）"
                                 })
+                                if (row.form.amount.isNotBlank() || row.form.unit.isNotBlank()) {
+                                    Text("线上售价 ${row.form.amount.ifBlank { "待补" }} · 单位 ${row.form.unit.ifBlank { "待补" }}")
+                                }
+                                if (row.form.skus.isNotEmpty()) {
+                                    Text(row.form.skus.joinToString(" · ") { sku ->
+                                        "${sku.name} ${sku.amount.ifBlank { "待补" }} ${sku.unit.ifBlank { "待补单位" }}"
+                                    })
+                                }
+                                if (row.form.ingredients.isNotBlank()) Text("原料 · ${row.form.ingredients}")
+                                if (row.form.productPortion.isNotBlank()) Text("分量 · ${row.form.productPortion}")
+                                if (row.state == "draft" && !row.bulkReady && row.hint != "add_on") Text("请打开检查或补充后保存。")
                                 if ("POSSIBLE_WRAP" in row.reasons || "AMBIGUOUS_SPLIT" in row.reasons) {
                                     Text("请核对折行或同排菜品归属。")
                                 }
@@ -229,6 +249,7 @@ internal fun RecognitionScreen(vm: RecognitionViewModel, ui: RecognitionUi,
 private fun semanticSource(page: RecognitionPage): Pair<String, String>? = when (page.semanticStatus) {
     "succeeded" -> if (page.semanticProvider == "fixture") "semantic-fixture" to "语义测试夹具 · 未调用 Qwen"
         else "semantic-qwen" to "PaddleOCR + Qwen3.7-Flash"
+    "partial" -> "semantic-partial" to "千问已整理部分菜品，请对照原图检查并补录遗漏"
     "disabled" -> "semantic-disabled" to "Qwen 未启用 · 使用本地规则"
     "withheld" -> "semantic-withheld" to "该页文本未授权外发 · 使用本地规则"
     "fallback" -> "semantic-fallback" to if (page.semanticProvider == "fixture") "语义测试夹具失败，已使用本地规则"
@@ -335,6 +356,17 @@ private fun Editor(vm: RecognitionViewModel, item: ReviewItem, form: ReviewForm,
                         }
                     }
                 }
+            }
+        }
+        item {
+            Panel {
+                Text("核对预填价格、单位和商品资料后再确认。原料和分量建议请按实际情况修改。")
+                Field("原料", form.ingredients, { value -> change { it.copy(ingredients = value) } },
+                    "review-ingredients", singleLine = false)
+                Field("商品分量（如 500 mL、9 英寸）", form.productPortion,
+                    { value -> change { it.copy(productPortion = value) } }, "review-product-portion")
+                Field("商品描述与备注（选填）", form.description, { value -> change { it.copy(description = value) } },
+                    "review-description", singleLine = false)
             }
         }
         if (measured) item {
@@ -567,6 +599,7 @@ private fun roleLabel(role: String) = when (role) {
 }
 private fun reasonLabel(reason: String) = when (reason) {
     "SEMANTIC_EVIDENCE" -> "语义配对候选，金额按原文解析"
+    "PRICE_ANCHORED_ROW" -> "按原图同列同行匹配"
     "SPEC_ROW" -> "同栏规格行"; "BELOW_SAME_COLUMN" -> "同栏下方价格，待核对"
     "AMBIGUOUS_SAME_ROW" -> "同排多个菜价，归属待核对"; else -> "同排价格候选"
 }

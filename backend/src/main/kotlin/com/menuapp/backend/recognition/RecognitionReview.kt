@@ -22,11 +22,13 @@ data class ReviewEdit(
     val skus: List<ReviewSku> = emptyList(), val draftOnly: Boolean = false, val portion: ReviewPortion? = null,
     val salesUnit: String? = null, val combo: List<ReviewComboItem> = emptyList(),
     val optionGroups: List<ReviewOptionGroup> = emptyList(),
+    val details: ProductDetailsInput? = null, val description: String? = null,
 )
 data class ReviewAction(val version: Long, val action: String, val edit: ReviewEdit? = null)
 data class ManualReviewDraft(val id: UUID, val pageNumber: Int)
 data class ReviewSelection(val id: UUID, val version: Long)
-data class ReviewBatch(val items: List<ReviewSelection>, val keepDuplicates: Boolean = false)
+data class ReviewBatch(val items: List<ReviewSelection>, val keepDuplicates: Boolean = false,
+    val confirmAndSave: Boolean = false)
 data class ReviewAddOn(val version: Long, val targetId: UUID, val targetKind: String, val name: String, val extraMinor: Long?)
 
 @Service
@@ -48,7 +50,8 @@ internal class RecognitionReview(private val tasks: RecognitionTasks, private va
                 WHERE c.merchant_id=:merchant AND c.store_id=:store AND c.review_item_id=i.id),'[]'),
               'source_spans',COALESCE((SELECT jsonb_agg(to_jsonb(r) ORDER BY r.reading_order)
                 FROM recognition_region r WHERE r.page_id=i.page_id AND i.source_regions @> jsonb_build_array(r.id::text)),'[]'),
-              'reviewed',EXISTS (SELECT 1 FROM recognition_review_audit a WHERE a.item_id=i.id AND a.action='save'))
+              'reviewed',EXISTS (SELECT 1 FROM recognition_review_audit a WHERE a.item_id=i.id AND a.action='save'),
+              'review_touched',EXISTS (SELECT 1 FROM recognition_review_audit a WHERE a.item_id=i.id))
             FROM recognition_review_item i JOIN recognition_page p ON p.id=i.page_id
             LEFT JOIN recognition_region sr ON sr.id=i.source_region_id
             WHERE i.merchant_id=:merchant AND i.store_id=:store AND i.task_id=:task
@@ -62,9 +65,14 @@ internal class RecognitionReview(private val tasks: RecognitionTasks, private va
             ORDER BY p.page_no,r.reading_order
         """.trimIndent(), args)
         return status + mapOf("items" to items.map { row ->
-            if (row.path("state").asText() in setOf("draft", "confirmed") && linkedAddOns(row).isNotEmpty()) {
-                row.deepCopy<ObjectNode>().set<JsonNode>("edit", json.valueToTree(reviewEdit(scope, row)))
-            } else row
+            val state = row.path("state").asText()
+            if (state !in setOf("draft", "confirmed")) return@map row
+            val data = suggestedEdit(scope, row)
+            row.deepCopy<ObjectNode>().apply {
+                set<JsonNode>("edit", json.valueToTree(data))
+                put("bulk_ready", row.path("sales_hint").asText() != "add_on" &&
+                    (state == "confirmed" || canBulkConfirm(row, data)))
+            }
         }, "categories" to repo.categories(scope, false),
             "component_products" to central.components(scope), "attachment_products" to relations.attachmentProducts(scope),
             "unassigned_spans" to unassigned)
@@ -111,7 +119,7 @@ internal class RecognitionReview(private val tasks: RecognitionTasks, private va
             "delete" -> "deleted"
             else -> invalid("不支持的校对操作。")
         }
-        val previous = reviewEdit(scope, row)
+        val previous = if (input.edit == null) suggestedEdit(scope, withReviewContext(scope, row)) else reviewEdit(scope, row)
         val edit = input.edit?.let { carryUnchangedSources(previous, it) } ?: previous
         val sources = edit.optionGroups.flatMap { it.options }.mapNotNull { it.sourceItemId }
         if (sources.distinct().size != sources.size || !linkedAddOns(row).containsAll(sources)) {
@@ -253,6 +261,8 @@ internal class RecognitionReview(private val tasks: RecognitionTasks, private va
         if (old == null) new.options.size == 1 else new.options.size == old.options.size + 1 && new.copy(options = new.options.dropLast(1)) == old
 
     private fun carryUnchangedSources(current: ReviewEdit, proposed: ReviewEdit): ReviewEdit = proposed.copy(
+        details = proposed.details ?: current.details,
+        description = proposed.description ?: current.description,
         optionGroups = proposed.optionGroups.mapIndexed { index, group ->
             val previous = current.optionGroups.getOrNull(index) ?: return@mapIndexed group
             val withoutSources = previous.copy(generatedForAddOns = false, options = previous.options.map { it.copy(sourceItemId = null) })
@@ -262,14 +272,26 @@ internal class RecognitionReview(private val tasks: RecognitionTasks, private va
     @Transactional
     fun save(scope: MenuScope, task: UUID, request: ReviewBatch): Map<String, Any> {
         requireOpen(scope, task)
-        selections(request.items)
+        selections(request.items, if (request.confirmAndSave) 500 else 100)
         repo.menu(scope, lock = true)
         val rows = request.items.map { selection ->
             val row = item(scope, task, selection.id)
             if (row.path("sales_hint").asText() == "add_on") invalid("请先将加料关联到主菜。")
-            if (row.path("state").asText() != "saved") {
+            val state = row.path("state").asText()
+            if (state != "saved") {
                 requireVersion(row.path("version").asLong(), selection.version)
-                if (row.path("state").asText() != "confirmed") invalid("只可保存已确认菜品。")
+                if (state == "draft" && request.confirmAndSave) {
+                    val contextual = withReviewContext(scope, row)
+                    val suggested = suggestedEdit(scope, contextual)
+                    val data = if (suggested.mode == "variant" && !suggested.draftOnly) {
+                        suggested.copy(skus = suggested.skus.map { it.copy(confirmed = true) })
+                    } else suggested
+                    if (!canBulkConfirm(contextual, suggested)) invalid("部分菜品仍需单独核对，请刷新列表。")
+                    validate(scope, row, data, true)
+                    write(scope, task, row, "confirmed", data, "batch_confirm")
+                    return@map item(scope, task, selection.id)
+                }
+                if (state != "confirmed") invalid("只可保存已确认菜品。")
             }
             row
         }
@@ -284,9 +306,13 @@ internal class RecognitionReview(private val tasks: RecognitionTasks, private va
                 conflict("RECOGNITION_DUPLICATE", "发现同名菜品，请改名、暂缓或明确选择保留为新菜品。")
             }
             val portion = data.portion?.takeIf { row.path("sales_hint").asText() == "measured" && !data.draftOnly }
-            val description = portion?.let { "商家确认每份内容：${it.content}；份量：${it.quantity} ${it.unit}" }
+            val description = data.description?.takeIf(String::isNotBlank)
+                ?: portion?.let { "商家确认每份内容：${it.content}；份量：${it.quantity} ${it.unit}" }
+            val details = if (portion == null) data.details else ProductDetailsInput(data.details?.ingredients,
+                "${portion.quantity} ${portion.unit}")
             val input = ProductInput(data.name, data.categoryId, description, data.mode, data.unit, data.amount,
-                data.skus.map { SkuInput(name = it.name, billingUnit = it.unit, amountMinor = it.amount) }, data.draftOnly)
+                data.skus.map { SkuInput(name = it.name, billingUnit = it.unit, amountMinor = it.amount) }, data.draftOnly,
+                details = details)
             val origin = RecognizedOrigin(task, row.path("source_region_id").takeUnless(JsonNode::isNull)?.asText()?.let(UUID::fromString), portion?.let {
                 ConfirmedPortion(requireNotNull(it.quantity), it.unit)
             })
@@ -323,13 +349,38 @@ internal class RecognitionReview(private val tasks: RecognitionTasks, private va
         return list(scope, task)
     }
 
-    private fun selections(items: List<ReviewSelection>) {
-        if (items.isEmpty() || items.size > 100 || items.map { it.id }.distinct().size != items.size) {
-            invalid("请选择 1–100 条不同的菜品。")
+    private fun selections(items: List<ReviewSelection>, limit: Int = 100) {
+        if (items.isEmpty() || items.size > limit || items.map { it.id }.distinct().size != items.size) {
+            invalid("请选择 1–$limit 条不同的菜品。")
         }
     }
 
+    private fun withReviewContext(scope: MenuScope, row: JsonNode): JsonNode {
+        val args = scope.parameters + ("id" to row.uid("id"))
+        return row.deepCopy<ObjectNode>().apply {
+            set<JsonNode>("candidates", json.valueToTree(repo.rows("""
+                SELECT to_jsonb(c) FROM recognition_price_candidate c WHERE merchant_id=:merchant AND store_id=:store AND review_item_id=:id
+            """.trimIndent(), args)))
+            put("review_touched", db.queryForObject("""
+                SELECT EXISTS (SELECT 1 FROM recognition_review_audit WHERE merchant_id=:merchant AND store_id=:store AND item_id=:id)
+            """.trimIndent(), args, Boolean::class.java) == true)
+        }
+    }
+
+    private fun suggestedEdit(scope: MenuScope, row: JsonNode): ReviewEdit {
+        val current = reviewEdit(scope, row)
+        if (row.path("state").asText() != "draft" || row.path("review_touched").asBoolean() ||
+            row.path("source_region_id").isNull) return current
+        return ReviewSuggestions.prefill(current, row.path("sales_hint").asText(),
+            row.path("reasons").map(JsonNode::asText), row.path("candidates").toList())
+    }
+
+    private fun canBulkConfirm(row: JsonNode, edit: ReviewEdit) = ReviewSuggestions.canBulkConfirm(edit,
+        row.path("sales_hint").asText(), row.path("reasons").map(JsonNode::asText), row.path("review_touched").asBoolean())
+
     private fun validate(scope: MenuScope, row: JsonNode, edit: ReviewEdit, confirming: Boolean) {
+        edit.details?.let(::productDetails)
+        if (edit.description.orEmpty().length > 2000) invalid("商品描述与备注最多 2000 个字符。")
         if (edit.name.length > 120 || edit.skus.size > 60 || edit.mode !in setOf("fixed","variant") ||
             edit.unit.orEmpty().length > 24 || edit.salesUnit.orEmpty().length > 24 || edit.portion?.content.orEmpty().length > 1000 ||
             edit.skus.any { it.name.length > 120 || it.unit.length > 24 }) invalid("校对内容长度或规格模式无效。")

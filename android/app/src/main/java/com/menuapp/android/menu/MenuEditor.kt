@@ -53,7 +53,11 @@ internal fun Editor(form: ProductForm, categories: List<Category>, vm: MenuViewM
         }
         item {
             Panel {
-                Field("菜品描述（可选）", form.description, { description -> vm.updateEditor { it.copy(description = description) } },
+                Field("原料", form.ingredients, { value -> vm.updateEditor { it.copy(ingredients = value) } },
+                    "product-ingredients", singleLine = false)
+                Field("商品分量（如 500 mL、9 英寸）", form.productPortion,
+                    { value -> vm.updateEditor { it.copy(productPortion = value) } }, "product-portion")
+                Field("商品描述与备注（选填）", form.description, { description -> vm.updateEditor { it.copy(description = description) } },
                     "product-description", singleLine = false)
             }
         }

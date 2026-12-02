@@ -458,7 +458,7 @@ internal class MenuIntegrationTest @Autowired constructor(
     fun `flyway V8 relationship metadata matches existing entity definitions`() {
         val versions = db.queryForList("SELECT version FROM flyway_schema_history WHERE success ORDER BY installed_rank",
             String::class.java)
-        assertEquals((1..10).map(Int::toString), versions)
+        assertEquals((1..11).map(Int::toString), versions)
         fun metadata(table: String) = db.queryForList("""
             SELECT column_name,data_type,is_nullable,column_default
             FROM information_schema.columns
@@ -1100,6 +1100,40 @@ internal class MenuIntegrationTest @Autowired constructor(
         assertEquals(1200L, result["items"].single()["candidates"].single()["amount_minor"].asLong())
         assertEquals(1, db.queryForObject("SELECT count(*) FROM recognition_semantic_attempt WHERE page_id=?", Int::class.java, work.page))
         assertEquals(1, db.queryForObject("SELECT count(*) FROM recognition_ocr_attempt WHERE page_id=?", Int::class.java, work.page))
+    }
+
+    @Test
+    fun `prefills recognized product details and confirms a batch with one replay-safe save`() {
+        val (work) = semanticPageWork(77)
+        recognition.complete(work, OcrReply("bulk-fixture", "{}", listOf(
+            word("芝士咖喱牛肉披萨9英寸", .05, .25), word("29元", .63, .25),
+            word("瓶装饮料500ml", .05, .40), word("9元", .63, .40),
+            word("无价炒面", .05, .55),
+        )), null)
+        val rows = recognitionCall("GET", "/${work.task}/review")["items"]
+        assertEquals(3, rows.size())
+        assertTrue(rows.all { it["bulk_ready"].asBoolean() })
+        val pizza = rows.first()
+        assertEquals(2900, pizza["edit"]["amount"].asInt())
+        assertEquals("份", pizza["edit"]["unit"].asText())
+        assertEquals("9英寸", pizza["edit"]["details"]["portion"].asText())
+        assertTrue(pizza["edit"]["details"]["ingredients"].asText().contains("面粉"))
+        assertEquals("瓶", rows[1]["edit"]["unit"].asText())
+        assertTrue(rows[2]["edit"]["draftOnly"].asBoolean())
+        assertTrue(rows[2]["edit"]["amount"].isNull)
+        val batch = ReviewBatch(rows.map { ReviewSelection(it.uid("id"), it["version"].asLong()) }, confirmAndSave = true)
+        val receipt = recognitionCall("POST", "/${work.task}/save", batch)
+        assertEquals(receipt, recognitionCall("POST", "/${work.task}/save", batch))
+        val product = call("GET", "/products/${receipt["productIds"][0].asText()}")
+        assertEquals("9英寸", product["product"]["portion_description"].asText())
+        assertTrue(product["product"]["ingredients"].asText().contains("牛肉"))
+        val updated = call("PUT", "/products/${receipt["productIds"][0].asText()}",
+            ProductInput("芝士咖喱牛肉披萨9英寸", description = "商家自填说明", billingUnit = "份", amountMinor = 2900,
+                expectedVersion = product["product"]["version"].asLong()))
+        assertEquals("商家自填说明", updated["product"]["description"].asText())
+        assertEquals("9英寸", updated["product"]["portion_description"].asText())
+        val draft = call("GET", "/products/${receipt["productIds"][2].asText()}")
+        assertEquals("draft", draft["product"]["state"].asText())
     }
 
     private fun semanticPageWork(seed: Int): Pair<RecognitionPageWork, OcrIdentity> {

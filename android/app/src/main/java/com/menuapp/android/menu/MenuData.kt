@@ -24,6 +24,8 @@ internal data class ProductForm(
     val skus: List<SkuForm> = emptyList(),
     val measured: MeasuredForm = MeasuredForm(),
     val sales: SalesForm = SalesForm(),
+    val ingredients: String = "",
+    val productPortion: String = "",
 )
 
 internal data class MeasuredForm(
