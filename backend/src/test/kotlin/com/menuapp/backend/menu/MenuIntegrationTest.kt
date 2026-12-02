@@ -253,7 +253,7 @@ internal class MenuIntegrationTest @Autowired constructor(
         val product = create(ProductInput("仅第一门店", categoryId = id("00000000-0000-4000-8000-000000000006")))
         val productId = product["product"]["id"].asText()
         for (token in listOf(secondToken, otherToken)) {
-            assertTrue(call("GET", "", token = token)["products"].isEmpty)
+            assertFalse(call("GET", "", token = token)["products"].any { it["id"].asText() == productId })
             call("GET", "/products/$productId", status = 404, token = token)
             call("PUT", "/products/$productId", ProductInput("跨界", expectedVersion = 1), 404, token)
             call("POST", "/products", ProductInput("跨界分类", categoryId = id("00000000-0000-4000-8000-000000000006")), 404, token)
@@ -1235,23 +1235,87 @@ internal class MenuIntegrationTest @Autowired constructor(
         val combo = create(ProductInput("分类验收套餐", billingUnit = "套", amountMinor = 2200,
             structure = SalesStructureInput(combo = ComboInput("验收双份套餐",
                 listOf(ComboItemInput(productId = dish, quantity = BigDecimal("2"), extraMinor = 0))))))["product"].uid("id")
+        val originalCombo = call("GET", "/products/$combo")["combo"]
         val route = "/categories/$added/products"
         call("POST", route, CategoryProductsInput(listOf(dish, UUID.randomUUID())), 400)
         assertTrue(call("GET", "?categoryId=$added")["products"].isEmpty)
         val batch = CategoryProductsInput(listOf(dish, combo))
         assertEquals(2, call("POST", route, batch)["added"].asInt())
-        assertEquals(2, call("POST", route, batch)["alreadyAssigned"].asInt())
+        val repeated = call("POST", route, batch)
+        assertEquals(0, repeated["added"].asInt())
+        assertEquals(2, repeated["alreadyAssigned"].asInt())
         val filtered = call("GET", "?categoryId=$added")["products"]
         assertEquals(setOf(dish, combo), filtered.map { it.uid("id") }.toSet())
         assertTrue(filtered.first { it.uid("id") == combo }["is_combo"].asBoolean())
         assertEquals(listOf(dish), call("GET", "?categoryId=$original")["products"].map { it.uid("id") })
-        assertEquals(setOf(original, added), call("GET", "/products/$dish")["categories"].map { it.uid("id") }.toSet())
+        val dishDetail = call("GET", "/products/$dish")
+        assertEquals(original, dishDetail["product"].uid("category_id"))
+        assertEquals(setOf(original, added), dishDetail["categories"].map { it.uid("id") }.toSet())
+        val comboDetail = call("GET", "/products/$combo")
+        assertEquals(listOf(added), comboDetail["categories"].map { it.uid("id") })
+        assertEquals(originalCombo, comboDetail["combo"])
         assertEquals(2, call("GET", "/categories").first { it.uid("id") == added }["product_count"].asInt())
         assertEquals(1, db.queryForObject("""
             SELECT count(*) FROM menu_revision WHERE menu_id=? AND id=(SELECT saved_revision_id FROM master_menu WHERE id=?)
                 AND snapshot->'product_categories' @> CAST(? AS jsonb)
         """.trimIndent(), Int::class.java, menu, menu,
-            """[{"category_id":"$added","product_id":"$combo"}]"""))
+            json.writeValueAsString(listOf(
+                mapOf("category_id" to original, "product_id" to dish),
+                mapOf("category_id" to added, "product_id" to dish),
+                mapOf("category_id" to added, "product_id" to combo),
+            ))))
+    }
+
+    @Test
+    fun `batch category rejects another merchant product without partial writes or disclosure`() {
+        val category = call("POST", "/categories", CategoryInput("租户隔离目标分类"), 201).uid("id")
+        val local = create(ProductInput("允许分类的本店菜品"))["product"].uid("id")
+        val foreignName = "其他商家的有效菜品"
+        val foreign = call("POST", "/products", ProductInput(foreignName), 201, otherToken)["product"].uid("id")
+        val before = categoryWriteState(category, local, foreign)
+        val route = "/categories/$category/products"
+
+        val rejected = call("POST", route, CategoryProductsInput(listOf(local, foreign)), 400)
+        val missing = call("POST", route, CategoryProductsInput(listOf(local, UUID.randomUUID())), 400)
+        assertEquals(missing, rejected)
+        assertFalse(rejected.toString().contains(foreignName))
+        assertFalse(rejected.toString().contains(foreign.toString()))
+        assertEquals(before, categoryWriteState(category, local, foreign))
+    }
+
+    @Test
+    fun `batch category rejects a valid category from another store`() {
+        val category = call("POST", "/categories", CategoryInput("第二门店有效分类"), 201, secondToken).uid("id")
+        val product = create(ProductInput("当前门店的隔离验证菜品"))["product"].uid("id")
+        val before = categoryWriteState(category, product)
+
+        val rejected = call("POST", "/categories/$category/products", CategoryProductsInput(listOf(product)), 404)
+        assertEquals("MENU_RECORD_NOT_FOUND", rejected.path("code").asText())
+        assertEquals(before, categoryWriteState(category, product))
+    }
+
+    @Test
+    fun `batch category denies writes by a read only menu member`() {
+        val category = call("POST", "/categories", CategoryInput("只读权限验证分类"), 201).uid("id")
+        val product = create(ProductInput("只读权限验证菜品"))["product"].uid("id")
+        assertTrue(call("GET", "/categories", token = readerToken).any { it.uid("id") == category })
+        val before = categoryWriteState(category, product)
+
+        val rejected = call("POST", "/categories/$category/products", CategoryProductsInput(listOf(product)), 403, readerToken)
+        assertEquals("MENU_READ_ONLY", rejected.path("code").asText())
+        assertEquals(before, categoryWriteState(category, product))
+    }
+
+    private fun categoryWriteState(category: UUID, vararg products: UUID) = buildList {
+        addAll(db.queryForList("SELECT to_jsonb(l)::text FROM product_category_link l WHERE category_id=? ORDER BY product_id",
+            String::class.java, category))
+        products.forEach { product ->
+            addAll(db.queryForList("SELECT to_jsonb(l)::text FROM product_category_link l WHERE product_id=? ORDER BY category_id",
+                String::class.java, product))
+            addAll(db.queryForList("SELECT to_jsonb(p)::text FROM product p WHERE id=?", String::class.java, product))
+        }
+        addAll(db.queryForList("SELECT id::text FROM menu_revision WHERE menu_id IN (?,?,?) ORDER BY id",
+            String::class.java, menu, secondMenu, otherMenu))
     }
 
     private fun semanticPageWork(seed: Int): Pair<RecognitionPageWork, OcrIdentity> {

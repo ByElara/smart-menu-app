@@ -4,9 +4,9 @@
 
 ## 项目和版本
 
-2026-12-02 本地真机验收新增菜品与套餐多选加入分类。Flyway V12 及后端 51 项通过，Android 16 已用合成菜与套餐验证批量添加和原分类保留，现有验收库保留 86 道菜。以 PR #17 为基线，等待负责人审阅。[验收报告](docs/engineering/26-bulk-product-categories-v0.1.md)
+2026-12-02，[PR #18](https://github.com/ByElara/smart-menu-app/pull/18) 以 [`cacb25a`](https://github.com/ByElara/smart-menu-app/commit/cacb25ac040f653e02b7e79636ecba9dec3d5f10) 为主线基线，完成菜品和套餐的批量多分类验收准备。隔离库 Flyway V1–V12、后端 58 项及 Android Debug 构建通过。原验收库只读确认仍有 86 道菜、5 条分类关系。Android 16 分类设备证据沿用原合成验收，下一步由负责人审核 PR #18 并决定是否合并。[工程报告 26](docs/engineering/26-bulk-product-categories-v0.1.md#主线整合与验收准备)
 
-2026-12-02 本地真机验收新增密集三列菜单逐行重读、千问分批校验、一键保存及全选。Flyway V11 增加中央商品原料和分量，后端 50 项通过。真实样本的 86 行菜名与价格已逐行核对，平台发布待授权。[本轮报告](docs/engineering/25-bulk-review-product-details-v0.1.md)
+2026-12-02，[PR #17](https://github.com/ByElara/smart-menu-app/pull/17) 已由负责人验收并以 [`cacb25a`](https://github.com/ByElara/smart-menu-app/commit/cacb25ac040f653e02b7e79636ecba9dec3d5f10) 合入 `main`。最终验收提交 [`bfee28a`](https://github.com/ByElara/smart-menu-app/commit/bfee28aab661dc81caa35428d5e3657aa2a41df4) 对应后端 54 项、OCR 9 项及真实本地模型的合成图复验。Flyway V11 随主线保留。历史 APK 和验收 ZIP 均对应交付提交 `585e162`。[工程报告 25](docs/engineering/25-bulk-review-product-details-v0.1.md#pr-17-合并记录)
 
 帮助小餐馆商家将实体菜单图片转成可校对的中央菜品和规格，后续按商家确认的配置发布到美团外卖。产品当前为 **V1.0，Android only**。本轮归档 APK 的 Android `versionName=0.1.0`、`versionCode=1`，各轮由 Git 提交、标签和文件 SHA-256 区分。
 
@@ -57,12 +57,12 @@
 
 ## 待审批、已知边界与下一步
 
-- [PR #17](https://github.com/ByElara/smart-menu-app/pull/17) 完成密集菜单无价行定向修复。同一合成图的真实模型复验得到 49 条候选，OCR 自动化 9 项通过。后端 54 项、千问取消和租约检查沿用合并前审查证据。待负责人批准，Android 真机拍照闭环待验证。[无价行复验](docs/engineering/25-bulk-review-product-details-v0.1.md#pr-17-无价行几何判定复验)
+- Android 真机拍照完整闭环仍待验收，包括实际相机拍摄、本地 PaddleOCR、负责人校对保存及重启回读。[无价行复验](docs/engineering/25-bulk-review-product-details-v0.1.md#pr-17-无价行几何判定复验)
 - 真实菜单清点 v0.1 已通过 [PR #3](https://github.com/ByElara/smart-menu-app/pull/3) 合并。21 个编号样本目录共 37 张原图，按文件字节去重为 35 张，排除已确认近重复后为 34 张。全部图片仍在本地，来源及使用授权待确认。[清点报告](docs/testing/menu-dataset-inventory-v0.1.md) · [逐图清单](docs/testing/menu-dataset-inventory-v0.1.csv)
 - 人工标准测试集 v0.1 的 12 张图选区预标注已通过 [PR #4](https://github.com/ByElara/smart-menu-app/pull/4) 合并。原始草稿保留 112 个文字区域和 49 个价格候选。授权台账覆盖 37 张，云 OCR 发送许可均未开通。[标注规范](docs/testing/menu-gold-standard-annotation-v0.1.md) · [草稿和核验](docs/testing/gold-standard-v0.1/README.md) · [授权登记](docs/testing/dataset-permission-ledger.csv)
 - 等待项目负责人确认 OCR 服务商、预算、可用样本和授权范围。批准后再用有权样本评估中文小字、多栏、价格单位、折行及现场拍摄质量，并分别记录字符识别和配对指标。
 - 中央称重规则独立保存线上售卖单位。识别校对中其他场景的独立销售单位沿用原有审计范围。生产身份、Android Release 服务连接和真实菜单样本使用仍待处理。
 - Gold Standard V0.1 本轮选区追问已收齐。整页未覆盖内容和云 OCR 使用授权分别管理。
-- 校对页在设备已有原图时支持预览和按页手工补录。远端补图、坐标叠加、批量分类和同名合并待完善。真机和更多 Android 版本待复验。
+- 校对页在设备已有原图时支持预览和按页手工补录。远端补图、坐标叠加和同名合并待完善。批量分类在 PR #18 中待负责人验收。
 - 美团外卖正式接口申请和发布验收按产品计划单独推进。
 - [审计报告](docs/engineering/14-github-repository-integrity-audit.md)记录分支保护、自动化与历史证据缺口。[变更日志](CHANGELOG.md)和[阶段追溯表](交付资料库/项目交付版本总索引.md#阶段版本追溯)提供版本入口。
