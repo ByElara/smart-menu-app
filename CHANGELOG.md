@@ -4,6 +4,7 @@
 
 | 日期 | 阶段与里程碑 | Commit / PR | 主要变更 | 测试与验收 | 报告 |
 |---|---|---|---|---|---|
+| 2026-12-02 | 跨聊天接续指南 | 项目接续文档分支 | 整理产品范围、识别与发布规则、研发路线及资料入口 | 文档链接检查，待审阅 | [接续指南](AGENTS.md) |
 | 2026-11-28 | 项目初始化，产品 V1.0 基线首次入档 | [`d86cf70`](https://github.com/ByElara/smart-menu-app/commit/d86cf70) | PRD、HTML 原型、Menu Schema 与案例、四阶段竞品研究和原始 REA 进入根提交 | 产品和研究资料已归档。更早阶段的独立工程提交待核实 | [资料清单](docs/engineering/00-source-inventory.md)、[竞品总索引](前三阶段研究归档/美团管家菜单识别逆向研究总索引.md) |
 | 2026-11-28 | 后端环境，`milestone/backend-bootstrap` | [`d86cf70`](https://github.com/ByElara/smart-menu-app/commit/d86cf70) | Spring Boot、Compose PostgreSQL、Gradle Wrapper 和 Flyway V1 | 项目负责人已验收本地后端与空库迁移。原报告保留首次测试进程启动故障与后续验证结果 | [后端实测](docs/engineering/08-minimal-runtime-smoke-test.md) |
 | 2026-11-28 | Android 环境，`milestone/android-bootstrap` | [`12ac808`](https://github.com/ByElara/smart-menu-app/commit/12ac808) | 最小 Android 工程、联通健康检查及失败提示 | Debug 构建、安装、启动、重启和 HTTP 200 已测并验收 | [Android 验收](docs/engineering/10-android-environment-verification.md) |

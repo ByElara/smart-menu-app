@@ -1,5 +1,7 @@
 # 智能识别菜单 APP 项目状态
 
+跨聊天接续入口见 [AGENTS.md](AGENTS.md)，本轮整理产品范围、业务规则及研发路线，文档待审阅。
+
 最近更新于 2026-12-01（北京时间）。GitHub 的 [`main`](https://github.com/ByElara/smart-menu-app/tree/main) 和对应 Releases 是正式主档案。状态文件随每轮交付更新。
 
 ## 项目和版本
