@@ -76,6 +76,32 @@ internal class MenuService(private val repo: MenuRepository, private val json: O
     }
 
     @Transactional
+    fun addProductsToCategory(scope: MenuScope, categoryId: UUID, input: CategoryProductsInput): Map<String, Int> {
+        if (input.productIds.isEmpty() || input.productIds.size > 500) invalid("请选择 1 至 500 道菜品或套餐。")
+        val ids = input.productIds.distinct()
+        val menu = repo.menu(scope, lock = true)
+        if (!repo.category(scope, categoryId).path("archived_at").isNull) invalid("请选择未归档分类。")
+        val args = scope.parameters + mapOf("ids" to ids, "category" to categoryId)
+        val eligible = db.queryForObject("""
+            SELECT count(*) FROM product WHERE ${MenuRepository.menuFilter} AND id IN (:ids) AND state <> 'archived'
+        """.trimIndent(), args, Int::class.java)
+        if (eligible != ids.size) invalid("部分商品不在当前菜单中，或已归档，请刷新列表。")
+        val added = db.update("""
+            WITH added AS (
+                INSERT INTO product_category_link (merchant_id,store_id,menu_id,product_id,category_id)
+                SELECT merchant_id,store_id,menu_id,id,:category FROM product
+                WHERE ${MenuRepository.menuFilter} AND id IN (:ids) AND category_id IS DISTINCT FROM :category
+                ON CONFLICT (product_id,category_id) DO NOTHING
+                RETURNING product_id
+            )
+            UPDATE product SET updated_at=now(),version=version+1
+            WHERE id IN (SELECT product_id FROM added)
+        """.trimIndent(), args)
+        if (added > 0) repo.revision(scope, saved = menu.path("state").asText() == "saved")
+        return mapOf("added" to added, "alreadyAssigned" to ids.size - added)
+    }
+
+    @Transactional
     fun saveProduct(scope: MenuScope, existingId: UUID?, input: ProductInput, origin: RecognizedOrigin? = null,
         beforeRevision: ((UUID) -> Unit)? = null,
     ): Map<String, Any?> {

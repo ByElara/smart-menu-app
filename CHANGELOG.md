@@ -4,6 +4,7 @@
 
 | 日期 | 阶段与里程碑 | Commit / PR | 主要变更 | 测试与验收 | 报告 |
 |---|---|---|---|---|---|
+| 2026-12-02 | 菜品与套餐批量加入分类 V0.1 | `delivery/2026-12-02-bulk-product-categories-v0.1` | 已有分类添加菜品、中央菜单批量分类、多分类与套餐、Flyway V12 | 后端 51 项通过，Android 16 合成菜与套餐真机验证通过 | [本轮报告](docs/engineering/26-bulk-product-categories-v0.1.md) |
 | 2026-12-02 | 真机菜单校对与全选 V0.1 | `delivery/2026-12-02-bulk-menu-review-v0.1` | 本地逐行重读、千问分批校验、预填和一键确认保存、全选与取消全选、Flyway V11 商品资料 | 50 项后端、3 项 OCR 本地测试通过，真机完成全选验收 | [本轮报告](docs/engineering/25-bulk-review-product-details-v0.1.md) |
 | 2026-11-28 | 项目初始化，产品 V1.0 基线首次入档 | [`d86cf70`](https://github.com/ByElara/smart-menu-app/commit/d86cf70) | PRD、HTML 原型、Menu Schema 与案例、四阶段竞品研究和原始 REA 进入根提交 | 产品和研究资料已归档。更早阶段的独立工程提交待核实 | [资料清单](docs/engineering/00-source-inventory.md)、[竞品总索引](前三阶段研究归档/美团管家菜单识别逆向研究总索引.md) |
 | 2026-11-28 | 后端环境，`milestone/backend-bootstrap` | [`d86cf70`](https://github.com/ByElara/smart-menu-app/commit/d86cf70) | Spring Boot、Compose PostgreSQL、Gradle Wrapper 和 Flyway V1 | 项目负责人已验收本地后端与空库迁移。原报告保留首次测试进程启动故障与后续验证结果 | [后端实测](docs/engineering/08-minimal-runtime-smoke-test.md) |
@@ -32,5 +33,7 @@
 | 2026-12-01 | V0.1.1 真实 Qwen 单页复验 | [PR #13 合并基线](https://github.com/ByElara/smart-menu-app/commit/6162defbf15abaaf6b2859da31237c7fa4128719) · [证据标签](https://github.com/ByElara/smart-menu-app/tree/delivery/2026-12-01-qwen-live-api-v0.1.1) | 归档一次真实单页请求、脱敏审计与 Android 校对截图 | 契约校验通过，五道菜四条价格和一个缺价正确。中央菜单新增 0 项，语义已关闭 | [实测报告](docs/engineering/23-qwen-live-api-single-page-v0.1.1.md) |
 | 2026-12-02 | 密集菜单和取消后发批缺陷修复 | [PR #17](https://github.com/ByElara/smart-menu-app/pull/17) | 保留原始 OCR 区域及无价菜品。发送每批千问请求前检查持久化任务状态 | 后端 54 项、合成 OCR 7 项通过，待负责人审阅 | [缺陷复验](docs/engineering/25-bulk-review-product-details-v0.1.md#pr-17-缺陷修复复验) |
 | 2026-12-02 | 密集菜单无价行定向修复 | [PR #17](https://github.com/ByElara/smart-menu-app/pull/17) | 按整列缺价位置和相邻行边界识别无价菜 | OCR 9 项通过，本机 PP-OCRv6 合成图复验 49 条候选，待负责人批准 | [无价行复验](docs/engineering/25-bulk-review-product-details-v0.1.md#pr-17-无价行几何判定复验) |
+| 2026-12-02 | PR #17 正式合并 | [`cacb25a`](https://github.com/ByElara/smart-menu-app/commit/cacb25ac040f653e02b7e79636ecba9dec3d5f10) | 最终验收 `bfee28a` 随 P1、P2 和 Flyway V11 合入 `main`，历史附件仍由 `585e162` 追溯 | 最终验收为后端 54 项、OCR 自动化 9 项，Android 实际拍照闭环待验收 | [合并记录](docs/engineering/25-bulk-review-product-details-v0.1.md#pr-17-合并记录) |
+| 2026-12-02 | PR #18 主线整合与验收准备 | [PR #18](https://github.com/ByElara/smart-menu-app/pull/18) · 基线 `cacb25a` | 保留分类功能和 Flyway V12，补充跨租户、跨门店和只读角色测试 | 后端 58 项、空库 V1–V12、Android Debug 构建通过，原库 86 菜和 5 条分类关系保留，待负责人验收 | [整合复验](docs/engineering/26-bulk-product-categories-v0.1.md#主线整合与验收准备) |
 
 审计提交、审阅及合并状态以 [GitHub Pull Requests](https://github.com/ByElara/smart-menu-app/pulls) 为准。[审计报告](docs/engineering/14-github-repository-integrity-audit.md)

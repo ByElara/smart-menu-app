@@ -19,8 +19,9 @@ internal class MenuRepository(val db: NamedParameterJdbcTemplate, private val js
 
     fun categories(scope: MenuScope, includeArchived: Boolean): List<JsonNode> = rows("""
         SELECT to_jsonb(c) || jsonb_build_object('product_count', (
-            SELECT count(*) FROM product p WHERE p.merchant_id=c.merchant_id AND p.store_id=c.store_id
-                AND p.menu_id=c.menu_id AND p.category_id=c.id AND p.state<>'archived'))
+            SELECT count(*) FROM product_category_membership m JOIN product p ON p.id=m.product_id
+            WHERE m.merchant_id=c.merchant_id AND m.store_id=c.store_id AND m.menu_id=c.menu_id
+              AND m.category_id=c.id AND p.state<>'archived'))
         FROM menu_category c WHERE $menuFilter AND (archived_at IS NULL OR :include)
         ORDER BY sort_order, created_at, id
     """.trimIndent(), scope.parameters + ("include" to includeArchived))
@@ -30,11 +31,15 @@ internal class MenuRepository(val db: NamedParameterJdbcTemplate, private val js
             .singleOrNull() ?: missing()
 
     fun products(scope: MenuScope, category: UUID?, query: String, includeArchived: Boolean): List<JsonNode> {
-        val categoryFilter = if (category == null) "" else "AND p.category_id=:category"
+        val categoryFilter = if (category == null) "" else """
+            AND EXISTS (SELECT 1 FROM product_category_membership m WHERE m.product_id=p.id AND m.category_id=:category)
+        """.trimIndent()
         return rows("""
             SELECT to_jsonb(p) || jsonb_build_object(
                 'mode', COALESCE(r.kind,'fixed'),
                 'category_name', c.name,
+                'categories', $productCategories,
+                'is_combo', EXISTS (SELECT 1 FROM combo cb WHERE cb.product_id=p.id),
                 'sku_count', metrics.sku_count,
                 'amount_minor', metrics.min_price,
                 'max_amount_minor', metrics.max_price,
@@ -70,8 +75,12 @@ internal class MenuRepository(val db: NamedParameterJdbcTemplate, private val js
             .singleOrNull() ?: missing()
 
     fun detail(scope: MenuScope, id: UUID): Map<String, Any?> {
-        val product = product(scope, id)
         val args = scope.parameters + ("id" to id)
+        val productWithCategories = rows("""
+            SELECT jsonb_build_object('product',to_jsonb(p),'categories',$productCategories)
+            FROM product p WHERE $menuFilter AND id=:id
+        """.trimIndent(), args).singleOrNull() ?: missing()
+        val product = productWithCategories["product"]
         val skus = rows("SELECT to_jsonb(s) FROM product_sku s WHERE $scopeFilter AND product_id=:id ORDER BY created_at,id", args)
         val prices = rows("SELECT to_jsonb(p) FROM reference_price p WHERE $scopeFilter AND product_id=:id ORDER BY created_at,id", args)
         val rules = rows("""
@@ -114,7 +123,8 @@ internal class MenuRepository(val db: NamedParameterJdbcTemplate, private val js
         }
         val drafts = editorDrafts(scope)
         return mapOf(
-            "product" to product, "mode" to mode, "skus" to skus, "reference_prices" to prices, "sale_rules" to rules,
+            "product" to product, "categories" to productWithCategories["categories"],
+            "mode" to mode, "skus" to skus, "reference_prices" to prices, "sale_rules" to rules,
             "combo" to combo, "option_groups" to options,
             "draft_skus" to drafts.path(id.toString()).takeUnless { it.isMissingNode },
             "sales_draft" to drafts.path("sales:$id").takeUnless { it.isMissingNode },
@@ -176,6 +186,8 @@ internal class MenuRepository(val db: NamedParameterJdbcTemplate, private val js
                 :state,:actor,jsonb_build_object(
                     'categories', (SELECT COALESCE(jsonb_agg(to_jsonb(c) ORDER BY c.id),'[]') FROM menu_category c WHERE $menuFilter),
                     'products', COALESCE((SELECT jsonb_agg(to_jsonb(p) ORDER BY p.id) FROM selected_products p),'[]'),
+                    'product_categories', COALESCE((SELECT jsonb_agg(to_jsonb(m) ORDER BY m.product_id,m.category_id)
+                        FROM product_category_membership m JOIN selected_products p ON p.id=m.product_id),'[]'),
                     'skus', COALESCE((SELECT jsonb_agg(to_jsonb(s) ORDER BY s.id) FROM product_sku s
                         JOIN selected_products p ON p.id=s.product_id),'[]'),
                     'reference_prices', COALESCE((SELECT jsonb_agg(to_jsonb(r) ORDER BY r.id) FROM reference_price r
@@ -209,6 +221,11 @@ internal class MenuRepository(val db: NamedParameterJdbcTemplate, private val js
     }
 
     companion object {
+        private const val productCategories = """
+            COALESCE((SELECT jsonb_agg(jsonb_build_object('id',c.id,'name',c.name) ORDER BY c.sort_order,c.name,c.id)
+                FROM product_category_membership m JOIN menu_category c ON c.id=m.category_id
+                WHERE m.product_id=p.id AND c.archived_at IS NULL),'[]'::jsonb)
+        """
         const val scopeFilter = "merchant_id=:merchant AND store_id=:store"
         const val menuFilter = "$scopeFilter AND menu_id=:menu"
     }

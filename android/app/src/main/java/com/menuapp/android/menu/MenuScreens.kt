@@ -31,11 +31,16 @@ internal fun MenuApp(vm: MenuViewModel, imports: ImportViewModel, intake: Import
     var categoryDialog by remember { mutableStateOf(false) }
     var categoryToEdit by remember { mutableStateOf<Category?>(null) }
     var categoryToArchive by remember { mutableStateOf<Category?>(null) }
+    var chooseAssignmentCategory by remember { mutableStateOf(false) }
     var discard by remember { mutableStateOf(false) }
     val main = ui.page in listOf(MenuPage.Home, MenuPage.Central, MenuPage.Platforms, MenuPage.Profile)
 
     fun back() {
         if (ui.busy) return
+        if (ui.assigningCategory) {
+            vm.cancelCategoryAssignment()
+            return
+        }
         when (ui.page) {
             MenuPage.Rules, MenuPage.Sales -> vm.page(MenuPage.Edit)
             MenuPage.Edit -> if (ui.dirty) discard = true else vm.discardEditor()
@@ -54,7 +59,7 @@ internal fun MenuApp(vm: MenuViewModel, imports: ImportViewModel, intake: Import
                     if (!main) TextButton(onClick = ::back, modifier = Modifier.testTag("page-back")) { Text("‹ 返回") }
                     Text(ui.page.title, Modifier.weight(1f).testTag("page-title"), style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold)
-                    if (ui.page == MenuPage.Central) TextButton(
+                    if (ui.page == MenuPage.Central && !ui.assigningCategory) TextButton(
                         onClick = { vm.page(MenuPage.Categories) }, enabled = !ui.busy,
                         modifier = Modifier.testTag("open-categories"),
                     ) { Text("分类管理") }
@@ -65,7 +70,17 @@ internal fun MenuApp(vm: MenuViewModel, imports: ImportViewModel, intake: Import
             Surface(color = MaterialTheme.colorScheme.surface, shadowElevation = 2.dp) {
                 Column {
                     when (ui.page) {
-                        MenuPage.Central -> Footer {
+                        MenuPage.Central -> if (ui.assigningCategory) Footer {
+                            OutlinedButton(onClick = vm::cancelCategoryAssignment, enabled = !ui.busy,
+                                modifier = Modifier.weight(1f)) { Text("取消") }
+                            Button(onClick = {
+                                val target = ui.targetCategory
+                                if (target == null) chooseAssignmentCategory = true else vm.addSelectedToCategory(target)
+                            }, enabled = !ui.busy && ui.selectedProducts.isNotEmpty() && ui.menu?.categories?.isNotEmpty() == true,
+                                modifier = Modifier.weight(1f).testTag("assign-category")) {
+                                Text("加入分类（${ui.selectedProducts.size}）")
+                            }
+                        } else Footer {
                             OutlinedButton(onClick = vm::createProduct, enabled = ui.menu != null && !ui.busy &&
                                 ui.error == null, modifier = Modifier.weight(1f).testTag("add-product")) { Text("＋新增菜品") }
                             Button(onClick = { vm.page(MenuPage.Platforms) }, enabled = !ui.busy, modifier = Modifier.weight(1f)) {
@@ -123,7 +138,7 @@ internal fun MenuApp(vm: MenuViewModel, imports: ImportViewModel, intake: Import
                 MenuPage.Home -> Home(ui.menu, vm.isLocalPreview, imports, intake, onMenu = { vm.page(MenuPage.Central) })
                 MenuPage.Central -> Central(ui, vm)
                 MenuPage.Categories -> CategoryList(ui, edit = { categoryToEdit = it; categoryDialog = true },
-                    archive = { categoryToArchive = it })
+                    archive = { categoryToArchive = it }, assign = vm::startCategoryAssignment)
                 MenuPage.Detail -> ui.detail?.let { detail ->
                     Detail(detail, vm::editProduct) { detail.form.id?.let(vm::prepareArchive) }
                 }
@@ -147,6 +162,21 @@ internal fun MenuApp(vm: MenuViewModel, imports: ImportViewModel, intake: Import
         categoryDialog = false
         vm.saveCategory(categoryToEdit, label, rank)
     }
+    if (chooseAssignmentCategory && ui.assigningCategory) AlertDialog(
+        onDismissRequest = { chooseAssignmentCategory = false },
+        title = { Text("加入已有分类") },
+        text = {
+            LazyColumn(Modifier.heightIn(max = 320.dp)) {
+                items(ui.menu?.categories.orEmpty(), key = { it.id }) { category ->
+                    TextButton(onClick = {
+                        chooseAssignmentCategory = false
+                        vm.addSelectedToCategory(category)
+                    }, modifier = Modifier.fillMaxWidth().testTag("assign-to-${category.id}")) { Text(category.name) }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { chooseAssignmentCategory = false }) { Text("取消") } },
+    )
     categoryToArchive?.let { category ->
         Confirm("归档该分类？", "分类下的菜品及其关联将继续保留。", "确认归档", { categoryToArchive = null }) {
             categoryToArchive = null
@@ -225,7 +255,7 @@ private fun Home(menu: MenuSummary?, localPreview: Boolean, imports: ImportViewM
 @Composable
 private fun Central(ui: MenuUiState, vm: MenuViewModel) {
     val menu = ui.menu ?: return
-    val products = menu.products.filter { (ui.category == null || it.categoryId == ui.category) &&
+    val products = menu.products.filter { (ui.category == null || it.categories.any { cat -> cat.id == ui.category }) &&
         it.name.contains(ui.query.trim(), ignoreCase = true) }
     LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item {
@@ -236,6 +266,12 @@ private fun Central(ui: MenuUiState, vm: MenuViewModel) {
                         Text("${menu.products.size} 道菜", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                     }
                     Badge("独立于外卖平台", false)
+                }
+                if (ui.assigningCategory) {
+                    Text(ui.targetCategory?.let { "加入「${it.name}」" } ?: "选择要加入分类的菜品或套餐")
+                } else if (menu.products.isNotEmpty() && menu.categories.isNotEmpty()) {
+                    TextButton(onClick = { vm.startCategoryAssignment() }, enabled = !ui.busy,
+                        modifier = Modifier.testTag("batch-categorize")) { Text("批量分类") }
                 }
             }
         }
@@ -256,17 +292,25 @@ private fun Central(ui: MenuUiState, vm: MenuViewModel) {
         }
         items(products, key = { it.id }) { product ->
             Panel(modifier = Modifier.testTag("product-${product.id}")) {
-                Row(Modifier.fillMaxWidth().clickable(enabled = !ui.busy) { vm.openDetail(product.id) },
+                Row(Modifier.fillMaxWidth().clickable(enabled = !ui.busy) {
+                    if (ui.assigningCategory) vm.toggleProductSelection(product.id) else vm.openDetail(product.id)
+                },
                     verticalAlignment = Alignment.CenterVertically) {
+                    if (ui.assigningCategory) Checkbox(product.id in ui.selectedProducts,
+                        onCheckedChange = { vm.toggleProductSelection(product.id) }, enabled = !ui.busy,
+                        modifier = Modifier.testTag("category-select-${product.id}"))
                     Column(Modifier.weight(1f)) {
                         Text(product.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         val specs = if (product.mode == "variant") " · ${product.skuCount} 个规格" else ""
-                        Text("${product.categoryName ?: "未分类"} · ${saleMode(product.mode)}$specs",
+                        val categoryNames = product.categories.joinToString("、") { it.name }.ifBlank { "未分类" }
+                        val mode = if (product.isCombo) "套餐 · ${saleMode(product.mode)}" else saleMode(product.mode)
+                        Text("$categoryNames · $mode$specs",
                             style = MaterialTheme.typography.bodySmall)
                     }
                     Text(displayPrice(product.amount, product.maximum), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
                 }
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                if (!ui.assigningCategory) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween) {
                     Badge(if (product.state == "active") "已确认" else "待补充", product.state != "active")
                     Row {
                         TextButton(onClick = { vm.prepareArchive(product.id) }, enabled = !ui.busy) { Text("归档") }
@@ -280,7 +324,7 @@ private fun Central(ui: MenuUiState, vm: MenuViewModel) {
 }
 
 @Composable
-private fun CategoryList(ui: MenuUiState, edit: (Category) -> Unit, archive: (Category) -> Unit) {
+private fun CategoryList(ui: MenuUiState, edit: (Category) -> Unit, archive: (Category) -> Unit, assign: (Category) -> Unit) {
     val menu = ui.menu ?: return
     LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item { Panel { Text("中央分类与美团分类独立。") } }
@@ -292,6 +336,8 @@ private fun CategoryList(ui: MenuUiState, edit: (Category) -> Unit, archive: (Ca
                     Text("${category.count} 道")
                 }
                 Row {
+                    TextButton(onClick = { assign(category) }, enabled = !ui.busy && menu.products.isNotEmpty(),
+                        modifier = Modifier.testTag("category-add-products-${category.id}")) { Text("添加菜品") }
                     TextButton(onClick = { edit(category) }, enabled = !ui.busy) { Text("编辑与排序") }
                     TextButton(onClick = { archive(category) }, enabled = !ui.busy) {
                         Text("归档", color = MaterialTheme.colorScheme.error)
@@ -309,6 +355,7 @@ private fun Detail(detail: ProductDetail, edit: () -> Unit, archive: () -> Unit)
         item {
             Panel {
                 Text(form.name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                if (detail.categories.isNotEmpty()) Text(detail.categories.joinToString("、", prefix = "分类 · ") { it.name })
                 Badge(when (detail.state) { "active" -> "已确认"; "archived" -> "已归档"; else -> "待补充" }, detail.state != "active")
                 Text(saleMode(form.mode))
                 if (form.mode != "variant") {

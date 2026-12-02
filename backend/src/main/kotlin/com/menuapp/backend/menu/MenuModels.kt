@@ -9,6 +9,7 @@ internal data class MenuScope(val merchantId: UUID, val storeId: UUID, val menuI
 }
 
 data class CategoryInput(val name: String, val sortOrder: Int? = null, val expectedVersion: Long? = null)
+data class CategoryProductsInput(val productIds: List<UUID>)
 data class ArchiveInput(val expectedVersion: Long, val acknowledgeOnSale: Boolean = false)
 data class SkuInput(
     val id: UUID? = null,

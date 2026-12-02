@@ -70,3 +70,9 @@
 两份真实输出经后端回放均将「菌菇豆腐」作为独立校对草稿，金额均为 `null`。复验使用合成图片和本地模型，真实千问和云 OCR 请求均为 0。本次两次推理都超过后端默认的 30 秒，部署复验需核对实际超时配置。真实商家样本及 Android 真机拍照闭环保留原验收状态。
 
 本机证据在 `.deps/pr17-p1-boundaries-before.log`、`.deps/pr17-p1-boundaries-after.log`、`.deps/pr17-p1-ocr-tests.log` 和 `.deps/pr17-p1-fix/` 下的 `model-run.log`、`model-summary.json`、`backend-replay.log`。
+
+## PR #17 合并记录
+
+2026-12-02（北京时间），负责人完成技术验收。[PR #17](https://github.com/ByElara/smart-menu-app/pull/17) 以普通 Merge Commit [`cacb25a`](https://github.com/ByElara/smart-menu-app/commit/cacb25ac040f653e02b7e79636ecba9dec3d5f10) 合入 `main`。合并树与最终验收提交 [`bfee28a`](https://github.com/ByElara/smart-menu-app/commit/bfee28aab661dc81caa35428d5e3657aa2a41df4) 一致，保留 P1、P2 与 Flyway V11。最终验收引用合并前审查的后端 54 项和定向修复的 OCR 9 项记录，以及同一合成图两次得到 49 条候选的本地模型证据。
+
+[历史预发行](https://github.com/ByElara/smart-menu-app/releases/tag/delivery/2026-12-02-bulk-menu-review-v0.1) 的标签和验收 ZIP 内提交均为 [`585e162`](https://github.com/ByElara/smart-menu-app/commit/585e1624365c5366b0c06d9b2949a13adb037975)。合并前后核对了标签、APK 和 ZIP 的 SHA-256。Android 真机从实际相机拍摄到本地识别、负责人确认保存及重启回读的完整闭环仍待验收。

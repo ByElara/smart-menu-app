@@ -23,9 +23,9 @@ private class LocalMenuRepository(private val token: String) : MenuRepository {
     override suspend fun overview(): MenuSummary = request("GET") { data ->
         MenuSummary(data.getJSONObject("menu").getLong("version"), data.array("categories").map(::category),
             data.array("products").map { row ->
-                ProductRow(row.getString("id"), row.getString("name"), row.optionalString("category_id"),
-                    row.optionalString("category_name"), row.getString("mode"), row.getString("state"),
-                    row.optionalLong("amount_minor"), row.optionalLong("max_amount_minor"), row.getInt("sku_count"))
+                ProductRow(row.getString("id"), row.getString("name"), productCategories(row),
+                    row.getString("mode"), row.getString("state"), row.optionalLong("amount_minor"),
+                    row.optionalLong("max_amount_minor"), row.getInt("sku_count"), row.optBoolean("is_combo"))
             })
     }
 
@@ -46,6 +46,19 @@ private class LocalMenuRepository(private val token: String) : MenuRepository {
 
     override suspend fun archiveCategory(category: Category) {
         request("POST", "/categories/${category.id}/archive", json("expectedVersion" to category.version)) { Unit }
+    }
+
+    override suspend fun addProductsToCategory(categoryId: String, productIds: Set<String>) =
+        request("POST", "/categories/$categoryId/products", json("productIds" to JSONArray(productIds.toList()))) {
+            CategoryAssignment(it.getInt("added"), it.getInt("alreadyAssigned"))
+        }
+
+    private fun productCategories(row: JSONObject) = if (row.has("categories")) {
+        row.array("categories").map { ProductCategory(it.getString("id"), it.getString("name")) }
+    } else {
+        val id = row.optionalString("category_id")
+        val name = row.optionalString("category_name")
+        if (id != null && name != null) listOf(ProductCategory(id, name)) else emptyList()
     }
 
     override suspend fun saveProduct(form: ProductForm, draft: Boolean): ProductDetail {
@@ -110,7 +123,7 @@ private class LocalMenuRepository(private val token: String) : MenuRepository {
             if (salesDraft == null) durable else readSales(salesDraft, draft = true, durable),
             row.optionalString("ingredients").orEmpty(), row.optionalString("portion_description").orEmpty()),
             row.getString("state"), links.isNotEmpty(), links.any { it.getString("observed_state") == "on_sale" },
-            fixed?.optionalString("status"), salesDraft != null)
+            fixed?.optionalString("status"), salesDraft != null, productCategories(if (data.has("categories")) data else row))
     }
 
     private fun encodeSales(sales: SalesForm) = json(

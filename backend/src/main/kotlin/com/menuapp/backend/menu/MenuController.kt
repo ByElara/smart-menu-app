@@ -37,6 +37,10 @@ internal class MenuController(private val service: MenuService, private val acce
     fun archiveCategory(request: HttpServletRequest, @PathVariable id: UUID, @RequestBody body: ArchiveInput) =
         service.archiveCategory(access.scope(request, write = true), id, body)
 
+    @PostMapping("/categories/{id}/products")
+    fun addProductsToCategory(request: HttpServletRequest, @PathVariable id: UUID, @RequestBody body: CategoryProductsInput) =
+        service.addProductsToCategory(access.scope(request, write = true), id, body)
+
     @GetMapping("/products/components")
     fun components(request: HttpServletRequest) = mapOf("products" to service.components(access.scope(request)))
 

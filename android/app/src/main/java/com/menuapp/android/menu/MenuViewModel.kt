@@ -26,6 +26,9 @@ internal data class MenuUiState(
     val busy: Boolean = false,
     val error: String? = null,
     val notice: String? = null,
+    val assigningCategory: Boolean = false,
+    val selectedProducts: Set<String> = emptySet(),
+    val targetCategory: Category? = null,
 ) {
     val dirty get() = editor != original
 }
@@ -37,7 +40,11 @@ internal class MenuViewModel(private val repository: MenuRepository?) : ViewMode
 
     fun page(page: MenuPage) {
         if (state.value.busy) return
-        mutable.update { it.copy(page = page, error = null, notice = null) }
+        mutable.update {
+            val current = if (page != MenuPage.Central) it.copy(assigningCategory = false,
+                selectedProducts = emptySet(), targetCategory = null) else it
+            current.copy(page = page, error = null, notice = null)
+        }
         if (page == MenuPage.Central || page == MenuPage.Categories) refresh()
         if (page == MenuPage.Sales) request { api ->
             val components = api.components()
@@ -49,6 +56,33 @@ internal class MenuViewModel(private val repository: MenuRepository?) : ViewMode
 
     fun search(query: String) = mutable.update { it.copy(query = query.take(120)) }
     fun filter(category: String?) = mutable.update { it.copy(category = category) }
+
+    fun startCategoryAssignment(target: Category? = null) = mutable.update {
+        it.copy(page = MenuPage.Central, assigningCategory = true, selectedProducts = emptySet(),
+            targetCategory = target, category = if (target == null) it.category else null,
+            query = if (target == null) it.query else "", error = null, notice = null)
+    }
+
+    fun cancelCategoryAssignment() = mutable.update {
+        it.copy(assigningCategory = false, selectedProducts = emptySet(), targetCategory = null)
+    }
+
+    fun toggleProductSelection(id: String) = mutable.update {
+        it.copy(selectedProducts = if (id in it.selectedProducts) it.selectedProducts - id else it.selectedProducts + id)
+    }
+
+    fun addSelectedToCategory(category: Category) = request { api ->
+        val ids = state.value.selectedProducts
+        if (ids.isEmpty()) return@request
+        val result = api.addProductsToCategory(category.id, ids)
+        load(api)
+        mutable.update {
+            it.copy(assigningCategory = false, selectedProducts = emptySet(), targetCategory = null, category = category.id,
+                notice = if (result.added == 0) "所选商品已在「${category.name}」中"
+                    else "已将 ${result.added} 项加入「${category.name}」" +
+                        if (result.alreadyAssigned > 0) "，另有 ${result.alreadyAssigned} 项已在该分类" else "")
+        }
+    }
 
     fun openDetail(id: String, editNow: Boolean = false) = request { api ->
         val detail = api.detail(id)
@@ -130,7 +164,9 @@ internal class MenuViewModel(private val repository: MenuRepository?) : ViewMode
 
     private suspend fun load(api: MenuRepository) {
         val results = api.overview()
-        mutable.update { it.copy(menu = results, category = it.category?.takeIf { id -> results.categories.any { cat -> cat.id == id } }) }
+        val available = results.products.map { it.id }.toSet()
+        mutable.update { it.copy(menu = results, category = it.category?.takeIf { id -> results.categories.any { cat -> cat.id == id } },
+            selectedProducts = it.selectedProducts.intersect(available)) }
     }
 
     private fun request(action: suspend (MenuRepository) -> Unit) {

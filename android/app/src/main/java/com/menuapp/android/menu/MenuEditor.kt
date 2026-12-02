@@ -21,8 +21,8 @@ internal fun Editor(form: ProductForm, categories: List<Category>, vm: MenuViewM
             Panel {
                 Field("菜品名称", form.name, { name -> vm.updateEditor { it.copy(name = name) } }, "product-name")
                 val selected = categories.firstOrNull { it.id == form.categoryId }?.name
-                    ?: if (form.categoryId == null) "未分类" else "原分类已归档"
-                Choice("分类", selected, listOf("" to "未分类") + categories.map { it.id to it.name }, "select-category") { id ->
+                    ?: if (form.categoryId == null) "无主分类" else "原主分类已归档"
+                Choice("主分类", selected, listOf("" to "无主分类") + categories.map { it.id to it.name }, "select-category") { id ->
                     vm.updateEditor { it.copy(categoryId = id.ifEmpty { null }) }
                 }
                 TextButton(onClick = addCategory) { Text("＋新增分类") }
