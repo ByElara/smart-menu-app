@@ -5,7 +5,7 @@ Manifest、应用标签“淘宝闪购商家版”及 `me.ele.napos` 包名共�
 | 编号 | 状态与静态证据 | 范围与限制 |
 |---|---|---|
 | TB-PKG | 已确认 9 个 DEX、104 个 arm64 SO。可见 `assets/GoodsAnalysisView.weex.js`、`assets/NeedleWebViewJavascriptBridge.js` 和 `assets/nps-goods-worker.workerp`。 | 原生 DEX 和 WebView/Weex 资产共存。外层目录未发现 Flutter AOT 标志。 |
-| TB-PHOTO | 已确认 `me.ele.napos.restaurant.photo.PhotoCreateActivity` 和 `PhotoCreatePresenter`。后者的 `onCreateFood(String, Uri, String)` 在本地实现分支把 URI 转为 File 并交给 `uploadImage`。该入口含热修复分支。 | 餐饮命名空间、面向一个 URI 的图片建品入口。整张菜单识别、相册选择和线上开通状态尚未确认。 |
+| TB-PHOTO | 已确认 `me.ele.napos.restaurant.photo.PhotoCreateActivity` 和 `PhotoCreatePresenter`。后者的 `onCreateFood(String, Uri, String)` 在本地实现分支把 URI 转为 File 并交给 `uploadImage`。该入口含热修复分支。 | 餐饮命名空间下已确认照片素材上传及 `Photo` 对象创建。正式商品保存、整张菜单识别、相册选择和线上开通状态待确认。 |
 | TB-FOOD | 已确认 `me.ele.napos.api.FoodApi` 包含 `batchUpdateFood`（`BatchFood`）、`batchUpdateFoodsCategory`（ID 列表和数值参数）、`getFoodsByCategoryId`（返回 `Food` 列表）、`getCategoryModelList`、`createCategoryForSecondary`。 | 确认客户端类型与方法入口。收藏分类或多分类关系、适用门店、批量重分类具体行为仍待追踪。 |
 | TB-IMG | 已确认 `FoodApi.uploadGoodPhoto` 返回 `UploadHashResult`，并有 `checkItemPhotoQuality`、`searchFoodPhoto`、`getItemsByPhoto` 方法签名。 | 图片资源关联、选择来源、主附图及数量限制停留在入口。 |
 | TB-PRICE | 已确认 `verifySkuPriceModifyLimit` 接收 `FoodSpec` 列表，`setCategoryAndProperty` 接收 `ItemPropertyValueModel` 与 `ItemMaterial` 列表。 | SKU 价格校验、类目属性及原料类别的定位。加料、套餐和多规格实际约束待查。 |

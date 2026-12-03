@@ -1,6 +1,6 @@
 # 三平台商品上传与格式适配研究总索引
 
-2026-12-03 · V1.1 定向研究 R1 · 基线 `2af42a6cd1c2ecb537f50ca90646a92b186b6aba` · 分支 `research/v1.1-platform-adaptation`。阶段报告供项目负责人审核。V1.1 的格式转换与导出仍处研究和设计确认阶段。
+2026-12-03 · V1.1 定向研究 R1 · 基线 `2af42a6cd1c2ecb537f50ca90646a92b186b6aba` · 分支 `research/v1.1-platform-adaptation`。R1 独立审核附条件通过，文档修订待负责人确认。R1 完成验收后进入 R2 定向代码追踪。V1.1 的格式转换与导出仍处研究和设计确认阶段。
 
 ## 报告与证据
 
@@ -23,6 +23,11 @@
 - 复用已有 REA MCP、JADX headless 0.7.1（工具报告 8,136 MiB 堆、单 worker）及 Android Build Tools 35.0.0。REA 解码三个 Manifest、枚举 DEX 类并定向生成方法代码。Apktool 3.0.3 连接探测成功，本轮基础资源分析用 AAPT2 与 .NET ZIP 目录读取完成，组件数取 AAPT2 的 XML 树声明。REA 部分组件视图存在容量或字段映射限制。
 - 文件扫描对三个 APK 的根 ZIP 目录逐一检索 XLS、XLSX、CSV、TSV、ODS 及名称含 schema 的 JSON。额外检查美团内嵌的 `goods_home` ZIP。REA 原生会话导出为本地 `r1-local/r1-rea-evidence.json`，共 49 条记录（含工具探测、原始证据和摘要视图），SHA-256 `e2aaed0ceeb69619fe72ec51c8023624e36937d278965702ece8476183eaacb7`。仓库按三平台归档审核所需的来源 ID、样本哈希与结论摘要。
 - 代码覆盖限于 Android DEX 入口与必要的方法体，Flutter AOT、动态 DSL、WebView/Weex 下发、线上商家权限和电脑端后台属于当前静态观察的边界。
+
+## 重点能力边界
+
+- 美团已确认单张菜单图片分析入口，多页菜单支持待确认。相册导入只确认图片 URI 处理入口，URI 具体来源待确认。
+- 淘宝闪购已确认照片素材上传及 `Photo` 对象创建，正式商品保存待确认。
 
 ## 对 V1.1 的影响
 

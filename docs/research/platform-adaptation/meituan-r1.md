@@ -14,6 +14,6 @@
 
 ## DEX 入口与文件类型线索
 
-- MT-SCAN 确认 `classes5.dex` 含 `ScanMenuActivity` 描述符。JADX 可见 `checkPicture`、`onActivityResult`、`uploadAndEncode`，以及 `mPicturePath`。另有 `PicturePreviewActivity` 和 `MenuSampleModel`。两段 Java 方法体确认 `onActivityResult` 的 URI 分支与另一图片结果分支均取得单张图的本地路径并调用 `uploadAndEncode`。默认实现成功时将返回的 data 和分类名称、ID 交给下一页面。由此确认已有餐饮菜单图分析入口。相机和相册各自启动器、返回数据结构、识别精度及批量保存结果仍待核查。
+- MT-SCAN 确认 `classes5.dex` 含 `ScanMenuActivity` 描述符。JADX 可见 `checkPicture`、`onActivityResult`、`uploadAndEncode`，以及 `mPicturePath`。另有 `PicturePreviewActivity` 和 `MenuSampleModel`。两段 Java 方法体确认 `onActivityResult` 的 URI 分支与另一图片结果分支均取得单张图的本地路径并调用 `uploadAndEncode`。默认实现成功时将返回的 data 和分类名称、ID 交给下一页面。由此确认有单张餐饮菜单图片分析入口。多页菜单支持、URI 具体来源及相册导入、相机启动器、返回数据结构、识别精度和批量保存结果仍待核查。
 - MT-ADD、MT-IMG 分别定位 `exfood.fooditem.AddFoodItemApi`、`AddFoodItemView`，其中 `AddFoodItemApi` 声明 `addFoodItem`，另有 `exfood.request.ProductUpdateSpuPicsService` / `ProductUpdateSpuPicsResponse`。相关 DEX 字面量见结构化记录。
 - MT-DEX 检出 `classes14.dex` 中的“推荐关联商品”，以及 `classes.dex`、`classes8.dex` 和 Flutter AOT 中的 `application/vnd.ms-excel`。命中尚未关联餐饮商品界面或处理器。MT-PHOTO 的 `performSave` 是抽象声明，无本地方法体。

@@ -5,9 +5,9 @@
 | 研究项目 | 美团外卖商家版 | 淘宝闪购商家端 | 京东京明管家 |
 |---|---|---|---|
 | 餐饮商品手动录入 | 证 MT-ADD，新增 API 与表单类，交互待查 | 未 | 未，JD-ROUTE 为零售式自建商品 |
-| 单商品拍照建品 | 线 MT-PHOTO | 证 TB-PHOTO，餐饮单图片入口 | 线 JD-UI / JD-DEX，业务与输入待查 |
-| 整张菜单拍照识别 | 证 MT-SCAN，菜单图识别入口 | 未 | 未 |
-| 相册导入 | 证 MT-SCAN，选图 URI 分支 | 未，TB-PHOTO 仅确认 URI | 未 |
+| 单商品拍照建品 | 线 MT-PHOTO | 证 TB-PHOTO，照片素材上传及 `Photo` 对象创建已确认，正式商品保存待确认 | 线 JD-UI / JD-DEX，业务与输入待查 |
+| 整张菜单拍照识别 | 证 MT-SCAN，已确认单张菜单图片分析入口，多页菜单支持待确认 | 未 | 未 |
+| 相册导入 | 待确认。MT-SCAN 仅确认图片 URI 处理入口，URI 具体来源待确认 | 未，TB-PHOTO 仅确认 URI | 未 |
 | 批量创建商品 | 线 MT-PHOTO，MT-DEX 命中推荐关联商品，批创调用链待查 | 未 | 证 JD-BATCH / JD-ROUTE，零售式入口 |
 | 批量修改商品 | 未 | 证 TB-FOOD，批改和分类方法 | 线 JD-BATCH，价格库存页 |
 | Excel 文件导入 | 未 MT-FILE | 未 TB-FILE | 未 JD-FILE |
