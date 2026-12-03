@@ -4,7 +4,7 @@
 
 ## 项目和版本
 
-2026-12-03，V1.1 当前处于三平台商品上传与格式适配定向研究阶段。R1 已完成三个指定 APK 的纯静态分析并建立证据索引，文档修订已通过负责人验收，[PR #19](https://github.com/ByElara/smart-menu-app/pull/19) 已通过普通 Merge Commit `30dcf56` 合入 `main`，R1 已完成并归档。V1.1 当前为 R2 商品业务链路与数据结构定向代码追踪，三平台证据及字段对照已整理，待负责人审核。[R2 研究总览](docs/research/platform-adaptation/r2/README.md)正式 V1.1 产品需求、导出模板验证及研发待后续阶段确认。[R1 总索引](docs/research/platform-adaptation/README.md)
+2026-12-03，V1.1 三平台定向研究已完成 R1 和 R2。[PR #19](https://github.com/ByElara/smart-menu-app/pull/19) 与 [PR #20](https://github.com/ByElara/smart-menu-app/pull/20) 均已合入 main，R2 归档为 `705daa5`。R3 已完成公开渠道、文件模板线索、商家权限与结果的资料核查，研究交付待负责人审核。三平台目标餐饮商品导入模板及真实回执待获准账号验证。V1.1 无授权格式转换与文件导出为确定需求，当前可设计人工参考文件，官方模板兼容待验证。[R3 研究总览](docs/research/platform-adaptation/r3/README.md)
 
 2026-12-02，[PR #18](https://github.com/ByElara/smart-menu-app/pull/18) 经负责人验收，以 [`ae32e0c`](https://github.com/ByElara/smart-menu-app/commit/ae32e0cbdbc76dcd83559feda828a3433da605da) 合入 `main`。最终验收提交为 `5a680b5`，`ae32e0c` 为当前主线业务基线。隔离库 Flyway V1–V12、后端 58 项及 Android Debug 构建通过。本次合并未对真实业务数据库执行 V12。原验收库只读确认仍有 86 道菜、5 条分类关系。Android 16 分类设备证据沿用原合成验收。[工程报告 26](docs/engineering/26-bulk-product-categories-v0.1.md#主线整合与验收准备)
 
