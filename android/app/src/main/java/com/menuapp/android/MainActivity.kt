@@ -5,7 +5,9 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.Color
 import androidx.core.view.WindowCompat
@@ -24,7 +26,7 @@ class MainActivity : ComponentActivity() {
         WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = true
         val menu = ViewModelProvider(this, object : ViewModelProvider.Factory {
             override fun <T : ViewModel> create(modelClass: Class<T>): T =
-                modelClass.cast(MenuViewModel(createMenuRepository()))!!
+                modelClass.cast(MenuViewModel(createMenuRepository(), getSharedPreferences("menu-context", MODE_PRIVATE)))!!
         })[MenuViewModel::class.java]
         val imports = ViewModelProvider(this)[ImportViewModel::class.java]
         val recognition = ViewModelProvider(this, object : ViewModelProvider.Factory {
@@ -40,10 +42,26 @@ class MainActivity : ComponentActivity() {
             )) {
                 val intake by imports.ui.collectAsState()
                 val review by recognition.ui.collectAsState()
-                if (review.session != null) {
-                    RecognitionScreen(recognition, review, intake.images, imports::file)
+                val recent by recognition.recent.collectAsState()
+                LaunchedEffect(Unit) { menu.refresh() }
+                LaunchedEffect(review.session, intake.page) {
+                    if (review.session == null && intake.page == null) {
+                        recognition.refreshRecent()
+                        menu.refreshMenuList()
+                    }
+                }
+                val session = review.session
+                if (session != null) {
+                    val images by produceState(emptyList<com.menuapp.android.imageimport.ImportImage>(), session) {
+                        value = imports.taskImages(session)
+                    }
+                    RecognitionScreen(recognition, review, images.filter { it.sessionId == session }, imports::file) { target ->
+                        menu.openMenu(target)
+                        imports.open(null)
+                        recognition.close()
+                    }
                 } else {
-                    if (intake.page == null) MenuApp(menu, imports, intake) { HealthPanel() }
+                    if (intake.page == null) MenuApp(menu, imports, intake, recent, recognition::openRecent) { HealthPanel() }
                     ImportScreen(imports, intake, if (recognition.available) recognition::open else null)
                 }
             }

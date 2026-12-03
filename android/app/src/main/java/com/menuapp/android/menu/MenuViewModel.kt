@@ -15,6 +15,7 @@ internal enum class MenuPage(val title: String) {
 internal data class MenuUiState(
     val page: MenuPage = MenuPage.Home,
     val menu: MenuSummary? = null,
+    val menus: List<MenuListItem> = emptyList(),
     val detail: ProductDetail? = null,
     val editor: ProductForm? = null,
     val original: ProductForm? = null,
@@ -33,7 +34,7 @@ internal data class MenuUiState(
     val dirty get() = editor != original
 }
 
-internal class MenuViewModel(private val repository: MenuRepository?) : ViewModel() {
+internal class MenuViewModel(private val repository: MenuRepository?, private val preferences: android.content.SharedPreferences) : ViewModel() {
     private val mutable = MutableStateFlow(MenuUiState())
     val state = mutable.asStateFlow()
     val isLocalPreview get() = repository != null
@@ -52,7 +53,36 @@ internal class MenuViewModel(private val repository: MenuRepository?) : ViewMode
         }
     }
 
-    fun refresh() = request { api -> load(api) }
+    fun refresh() = request { loadDirectory(state.value.menu?.id ?: preferences.getString("recent-menu", null)) }
+
+    fun refreshMenuList() = request { api ->
+        val menus = api.menus()
+        mutable.update { it.copy(menus = menus) }
+    }
+
+    fun openMenu(id: String) = request {
+        loadDirectory(id, openCentral = true)
+    }
+
+    private suspend fun loadDirectory(preferred: String?, openCentral: Boolean = false) {
+        val api = requireNotNull(repository)
+        val menus = api.menus()
+        val target = menus.firstOrNull { it.id == preferred } ?: menus.firstOrNull()
+        if (openCentral && target?.id != preferred) throw MenuRequestException("该菜单已不可用。")
+        val menu = target?.let { api.forMenu(it.id).overview() }
+        mutable.update {
+            val changed = it.menu?.id != menu?.id
+            it.copy(menus = menus, menu = menu, page = if (openCentral) MenuPage.Central else it.page,
+                category = it.category?.takeIf { id -> !changed && menu?.categories?.any { cat -> cat.id == id } == true },
+                query = if (changed) "" else it.query,
+                assigningCategory = !changed && it.assigningCategory,
+                targetCategory = it.targetCategory?.takeUnless { changed },
+                selectedProducts = if (changed) emptySet() else it.selectedProducts,
+                detail = it.detail?.takeUnless { changed },
+                notice = it.notice?.takeUnless { changed })
+        }
+        if (menu != null) preferences.edit().putString("recent-menu", menu.id).apply()
+    }
 
     fun search(query: String) = mutable.update { it.copy(query = query.take(120)) }
     fun filter(category: String?) = mutable.update { it.copy(category = category) }
@@ -178,7 +208,7 @@ internal class MenuViewModel(private val repository: MenuRepository?) : ViewMode
         mutable.update { it.copy(busy = true, error = null) }
         viewModelScope.launch {
             try {
-                action(repository)
+                action(repository.forMenu(state.value.menu?.id))
             } catch (exception: MenuRequestException) {
                 mutable.update { it.copy(error = exception.message ?: "操作失败，请重试。") }
             } finally {

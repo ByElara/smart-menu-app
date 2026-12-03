@@ -14,9 +14,9 @@ internal data class RecognitionUi(
     val session: String? = null, val job: RecognitionJob? = null, val review: RecognitionReview? = null,
     val editing: ReviewItem? = null, val form: ReviewForm? = null, val selected: Set<String> = emptySet(),
     val busy: Boolean = false, val error: String? = null, val feedback: String? = null, val duplicate: Boolean = false,
-    val explicitSelection: Boolean = false,
+    val explicitSelection: Boolean = false, val savedMenuId: String? = null,
 ) {
-    val bulkItems get() = review?.items.orEmpty().filter { it.bulkReady && (!explicitSelection || it.id in selected) }
+    val bulkItems get() = review?.items.orEmpty().filter { it.bulkReady && it.id in selected }
 }
 
 internal class RecognitionViewModel(private val api: RecognitionApi?) : ViewModel() {
@@ -25,12 +25,44 @@ internal class RecognitionViewModel(private val api: RecognitionApi?) : ViewMode
     val ui = state.asStateFlow()
     private var pendingAddition: Pair<Int, String>? = null
     private var duplicateSave: Pair<List<ReviewItem>, Boolean>? = null
+    private var firstSaveName: String? = null
+    private val recentState = MutableStateFlow<List<RecentRecognition>>(emptyList())
+    val recent = recentState.asStateFlow()
+
+    fun refreshRecent() {
+        val client = api ?: return
+        viewModelScope.launch {
+            try {
+                recentState.value = client.recent()
+            } catch (_: RecognitionIssue) {
+                // Keep the last successful list. Local drafts can still be reopened via the intake history.
+            }
+        }
+    }
+
+    fun openRecent(task: RecentRecognition) {
+        reset(task.session)
+        request { client ->
+            val job = client.status(task.id)
+            state.update { it.copy(job = job) }
+            if (job.hasResults || job.status in setOf("failed", "partial", "succeeded")) setReview(client.review(job.id))
+        }
+    }
+
+    fun close() {
+        if (!state.value.busy) state.value = RecognitionUi()
+    }
 
     fun open(session: String) {
+        reset(session)
+        refresh()
+    }
+
+    private fun reset(session: String) {
         pendingAddition = null
         duplicateSave = null
+        firstSaveName = null
         state.value = RecognitionUi(session = session)
-        refresh()
     }
 
     fun refresh() = request { client ->
@@ -114,19 +146,26 @@ internal class RecognitionViewModel(private val api: RecognitionApi?) : ViewMode
         persist(client, job, selection, keepDuplicates, bulk)
     }
 
-    fun confirmAndSave() = jobAction { client, job ->
+    fun confirmAndSave(menuName: String? = null) = jobAction { client, job ->
         val selection = state.value.bulkItems
         if (selection.isEmpty()) throw RecognitionIssue("没有可以一键确认的菜品，请先核对待补字段。")
+        firstSaveName = menuName
         persist(client, job, selection, keepDuplicates = false, bulk = true)
     }
 
     private suspend fun persist(client: RecognitionApi, job: RecognitionJob, selection: List<ReviewItem>,
         keepDuplicates: Boolean, bulk: Boolean) {
         duplicateSave = selection to bulk
-        val count = client.save(job.id, selection, keepDuplicates, bulk)
-        setReview(client.review(job.id))
+        val receipt = client.save(job.id, selection, keepDuplicates, bulk, firstSaveName)
         duplicateSave = null
-        state.update { it.copy(feedback = "已保存 $count 道菜到中央菜单", duplicate = false) }
+        firstSaveName = null
+        state.update {
+            it.copy(savedMenuId = receipt.menuId, job = job.copy(menuId = receipt.menuId),
+                selected = emptySet(), explicitSelection = true, duplicate = false,
+                feedback = "已保存 ${receipt.productIds.size} 道菜到中央菜单")
+        }
+        refreshRecent()
+        setReview(client.review(job.id))
     }
 
     fun dismissDuplicate() {

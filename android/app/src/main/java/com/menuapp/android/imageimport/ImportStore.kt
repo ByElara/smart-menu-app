@@ -17,7 +17,9 @@ internal enum class ImportStatus(val label: String) {
     val editable get() = this == DRAFT || this == COLLECTING
 }
 
-internal data class ImportSession(val id: String, val state: ImportStatus, val updated: Long, val queued: Boolean, val error: String?)
+internal data class ImportIntent(val mode: String, val menuId: String? = null, val menuName: String? = null)
+internal data class ImportSession(val id: String, val state: ImportStatus, val updated: Long, val queued: Boolean,
+    val error: String?, val intent: ImportIntent?)
 internal data class ImportImage(
     val id: String, val sessionId: String, val position: Int, val source: String, val mime: String,
     val size: Long, val width: Int, val height: Int, val orientation: Int, val sha256: String,
@@ -27,7 +29,7 @@ internal data class ImportImage(
 internal data class ImageProgress(val sessionId: String, val imageId: String, val sent: Long, val size: Long)
 
 internal class ImportStore private constructor(context: Context) :
-    SQLiteOpenHelper(context, "menu-image-import.db", null, 1) {
+    SQLiteOpenHelper(context, "menu-image-import.db", null, 2) {
     private val originals = File(context.noBackupFilesDir, "menu-originals").apply { check(isDirectory || mkdirs()) }
     val changes = MutableStateFlow(0L)
     val progress = MutableStateFlow<Map<String, ImageProgress>>(emptyMap())
@@ -36,7 +38,7 @@ internal class ImportStore private constructor(context: Context) :
 
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("""CREATE TABLE session (id TEXT PRIMARY KEY, state TEXT NOT NULL, updated INTEGER NOT NULL,
-            queued INTEGER NOT NULL DEFAULT 0, error TEXT)""")
+            queued INTEGER NOT NULL DEFAULT 0, error TEXT, menu_intent TEXT, target_menu_id TEXT, proposed_menu_name TEXT)""")
         db.execSQL("""CREATE TABLE image (id TEXT PRIMARY KEY, session_id TEXT NOT NULL REFERENCES session(id),
             position INTEGER NOT NULL, source TEXT NOT NULL, mime TEXT NOT NULL, bytes INTEGER NOT NULL, width INTEGER NOT NULL,
             height INTEGER NOT NULL, orientation INTEGER NOT NULL, sha256 TEXT NOT NULL, added_at INTEGER NOT NULL,
@@ -45,7 +47,10 @@ internal class ImportStore private constructor(context: Context) :
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        error("Unsupported import database upgrade $oldVersion to $newVersion")
+        check(oldVersion == 1 && newVersion == 2)
+        db.execSQL("ALTER TABLE session ADD COLUMN menu_intent TEXT")
+        db.execSQL("ALTER TABLE session ADD COLUMN target_menu_id TEXT")
+        db.execSQL("ALTER TABLE session ADD COLUMN proposed_menu_name TEXT")
     }
 
     fun imageFile(id: String) = File(originals, "${UUID.fromString(id)}.original")
@@ -62,10 +67,11 @@ internal class ImportStore private constructor(context: Context) :
         null, null, "position").use { cursor -> buildList { while (cursor.moveToNext()) add(cursor.toImage()) } }
 
     @Synchronized
-    fun create(): String {
+    fun create(intent: ImportIntent): String {
         val id = UUID.randomUUID().toString()
         writableDatabase.insertOrThrow("session", null, values("id" to id, "state" to ImportStatus.COLLECTING.name,
-            "updated" to System.currentTimeMillis()))
+            "updated" to System.currentTimeMillis(), "menu_intent" to intent.mode,
+            "target_menu_id" to intent.menuId, "proposed_menu_name" to intent.menuName))
         changed()
         return id
     }
@@ -195,7 +201,9 @@ internal class ImportStore private constructor(context: Context) :
     private fun Cursor.value(field: String) = requireNotNull(optional(field))
     private fun Cursor.number(field: String) = getLong(getColumnIndexOrThrow(field))
     private fun Cursor.toSession() = ImportSession(value("id"), ImportStatus.valueOf(value("state")), number("updated"),
-        number("queued") == 1L, optional("error"))
+        number("queued") != 0L, optional("error"), optional("menu_intent")?.let {
+            ImportIntent(it, optional("target_menu_id"), optional("proposed_menu_name"))
+        })
     private fun Cursor.toImage() = ImportImage(value("id"), value("session_id"), number("position").toInt(), value("source"),
         value("mime"), number("bytes"), number("width").toInt(), number("height").toInt(), number("orientation").toInt(),
         value("sha256"), number("added_at"), optional("warning"), value("state"), optional("asset_id"), optional("error"))

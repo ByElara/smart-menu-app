@@ -15,45 +15,48 @@ internal class RecognitionController(private val tasks: RecognitionTasks, privat
     private val access: DevMenuAccess) {
     @PutMapping("/imports/{session}")
     fun create(request: HttpServletRequest, @PathVariable session: UUID) =
-        tasks.create(access.scope(request, write = true), session)
+        tasks.create(access.identity(request, write = true), session)
 
     @GetMapping("/imports/{session}")
     fun byImport(request: HttpServletRequest, @PathVariable session: UUID) =
-        tasks.byImport(access.scope(request), session)
+        tasks.byImport(access.identity(request), session)
+
+    @GetMapping("/tasks")
+    fun recent(request: HttpServletRequest) = mapOf("tasks" to tasks.recent(access.identity(request)))
 
     @GetMapping("/{task}")
     fun status(request: HttpServletRequest, @PathVariable task: UUID) =
-        tasks.task(access.scope(request), task)
+        tasks.task(access.identity(request), task)
 
     @PostMapping("/{task}/retry")
     fun retry(request: HttpServletRequest, @PathVariable task: UUID) =
-        tasks.retry(access.scope(request, write = true), task)
+        tasks.retry(access.identity(request, write = true), task)
 
     @PostMapping("/{task}/cancel")
     fun cancel(request: HttpServletRequest, @PathVariable task: UUID) =
-        tasks.cancel(access.scope(request, write = true), task)
+        tasks.cancel(access.identity(request, write = true), task)
 
     @GetMapping("/{task}/review")
     fun review(request: HttpServletRequest, @PathVariable task: UUID) =
-        review.list(access.scope(request), task)
+        review.list(access.identity(request), task)
 
     @PostMapping("/{task}/review/manual")
     fun addManual(request: HttpServletRequest, @PathVariable task: UUID, @RequestBody body: ManualReviewDraft) =
-        review.addManual(access.scope(request, write = true), task, body)
+        review.addManual(access.identity(request, write = true), task, body)
 
     @PutMapping("/{task}/review/{item}")
     fun edit(request: HttpServletRequest, @PathVariable task: UUID, @PathVariable item: UUID,
-        @RequestBody body: ReviewAction) = review.change(access.scope(request, write = true), task, item, body)
+        @RequestBody body: ReviewAction) = review.change(access.identity(request, write = true), task, item, body)
 
     @PostMapping("/{task}/review/{item}/add-on")
     fun attachAddOn(request: HttpServletRequest, @PathVariable task: UUID, @PathVariable item: UUID,
-        @RequestBody body: ReviewAddOn) = review.attachAddOn(access.scope(request, write = true), task, item, body)
+        @RequestBody body: ReviewAddOn) = review.attachAddOn(access.identity(request, write = true), task, item, body)
 
     @PostMapping("/{task}/save")
     fun save(request: HttpServletRequest, @PathVariable task: UUID, @RequestBody body: ReviewBatch) =
-        review.save(access.scope(request, write = true), task, body)
+        review.save(access.identity(request, write = true), task, body)
 
     @PostMapping("/{task}/confirm")
     fun confirm(request: HttpServletRequest, @PathVariable task: UUID, @RequestBody body: ReviewBatch) =
-        review.confirm(access.scope(request, write = true), task, body)
+        review.confirm(access.identity(request, write = true), task, body)
 }

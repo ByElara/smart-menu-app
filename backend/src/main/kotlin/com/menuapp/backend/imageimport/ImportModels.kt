@@ -3,7 +3,8 @@ package com.menuapp.backend.imageimport
 import java.time.Instant
 import java.util.UUID
 
-data class ImportManifest(val pages: List<ImportPageInput>)
+data class ImportManifest(val pages: List<ImportPageInput>, val intent: ImportIntent? = null)
+data class ImportIntent(val mode: String, val menuId: UUID? = null, val menuName: String? = null)
 
 data class ImportPageInput(
     val resourceId: UUID, val source: String, val mimeType: String, val sizeBytes: Long,

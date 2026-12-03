@@ -23,16 +23,19 @@ import com.menuapp.android.imageimport.ImportPage
 import com.menuapp.android.imageimport.ImportStatus
 import com.menuapp.android.imageimport.ImportUi
 import com.menuapp.android.imageimport.ImportViewModel
+import com.menuapp.android.recognition.RecentRecognition
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-internal fun MenuApp(vm: MenuViewModel, imports: ImportViewModel, intake: ImportUi, localDiagnostics: @Composable () -> Unit) {
+internal fun MenuApp(vm: MenuViewModel, imports: ImportViewModel, intake: ImportUi,
+    recent: List<RecentRecognition>, onResumeTask: (RecentRecognition) -> Unit, localDiagnostics: @Composable () -> Unit) {
     val ui by vm.state.collectAsState()
     var categoryDialog by remember { mutableStateOf(false) }
     var categoryToEdit by remember { mutableStateOf<Category?>(null) }
     var categoryToArchive by remember { mutableStateOf<Category?>(null) }
     var chooseAssignmentCategory by remember { mutableStateOf(false) }
     var discard by remember { mutableStateOf(false) }
+    var addChoice by remember { mutableStateOf(false) }
     val main = ui.page in listOf(MenuPage.Home, MenuPage.Central, MenuPage.Platforms, MenuPage.Profile)
 
     fun back() {
@@ -81,7 +84,7 @@ internal fun MenuApp(vm: MenuViewModel, imports: ImportViewModel, intake: Import
                                 Text("加入分类（${ui.selectedProducts.size}）")
                             }
                         } else Footer {
-                            OutlinedButton(onClick = vm::createProduct, enabled = ui.menu != null && !ui.busy &&
+                            OutlinedButton(onClick = { addChoice = true }, enabled = ui.menu != null && !ui.busy &&
                                 ui.error == null, modifier = Modifier.weight(1f).testTag("add-product")) { Text("＋新增菜品") }
                             Button(onClick = { vm.page(MenuPage.Platforms) }, enabled = !ui.busy, modifier = Modifier.weight(1f)) {
                                 Text("去平台适配")
@@ -135,7 +138,7 @@ internal fun MenuApp(vm: MenuViewModel, imports: ImportViewModel, intake: Import
             ui.notice?.let { Text(it, Modifier.padding(start = 16.dp, top = 9.dp).testTag("menu-notice"),
                 color = MaterialTheme.colorScheme.primary) }
             when (ui.page) {
-                MenuPage.Home -> Home(ui.menu, vm.isLocalPreview, imports, intake, onMenu = { vm.page(MenuPage.Central) })
+                MenuPage.Home -> Home(ui, imports, intake, recent, vm::openMenu, onResumeTask, vm::refresh)
                 MenuPage.Central -> Central(ui, vm)
                 MenuPage.Categories -> CategoryList(ui, edit = { categoryToEdit = it; categoryDialog = true },
                     archive = { categoryToArchive = it }, assign = vm::startCategoryAssignment)
@@ -158,6 +161,19 @@ internal fun MenuApp(vm: MenuViewModel, imports: ImportViewModel, intake: Import
             }
         }
     }
+    if (addChoice) AlertDialog(
+        onDismissRequest = { addChoice = false },
+        title = { Text("添加菜品") },
+        text = {
+            val id = ui.menu?.id
+            Column {
+                TextButton(enabled = id != null, onClick = { addChoice = false; id?.let { imports.begin(menuId = it) } }) { Text("拍照识别") }
+                TextButton(enabled = id != null, onClick = { addChoice = false; id?.let { imports.begin(gallery = true, menuId = it) } }) { Text("从相册导入") }
+                TextButton(onClick = { addChoice = false; vm.createProduct() }) { Text("手动新增") }
+            }
+        },
+        confirmButton = { TextButton(onClick = { addChoice = false }) { Text("取消") } },
+    )
     if (categoryDialog) CategoryDialog(categoryToEdit, { categoryDialog = false }) { label, rank ->
         categoryDialog = false
         vm.saveCategory(categoryToEdit, label, rank)
@@ -198,12 +214,12 @@ internal fun MenuApp(vm: MenuViewModel, imports: ImportViewModel, intake: Import
 }
 
 @Composable
-private fun Home(menu: MenuSummary?, localPreview: Boolean, imports: ImportViewModel, intake: ImportUi, onMenu: () -> Unit) {
+private fun Home(ui: MenuUiState, imports: ImportViewModel, intake: ImportUi, recent: List<RecentRecognition>,
+    onMenu: (String) -> Unit, onResumeTask: (RecentRecognition) -> Unit, refreshMenus: () -> Unit) {
+    var create by remember { mutableStateOf(false) }
+    var menuName by remember { mutableStateOf("") }
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Text("当前门店", style = MaterialTheme.typography.labelMedium)
-        Text(if (localPreview) "本地开发测试门店" else "未连接门店",
-            style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
         Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primary)) {
             Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("拍照识别菜单", color = Color.White, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
@@ -220,14 +236,23 @@ private fun Home(menu: MenuSummary?, localPreview: Boolean, imports: ImportViewM
                 }
             }
         }
-        Text("我的菜单", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-        Panel {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(menu?.let { "${it.products.size} 道菜" } ?: "中央菜单", fontWeight = FontWeight.Bold)
-                    menu?.let { Text("中央菜单 · V${it.version}") }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("我的菜单", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            TextButton(onClick = { menuName = ""; create = true }, enabled = !intake.working,
+                modifier = Modifier.testTag("name-new-menu")) { Text("＋新建") }
+        }
+        if (ui.error != null) TextButton(onClick = refreshMenus, enabled = !ui.busy) { Text("重试读取菜单") }
+        if (ui.menus.isEmpty() && !ui.busy && ui.error == null) Text("还没有菜单")
+        ui.menus.forEach { menu ->
+            Panel {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(menu.name, fontWeight = FontWeight.Bold)
+                        Text("${menu.productCount} 道菜 · ${menu.categoryCount} 个分类")
+                    }
+                    Button(onClick = { onMenu(menu.id) }, enabled = !ui.busy,
+                        modifier = Modifier.testTag("view-menu-${menu.id}")) { Text("查看菜单") }
                 }
-                Button(onClick = onMenu, modifier = Modifier.testTag("view-menu")) { Text("查看菜单") }
             }
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -235,10 +260,32 @@ private fun Home(menu: MenuSummary?, localPreview: Boolean, imports: ImportViewM
             if (intake.sessions.isNotEmpty()) TextButton(onClick = { imports.open(ImportPage.History) },
                 modifier = Modifier.testTag("import-history")) { Text("查看全部") }
         }
-        val latest = intake.sessions.firstOrNull { it.state != ImportStatus.CANCELED }
+        recent.forEach { task ->
+            Panel {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(task.menuName ?: "新菜单识别", fontWeight = FontWeight.Bold)
+                        val label = when (task.status) {
+                            "succeeded" -> "可查看校对"
+                            "partial" -> "部分识别完成"
+                            "failed" -> "识别失败"
+                            "canceled" -> "已取消"
+                            else -> "识别处理中"
+                        }
+                        Text("$label · ${task.candidates} 道候选")
+                    }
+                    TextButton(onClick = { onResumeTask(task) }, modifier = Modifier.testTag("resume-task-${task.id}")) {
+                        Text("查看任务")
+                    }
+                }
+            }
+        }
+        val latest = intake.sessions.firstOrNull { local ->
+            local.state != ImportStatus.CANCELED && recent.none { it.session == local.id }
+        }
         Panel {
-            if (latest == null) Text("还没有菜单导入任务")
-            else Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            if (latest == null && recent.isEmpty()) Text("还没有菜单导入任务")
+            if (latest != null) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("菜单导入任务", fontWeight = FontWeight.Bold)
                     Text(latest.state.label)
@@ -250,11 +297,31 @@ private fun Home(menu: MenuSummary?, localPreview: Boolean, imports: ImportViewM
             }
         }
     }
+    if (create) AlertDialog(
+        onDismissRequest = { create = false },
+        title = { Text("新建菜单") },
+        text = { OutlinedTextField(menuName, { menuName = it.take(120) }, label = { Text("菜单名称") }, singleLine = true) },
+        confirmButton = { TextButton(enabled = menuName.isNotBlank(), onClick = {
+            create = false
+            imports.begin(menuName = menuName.trim())
+        }) { Text("拍照") } },
+        dismissButton = { TextButton(enabled = menuName.isNotBlank(), onClick = {
+            create = false
+            imports.begin(gallery = true, menuName = menuName.trim())
+        }) { Text("从相册导入") } },
+    )
 }
 
 @Composable
 private fun Central(ui: MenuUiState, vm: MenuViewModel) {
-    val menu = ui.menu ?: return
+    val menu = ui.menu
+    if (menu == null) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            if (!ui.busy) TextButton(onClick = { vm.page(MenuPage.Home) }) { Text("到首页新建菜单") }
+        }
+        return
+    }
+    var switchMenu by remember { mutableStateOf(false) }
     val products = menu.products.filter { (ui.category == null || it.categories.any { cat -> cat.id == ui.category }) &&
         it.name.contains(ui.query.trim(), ignoreCase = true) }
     LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -262,7 +329,18 @@ private fun Central(ui: MenuUiState, vm: MenuViewModel) {
             Panel {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("中央菜单 · V${menu.version}", style = MaterialTheme.typography.labelMedium)
+                        Box {
+                            TextButton(enabled = !ui.busy && !ui.assigningCategory, onClick = { switchMenu = true },
+                                modifier = Modifier.testTag("menu-switch")) { Text(menu.name + " ▾") }
+                            DropdownMenu(expanded = switchMenu, onDismissRequest = { switchMenu = false }) {
+                                ui.menus.forEach { choice ->
+                                    DropdownMenuItem(text = { Text(choice.name) }, onClick = {
+                                        switchMenu = false
+                                        if (choice.id != menu.id) vm.openMenu(choice.id)
+                                    }, modifier = Modifier.testTag("choose-menu-${choice.id}"))
+                                }
+                            }
+                        }
                         Text("${menu.products.size} 道菜", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                     }
                     Badge("独立于外卖平台", false)

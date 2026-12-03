@@ -35,10 +35,7 @@ internal class RecognitionTasks(
         val registered = repo.rows("""
             SELECT to_jsonb(t) FROM recognition_task t WHERE merchant_id=:merchant AND store_id=:store AND import_session_id=:source
         """.trimIndent(), scope.parameters + ("source" to sourceId)).singleOrNull()
-        if (registered != null) {
-            if (registered.uid("target_menu_id") != scope.menuId) conflict("RECOGNITION_MENU_CONTEXT", "该任务已关联同门店的另一菜单。")
-            return task(scope, registered.uid("id"))
-        }
+        if (registered != null) return task(scope, registered.uid("id"))
         if (!source.path("canceled_at").isNull) invalid("已取消的导入任务不能识别。")
         val pages = repo.rows("""
             SELECT to_jsonb(p) || jsonb_build_object('key',a.object_key,'asset_sha',a.sha256)
@@ -52,13 +49,21 @@ internal class RecognitionTasks(
         }
         val provider = providers.ifAvailable?.identity
         val id = UUID.randomUUID()
-        val params = scope.parameters + mapOf("id" to id, "source" to sourceId,
+        val createsMenu = source.path("menu_intent").asText() == "NEW_MENU"
+        val target = when (source.path("menu_intent").asText()) {
+            "NEW_MENU" -> null
+            "APPEND" -> source.uid("target_menu_id")
+            else -> scope.menuId ?: invalid("旧导入缺少原菜单，请重新发起导入。")
+        }
+        if (target != null) repo.menu(scope.copy(menuId = target))
+        val params = scope.parameters + mapOf("id" to id, "source" to sourceId, "target" to target,
+            "createsMenu" to createsMenu,
             "provider" to provider?.name, "engine" to provider?.version, "kind" to provider?.kind,
             "state" to if (provider == null) "waiting_provider" else "queued")
         db.update("""
             INSERT INTO recognition_task (id,merchant_id,store_id,requested_by,import_session_id,target_menu_id,status,
-              provider_name,engine_version,provider_kind)
-            VALUES (:id,:merchant,:store,:actor,:source,:menu,:state,:provider,:engine,:kind)
+              provider_name,engine_version,provider_kind,creates_menu)
+            VALUES (:id,:merchant,:store,:actor,:source,:target,:state,:provider,:engine,:kind,:createsMenu)
         """.trimIndent(), params)
         pages.forEach { page ->
             db.update("""
@@ -76,7 +81,7 @@ internal class RecognitionTasks(
 
     private fun existing(scope: MenuScope, session: UUID) = repo.rows("""
         SELECT to_jsonb(t.id) FROM recognition_task t JOIN import_session i ON i.id=t.import_session_id
-        WHERE t.merchant_id=:merchant AND t.store_id=:store AND t.target_menu_id=:menu AND i.client_session_id=:session
+        WHERE t.merchant_id=:merchant AND t.store_id=:store AND i.client_session_id=:session
     """.trimIndent(), scope.parameters + ("session" to session)).singleOrNull()?.asText()?.let(UUID::fromString)
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
@@ -94,10 +99,32 @@ internal class RecognitionTasks(
         return mapOf("task" to entry, "pages" to pages)
     }
 
+    fun recent(scope: MenuScope): List<JsonNode> = repo.rows("""
+        SELECT jsonb_build_object('id',t.id,'status',t.status,'created_at',t.created_at,
+            'target_menu_id',t.target_menu_id,'client_session_id',i.client_session_id,'menu_name',
+            COALESCE(m.name,i.proposed_menu_name), 'candidate_count',
+            (SELECT count(*) FROM recognition_review_item r WHERE r.task_id=t.id AND r.state<>'deleted'))
+        FROM recognition_task t JOIN import_session i ON i.id=t.import_session_id
+        LEFT JOIN master_menu m ON m.id=t.target_menu_id
+        WHERE t.merchant_id=:merchant AND t.store_id=:store
+        ORDER BY t.created_at DESC,t.id LIMIT 30
+    """.trimIndent(), scope.parameters)
+
     fun entry(scope: MenuScope, id: UUID, lock: Boolean = false): JsonNode = repo.rows("""
-        SELECT to_jsonb(t) FROM recognition_task t
-        WHERE merchant_id=:merchant AND store_id=:store AND target_menu_id=:menu AND id=:id
-    """.trimIndent() + if (lock) " FOR UPDATE" else "", scope.parameters + ("id" to id)).singleOrNull() ?: missing()
+        SELECT to_jsonb(t) || jsonb_build_object(
+            'menu_name', COALESCE(m.name,i.proposed_menu_name), 'client_session_id',i.client_session_id)
+        FROM recognition_task t LEFT JOIN import_session i ON i.id=t.import_session_id
+        LEFT JOIN master_menu m ON m.id=t.target_menu_id
+        WHERE t.merchant_id=:merchant AND t.store_id=:store AND t.id=:id
+    """.trimIndent() + if (lock) " FOR UPDATE OF t" else "", scope.parameters + ("id" to id)).singleOrNull() ?: missing()
+
+    fun bindNewMenu(scope: MenuScope, task: UUID, menu: UUID) {
+        val changed = db.update("""
+            UPDATE recognition_task SET target_menu_id=:target,updated_at=now(),version=version+1
+            WHERE merchant_id=:merchant AND store_id=:store AND id=:id AND creates_menu AND target_menu_id IS NULL
+        """.trimIndent(), scope.parameters + mapOf("id" to task, "target" to menu))
+        if (changed != 1) conflict("RECOGNITION_MENU_CONTEXT", "任务已绑定菜单，请刷新后重试。")
+    }
 
     @Transactional
     fun retry(scope: MenuScope, id: UUID): Map<String, Any> {
@@ -167,7 +194,7 @@ internal class RecognitionTasks(
             ORDER BY p.page_no LIMIT 1
         """.trimIndent(), mapOf("id" to task, "source" to selected.uid("import_session_id"))).singleOrNull() ?: return null
         val pageId = page.uid("id")
-        val scope = MenuScope(selected.uid("merchant_id"), selected.uid("store_id"), selected.uid("target_menu_id"), selected.uid("requested_by"))
+        val scope = MenuScope(selected.uid("merchant_id"), selected.uid("store_id"), selected.optionalUid("target_menu_id"), selected.uid("requested_by"))
         val claim = UUID.randomUUID()
         val asset = page.uid("original_asset_id")
         val args = ids + scope.parameters + mapOf("task" to task, "page" to pageId, "claim" to claim, "asset" to asset)
@@ -415,3 +442,5 @@ internal class RecognitionTasks(
 }
 
 internal fun JsonNode.uid(name: String): UUID = UUID.fromString(path(name).asText())
+
+internal fun JsonNode.optionalUid(name: String): UUID? = path(name).textValue()?.let(UUID::fromString)
