@@ -17,3 +17,7 @@
 | [MASTER_CODEX_PROMPT.md](MASTER_CODEX_PROMPT.md) | 下一阶段可复制的总指令 |
 
 历史入口见 [V1.0 PRD](../../../项目资料/智能识别菜单APP_立项与完整PRD_V1.0.md)、[交互原型](../../../项目资料/智能菜单APP_交互原型_V1.0.html)、[项目状态](../../../PROJECT_STATUS.md)及[交付总索引](../../../交付资料库/项目交付版本总索引.md)。
+
+## 下一阶段设计评审
+
+[逐页设计评审](PAGE_REVIEW.md) · [数据兼容和验收追溯复核](COMPATIBILITY_REVIEW.md) · [负责人集中评审单](REVIEW_DECISIONS.md)
