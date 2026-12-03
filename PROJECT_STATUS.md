@@ -76,3 +76,7 @@
 ## V1.1｜设计评审更新（2026-12-03）
 
 [逐页评审](docs/product/v1.1/PAGE_REVIEW.md)、[兼容设计与追溯复核](docs/product/v1.1/COMPATIBILITY_REVIEW.md)和[集中评审单](docs/product/v1.1/REVIEW_DECISIONS.md)已整理，待负责人评审。无功能实现、构建、真机测试、云请求或真实平台联调。
+
+## V1.1｜可点击原型初稿（2026-12-03）
+
+负责人确认 D1/D2。独立 [V1.1 HTML 原型](docs/product/v1.1/PROTOTYPE_V1.1.html)与[验收路线](docs/product/v1.1/PROTOTYPE_REVIEW.md)已交付，原型待负责人验收。应用与真实平台状态未进入本轮范围。

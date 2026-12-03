@@ -1,0 +1,302 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>智能菜单 · V1.1 交互原型</title>
+<style>
+:root{font-family:"Microsoft YaHei",system-ui,sans-serif;color:#182c25;background:#eff3ed;line-height:1.55;--green:#175e47;--muted:#566a61;--edge:#d9e3dc}
+*{box-sizing:border-box}
+body{margin:0}
+.app{max-width:520px;min-height:100dvh;margin:auto;background:#f9fbf7;display:flex;flex-direction:column;border-inline:1px solid var(--edge)}
+header,main,nav{padding:16px 20px}
+header{background:#e7efe5;border-bottom:1px solid var(--edge);display:flex;align-items:center;justify-content:space-between;gap:12px}
+header strong{font-size:18px}
+header small{display:block;color:var(--muted)}
+main{flex:1;padding-bottom:24px}
+nav{position:sticky;bottom:0;background:#f9fbf7;border-top:1px solid var(--edge);display:grid;grid-template-columns:repeat(4,1fr);gap:5px;z-index:1}
+h1{font-size:27px;margin:8px 0 3px;line-height:1.2}
+h2{font-size:17px;margin:0 0 6px}
+p{margin:0 0 10px}
+small,.muted{color:var(--muted)}
+button,.button,input,select{font:inherit}
+button,.button{border:1px solid #adc2b5;color:#1c4335;border-radius:9px;padding:8px 11px;background:#fff;cursor:pointer;text-decoration:none;display:inline-block}
+button:hover,.button:hover{background:#e9f3ea}
+button:disabled{opacity:.5;cursor:default}
+button.primary,nav button[aria-current]{background:var(--green);color:white;border-color:var(--green)}
+:focus-visible{outline:3px solid #a56322;outline-offset:2px}
+.card{border:1px solid var(--edge);border-radius:14px;background:#fff;padding:14px;margin:10px 0}
+.row,.actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.row{justify-content:space-between}
+.actions{margin:12px 0}
+.badge{color:#8b4517;background:#fff1dc;padding:2px 8px;border-radius:6px;font-size:13px}
+label{display:block;margin:8px 0}
+input:not([type=checkbox]),select{max-width:100%;padding:7px;border:1px solid #9caea3;border-radius:7px;background:white;color:#182c25}
+.photos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.photos .card{margin:3px 0}
+.thumb{height:100px;width:100%;object-fit:cover;display:block;border-radius:8px;margin-bottom:6px;background:#e6eee5}
+.placeholder{display:grid;place-items:center;color:var(--muted)}
+#notice{color:#71390f;margin:0 20px;font-size:14px}
+@media(max-width:390px){header,main,nav{padding-inline:12px}nav button{padding-inline:4px}}
+</style>
+</head>
+<body>
+<div class="app">
+<header><div><strong>智能菜单</strong><small>V1.1 交互原型 · 演示数据</small></div><button id="scope" type="button" onclick="go('menus')"></button></header>
+<p id="notice" role="status" aria-live="polite"></p>
+<main id="main"></main>
+<nav aria-label="主导航" id="nav"></nav>
+</div>
+<script>
+"use strict";
+const menus = {
+ lunch:{title:"午市菜单",categories:["热菜","招牌","套餐"],products:[
+  {id:"p1",name:"番茄炒蛋",categories:["热菜","招牌"],skus:[{label:"标准",unit:"份",price:1800}],images:[]},
+  {id:"p2",name:"香菇滑鸡",categories:["热菜"],skus:[{label:"小份",unit:"份",price:2200},{label:"大份",unit:"份",price:3200}],images:[]},
+  {id:"p3",name:"工作日双人餐",categories:["套餐"],skus:[{label:"双人",unit:"套",price:4800}],combo:"番茄炒蛋 × 1、香菇滑鸡（小份）× 1，可选米饭加量 +2 元",images:[]},
+  {id:"p4",name:"时蔬",categories:["热菜"],skus:[{label:"标准",unit:"份",price:null}],images:[]}]},
+ dinner:{title:"晚市菜单",categories:["主食"],products:[{id:"p5",name:"葱油拌面",categories:["主食"],skus:[{label:"标准",unit:"碗",price:1600}],images:[]}]}
+};
+const platforms=["美团外卖","淘宝闪购","京东秒送"];
+const tasks=[];
+let pages=[], active="lunch", view="menus", productId=null, productScope=null, task=null, category="全部", flow=null, message="", nextId=1;
+const node=id=>document.getElementById(id);
+const esc=value=>String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const menu=()=>menus[active];
+const cash=value=>value==null?"待填写":"¥"+(value/100).toFixed(2);
+const title=(label,detail="")=>"<h1>"+label+"</h1>"+(detail?'<p class="muted">'+detail+"</p>":"");
+const button=(label,callback,primary=false)=>'<button type="button" '+(primary?'class="primary" ':'')+'onclick="'+callback+'">'+label+"</button>";
+const actions=(...items)=>'<div class="actions">'+items.join("")+"</div>";
+const card=content=>'<section class="card">'+content+"</section>";
+const section=(label,detail)=>"<h2>"+label+"</h2><p>"+detail+"</p>";
+const checked=state=>state?" checked":"";
+function go(next){view=next;message="";render();}
+function tell(text){message=text;render();}
+function switchMenu(key){active=key;category="全部";go("central");}
+function product(){return menus[productScope].products.find(item=>item.id===productId);}
+function openProduct(id){productScope=active;productId=id;go("product");}
+function render(){
+ node("scope").textContent=menu().title;
+ node("notice").textContent=message;
+ node("main").innerHTML=screens[view]();
+ const tabs=[["menus","我的菜单"],["capture","识别"],["platform","平台适配"],["profile","个人中心"]];
+ const current=["central","categories","product"].includes(view)?"menus":view==="review"?"capture":view.startsWith("export")?"platform":view;
+ node("nav").innerHTML=tabs.map(([key,label])=>'<button type="button" '+(key===current?'aria-current="page" ':'')+'onclick="go(\''+key+'\')">'+label+"</button>").join("");
+}
+function addFiles(files,target){
+ const list=Array.from(files);
+ const accepted=list.filter(file=>file.type.startsWith("image/"));
+ const productView=view==="product";
+ const current=productView?product():null;
+ accepted.forEach(file=>target.push({label:file.name,url:URL.createObjectURL(file)}));
+ if(current&&current.images.length&&current.cover==null)current.cover=current.images[0];
+ tell(accepted.length===list.length?"":"已跳过无法识别的图片文件。");
+}
+function examplePage(){pages.push({label:"演示菜单照片 "+(pages.length+1)});render();}
+function move(list,index,delta){
+ const next=index+delta;
+ if(next<0||next>=list.length)return;
+ [list[index],list[next]]=[list[next],list[index]];
+ render();
+}
+function removePage(index){pages.splice(index,1);render();}
+function removeImage(index){
+ const item=product();
+ const removed=item.images.splice(index,1)[0];
+ if(item.cover===removed)item.cover=item.images[0]??null;
+ render();
+}
+function cover(index){const item=product();item.cover=item.images[index];render();}
+function thumbnails(list,kind,coverImage){
+ return '<div class="photos">'+list.map((item,index)=>card(
+ (item.url?'<img class="thumb" alt="" src="'+esc(item.url)+'">':'<div class="thumb placeholder">示例照片</div>')+
+ '<b>'+esc(item.label)+'</b>'+(item===coverImage?' <span class="badge">封面</span>':'')+
+ actions(button("左移","move("+(kind==="page"?"pages":"product().images")+","+index+",-1)"),button("右移","move("+(kind==="page"?"pages":"product().images")+","+index+",1)"),kind==="image"?button("设封面","cover("+index+")"):"",button("删除",(kind==="page"?"removePage":"removeImage")+"("+index+")")))).join("")+"</div>";
+}
+function makeTask(){
+ if(!pages.length){tell("请先添加至少一张菜单照片。");return;}
+ task={menu:active,images:pages.slice(),name:"示例识别菜品",value:"",confirmed:false,saved:false,id:nextId++};
+ tasks.push(task);
+ pages=[];
+ go("review");
+}
+function openTask(id){task=tasks.find(item=>item.id===id);go("review");}
+function saveCandidate(){
+ if(task.saved)return;
+ if(!task.confirmed||!task.name.trim()){tell("请补充菜名并确认候选。");return;}
+ const price=task.value.trim()===""?null:Math.round(Number(task.value)*100);
+ if(price!==null&&(!Number.isSafeInteger(price)||price<0)){tell("请输入有效价格。");return;}
+ menus[task.menu].products.push({id:"r"+task.id,name:task.name.trim(),categories:[],skus:[{label:"标准",unit:"份",price}],images:[]});
+ task.saved=true;
+ tell("已保存到"+menus[task.menu].title+"。");
+}
+function showCategory(index){
+ category=index<0?(index===-1?"全部":"未分类"):menu().categories[index];
+ render();
+}
+function toggleCategory(index,on){
+ const item=product(),name=menus[productScope].categories[index];
+ if(on&&!item.categories.includes(name))item.categories.push(name);
+ if(!on)item.categories=item.categories.filter(value=>value!==name);
+ render();
+}
+function addCategory(){
+ const name=node("newCategory").value.trim();
+ if(!name||menu().categories.includes(name)||["全部","未分类"].includes(name)){tell("请输入有效且未使用的分类名称。");return;}
+ menu().categories.push(name);
+ tell("已添加分类。");
+}
+function removeCategory(index){
+ const name=menu().categories[index];
+ if(!window.confirm("移除「"+name+"」分类？商品会保留。"))return;
+ menu().categories.splice(index,1);
+ menu().products.forEach(item=>{item.categories=item.categories.filter(value=>value!==name);});
+ if(category===name)category="全部";
+ tell("分类已移除，商品仍可在其他分类或未分类查看。");
+}
+function reasons(item){
+ const issues=[];
+ if(!item.name.trim())issues.push("缺少商品名称");
+ if(item.skus.some(sku=>!sku.label||!sku.unit||sku.price===null||sku.price<0))issues.push("需要有效的规格、销售单位和参考价");
+ if(item.skus.length>1)issues.push("目标餐饮文件的多规格结构待验证");
+ if(item.combo)issues.push("套餐及加料文件结构待验证");
+ return issues;
+}
+function startExport(index){
+ flow={platform:platforms[index],menu:active,selected:new Set(menu().products.filter(item=>!reasons(item).length).map(item=>item.id)),delta:0,type:"amount",scope:"selected",group:0,category:"",override:{}};
+ go("exportSelect");
+}
+const exportProducts=()=>menus[flow.menu].products;
+function setSelected(id,on){
+ if(on)flow.selected.add(id);else flow.selected.delete(id);
+ render();
+}
+function selectCategory(index,selected){
+ const name=menus[flow.menu].categories[index];
+ exportProducts().filter(item=>item.categories.includes(name)).forEach(item=>{if(selected)flow.selected.add(item.id);else flow.selected.delete(item.id);});
+ render();
+}
+function priceFor(item,sku,index){
+ if(sku.price==null)return null;
+ const manual=flow.override[item.id+"-"+index];
+ if(manual!==undefined)return manual;
+ const apply=flow.scope==="all"||flow.scope==="selected"&&flow.selected.has(item.id)||flow.scope==="category"&&item.categories.includes(menus[flow.menu].categories[flow.group]);
+ if(!apply)return sku.price;
+ return flow.type==="amount"?sku.price+Math.round(flow.delta*100):Math.round(sku.price*(1+flow.delta/100));
+}
+function updatePrices(){
+ flow.delta=Number(node("delta").value);
+ flow.type=node("priceType").value;
+ flow.scope=node("priceScope").value;
+ flow.group=Number(node("priceGroup").value);
+ tell("已更新本次价格预览。");
+}
+function overridePrice(id,index,value){
+ const key=id+"-"+index;
+ if(value.trim()===""){delete flow.override[key];render();return;}
+ const amount=Math.round(Number(value)*100);
+ if(!Number.isSafeInteger(amount)){tell("请输入有效价格。");return;}
+ flow.override[key]=amount;
+ render();
+}
+function exportSplit(){
+ const items=exportProducts().filter(item=>flow.selected.has(item.id)||reasons(item).length);
+ const issueList=item=>reasons(item).concat(item.skus.some((sku,i)=>{const value=priceFor(item,sku,i);return value!==null&&(!Number.isSafeInteger(value)||value<0);})?["本次价格无效"]:[]);
+ return {normal:items.filter(item=>flow.selected.has(item.id)&&!issueList(item).length),pending:items.filter(item=>issueList(item).length),issueList};
+}
+const backToMenu=()=>go("central");
+const screens={
+ menus(){
+  return title("我的菜单","示例门店 · 选择要管理的菜单")+
+   Object.entries(menus).map(([id,data])=>card('<div class="row"><div>'+section(esc(data.title),data.products.length+" 道菜品")+"</div>"+button("打开","switchMenu('"+id+"')",id===active)+"</div>")).join("");
+ },
+ capture(){
+  return title("菜单图片","当前识别任务将归入 "+esc(menu().title))+
+   actions('<label class="button">选择照片<input type="file" accept="image/*" multiple hidden onchange="addFiles(this.files,pages)"></label>',button("添加示例照片","examplePage()"),button("开始模拟识别","makeTask()",true))+
+   (pages.length?thumbnails(pages,"page"):card("还没有菜单照片。"))+
+   "<h2>识别任务</h2>"+(tasks.length?tasks.map(item=>card('<div class="row">'+esc(menus[item.menu].title)+" · "+(item.saved?"已保存":"待校对")+button("查看","openTask("+item.id+")")+"</div>")).join(""):"<p class='muted'>暂无任务</p>");
+ },
+ review(){
+  if(!task)return title("识别校对","请先建立识别任务。");
+  const preview=task.images.map(image=>image.url?'<img class="thumb" alt="菜单原图预览" src="'+esc(image.url)+'">':"").join("");
+  return title("识别校对","归属 "+esc(menus[task.menu].title)+" · 模拟候选")+
+   card("<h2>菜单来源</h2>"+preview+esc(task.images.map(image=>image.label).join("、")))+
+   card('<h2>候选菜品</h2><label>菜名 <input value="'+esc(task.name)+'" onchange="task.name=this.value" '+(task.saved?"disabled":"")+'></label><label>参考价（元） <input type="number" min="0" step="0.01" value="'+esc(task.value)+'" onchange="task.value=this.value" '+(task.saved?"disabled":"")+'></label><label><input type="checkbox" onchange="task.confirmed=this.checked"'+checked(task.confirmed)+(task.saved?" disabled":"")+'> 确认这条候选</label>')+
+   actions(button("返回识别任务","go('capture')"),task.saved?button("查看归属菜单","switchMenu(task.menu)",true):button("保存到归属菜单","saveCandidate()",true));
+ },
+ central(){
+  const filters=[["全部",-1],["未分类",-2],...menu().categories.map((value,i)=>[value,i])];
+  const items=menu().products.filter(item=>category==="全部"||category==="未分类"&&!item.categories.length||item.categories.includes(category));
+  return title(esc(menu().title),"中央菜单")+
+   actions(button("管理分类","go('categories')"),button("平台适配","go('platform')"))+
+   actions(...filters.map(([label,index])=>button(esc(label),"showCategory("+index+")",label===category)))+
+   (items.length?items.map(item=>card('<div class="row"><div>'+section(esc(item.name),esc(item.categories.join(" / ")||"未分类")+" · "+cash(item.skus[0].price)+(item.skus.some(sku=>sku.price===null)?' <span class="badge">待完善</span>':""))+"</div>"+button("详情","openProduct('"+item.id+"')")+"</div>")).join(""):card("这个分类暂无商品。"));
+ },
+ categories(){
+  return title("中央厨房分类",esc(menu().title))+
+   card('<label for="newCategory">新分类名称</label><input id="newCategory"> '+button("添加","addCategory()",true))+
+   menu().categories.map((name,index)=>card('<div class="row"><b>'+esc(name)+'</b><span>'+menu().products.filter(item=>item.categories.includes(name)).length+' 道菜</span>'+button("移除分类","removeCategory("+index+")")+"</div>")).join("")+
+   actions(button("返回菜单","backToMenu()"));
+ },
+ product(){
+  const item=product();
+  return title(esc(item.name),esc(menus[productScope].title))+
+   card("<h2>商品分类</h2>"+(menus[productScope].categories.map((name,index)=>'<label><input type="checkbox" onchange="toggleCategory('+index+',this.checked)"'+checked(item.categories.includes(name))+'> '+esc(name)+"</label>").join("")||"<p>暂无可选分类。</p>"))+
+   card("<h2>规格与参考价</h2>"+item.skus.map((sku,index)=>"<p>"+esc(sku.label)+" · "+esc(sku.unit)+" · "+cash(sku.price)+(index===0?" · 默认规格":"")+"</p>").join("")+(item.combo?"<p>"+esc(item.combo)+"</p>":""))+
+   '<h2>商品照片</h2><label class="button">上传商品照片<input type="file" accept="image/*" multiple hidden onchange="addFiles(this.files,product().images)"></label>'+
+   (item.images.length?thumbnails(item.images,"image",item.cover):card("暂无商品照片。"))+
+   actions(button("返回菜单","backToMenu()"));
+ },
+ platform(){
+  return title("平台适配",esc(menu().title)+" · 文件供人工参考")+
+   platforms.map((platform,index)=>card(section(platform,index===0?"参考文件导出 · 美团正式发布另走授权流程":"参考文件导出")+
+    actions(button("开始参考导出","startExport("+index+")",true),index===0?button("查看美团授权入口","go('meituan')"):""))).join("");
+ },
+ meituan(){return title("美团授权与发布","独立正式适配流程")+card("这里展示正式适配入口。真实授权、绑定和发布需要获准测试店。")+actions(button("返回平台适配","go('platform')"));},
+ exportSelect(){
+  const categories=menus[flow.menu].categories;
+  return title("选择商品",flow.platform+" · "+esc(menus[flow.menu].title))+
+   categories.map((name,index)=>card('<div class="row"><b>'+esc(name)+"</b>"+button("全选","selectCategory("+index+",true)")+button("取消选择","selectCategory("+index+",false)")+"</div>")).join("")+
+   card(exportProducts().map(item=>'<label><input type="checkbox" onchange="setSelected(\''+item.id+'\',this.checked)"'+checked(flow.selected.has(item.id))+'> '+esc(item.name)+(reasons(item).length?' <span class="badge">待处理</span>':"")+"</label>").join("")||"暂无商品。")+
+   actions(button("返回","go('platform')"),button("设置本次价格","go('exportPrice')",true));
+ },
+ exportPrice(){
+  const options=(values,selected)=>values.map(([value,name])=>'<option value="'+value+'" '+(String(value)===String(selected)?"selected":"")+'>'+esc(name)+"</option>").join("");
+  return title("本次价格","预览值仅用于本次参考导出")+
+   card('<label>调整方式 <select id="priceType">'+options([["amount","固定金额（元）"],["rate","百分比"]],flow.type)+'</select></label><label>作用范围 <select id="priceScope">'+options([["selected","选中商品"],["all","整份菜单"],["category","指定分类"]],flow.scope)+'</select></label><label>指定分类 <select id="priceGroup">'+options(menus[flow.menu].categories.map((name,index)=>[index,name]),flow.group)+'</select></label><label>调整值 <input id="delta" type="number" step="0.01" value="'+esc(flow.delta)+'"></label>'+button("更新预览","updatePrices()"))+
+   exportProducts().filter(item=>flow.selected.has(item.id)).map(item=>card("<h2>"+esc(item.name)+"</h2>"+item.skus.map((sku,i)=>'<label>'+esc(sku.label)+" · 中央 "+cash(sku.price)+" · 本次 "+cash(priceFor(item,sku,i))+'<br>本次手改（元） <input type="number" step="0.01" value="'+esc(flow.override[item.id+"-"+i]===undefined?"":flow.override[item.id+"-"+i]/100)+'" onchange="overridePrice(\''+item.id+'\','+i+',this.value)"></label>').join(""))).join("")+
+   actions(button("返回商品","go('exportSelect')"),button("确认分类","go('exportCategory')",true));
+ },
+ exportCategory(){
+  return title("本次目标分类","中央分类完整保留")+
+   card('<label>本次分类备注 <input value="'+esc(flow.category)+'" onchange="flow.category=this.value"></label><p class="muted">目标平台规则待核实，备注供人工参考。</p>')+
+   actions(button("返回价格","go('exportPrice')"),button("查看导出校验","go('exportCheck')",true));
+ },
+ exportCheck(){
+  const {normal,pending,issueList}=exportSplit();
+  return title("导出校验",flow.platform)+
+   card(section("正常商品",normal.length?normal.map(item=>esc(item.name)).join("、"):"暂无正常商品。"))+
+   card("<h2>待处理商品</h2>"+(pending.length?pending.map(item=>"<p><b>"+esc(item.name)+"</b> · "+esc(issueList(item).join("；"))+"</p>").join(""):"<p>暂无待处理。</p>"))+
+   actions(button("返回分类","go('exportCategory')"),button("预览文件结果","go('exportResult')",true));
+ },
+ exportResult(){
+  const {normal,pending}=exportSplit();
+  const images=new Set([...normal,...pending].flatMap(item=>item.images)).size;
+  return title("参考文件预览",flow.platform+" · 模拟结果")+
+   card("<p>所选 "+flow.selected.size+" · 正常 "+normal.length+" · 待处理 "+pending.length+" · 图片 "+images+"</p>")+
+   card(section("平台适配参考表.xlsx","商品信息、SKU规格、套餐组成、口味与加料、商品分类、图片索引、待处理清单"))+
+   card(section("商品图片.zip","导出时按图索引组织真实商品照片，封面作为主图。"))+
+   '<p class="muted">本次仅演示结果，文件生成和最终字段待评审。</p>'+
+   actions(button("返回校验","go('exportCheck')"),button("返回平台","go('platform')",true));
+ },
+ profile(){
+  return title("个人中心")+
+   card(section("演示店主","示例门店 · 门店管理员"))+
+   card('<div class="row"><b>当前菜单</b>'+button(esc(menu().title),"go('menus')")+"</div>")+
+   card('<div class="row"><b>识别记录</b>'+button("查看任务","go('capture')")+"</div>");
+ }
+};
+render();
+</script>
+</body>
+</html>

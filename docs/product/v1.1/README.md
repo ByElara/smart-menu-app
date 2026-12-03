@@ -21,3 +21,7 @@
 ## 下一阶段设计评审
 
 [逐页设计评审](PAGE_REVIEW.md) · [数据兼容和验收追溯复核](COMPATIBILITY_REVIEW.md) · [负责人集中评审单](REVIEW_DECISIONS.md)
+
+## 可点击原型
+
+D1、D2 已确认。[V1.1 可点击 HTML](PROTOTYPE_V1.1.html)和[验收路线](PROTOTYPE_REVIEW.md)已就绪，待负责人验收。
