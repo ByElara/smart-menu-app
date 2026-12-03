@@ -26,7 +26,7 @@ flowchart TD
 
 - **原生搜索。** `GoodsCreateSelectPriceVm.initSearchAndSecondData` 构造 `ServiceProtocol.batchCreateSearchGoods` 请求，使用 `CreateGoodsData` 作为响应类型。`onLoadSuccess` 把 `result.plst` 加入或替换商品显示列表，并把 `result.sclst` 写入类目相关列表状态。另一个原生搜索 VM `SearchCreateGoodsVm.onLoadSuccess` 同样将 `plst` 放进显示列表。请求构造可见 `sc`、`tp`、`caid`、`scid`、`needCategoryData` 等参数。`GoodsSearchModel` 持有 String `searchConent`（原拼写）和 int `searchType`，与上述请求的绑定未证实。候选由客户端搜索响应提供；服务器如何检索、Flutter 是否复用同一路径仍待确认。R2-JD-003
 - **提交模型。** `GoodsSubmitModel` 在 `classes3.dex` 定义字符串 `goodsNo`、`sku`、`pri`、`ps`、`ct`、`superId`、`spuSumPrice` 和 `List<SpuPrices>` 类型的 `spuPrices`。保留原名，短字段含义、金额单位、可空性、默认值和请求必填性须由实际构造点或序列化验证。R2-JD-004
-- **原生结果状态与回读。** `GoodsCreateSelectPriceVm` 登记 `createSucList`、`createFailList` 和数量字段。独立详情路径 `GoodsInfoVm.requestGoodsInfo` 检查 `sku` 非空，再构造按 SKU 查询请求；`handleGoodsInfo` 将 `GoodsInfoData.result` 保存为 `GoodsInfo` 并发送页面事件。批次提交是否逐项报告结果、保存后是否自动调用该详情链路仍待核验。R2-JD-005
+- **原生结果状态与回读。** `GoodsCreateSelectPriceVm` 声明 `createSucList`、`createFailList` 和计数字段（R2-JD-005，B）。独立详情路径 `GoodsInfoVm.requestGoodsInfo` 检查 `sku` 非空，再构造按 SKU 查询请求；`handleGoodsInfo` 将 `GoodsInfoData.result` 保存为 `GoodsInfo` 并发送页面事件。批次提交是否逐项报告结果、保存后是否自动调用该详情链路仍待核验。R2-JD-005（A）。
 - **商家、图片与销售模型。** 自建分支和结果页分别能看到门店上下文和 SKU ID，但菜单、商家账号、正式类目关系仍待确认。自建原生 VM 持有图片大小有关的可观察字段、单项及多项列表、称重设置相关状态和 `upc`。这些客户端字段不足以确定图片上传或主附图的保存形态，也未建立餐饮套餐、配菜及加料的链路。R2-JD-006
 
 UPC、门店及 SKU 分类路由共同支持零售式建品语境。样本中餐饮门店是否能使用同一入口、是否有专门的餐饮菜单处理路径仍待验证。R3 可核对获许可门店的商家类型、实际导入渠道和模板。批量提交、图片上传与结果回读的客户端连接继续保留为当前证据缺口。

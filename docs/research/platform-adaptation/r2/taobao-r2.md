@@ -48,6 +48,6 @@ flowchart LR
 
 ## 提交结果与已定位的断点
 
-- R2-TB-008（A）确认两条调用的页面发起点为 `ShopEditFoodFromPhotoActivity.confirmAndSaveOperate`（`classes7.dex`，代码项 `0x3a1284`）。在 V1 结果回调 `$4.onSuccess(CreateFoodListResponse)`，客户端读取 `failItems` 与 `failMsg`，模型另声明 `successCount:int`。V2 结果回调 `$3.onSuccess(CreateFoodListV2ByMenuPhotoRes)` 读取 `failList`。已定位失败清单处理，商品和规格 ID 返回、保存后自动回读及服务端事务语义仍待验证。
+- R2-TB-008（A）确认两条调用的页面发起点为 `ShopEditFoodFromPhotoActivity.confirmAndSaveOperate`（`classes7.dex`，代码项 `0x3a1284`）。在 V1 结果回调 `$4.onSuccess(CreateFoodListResponse)`，客户端读取 `failItems` 与 `failMsg`。V1 响应模型另声明 `successCount:int`，该字段声明为 R2-TB-008（B）。V2 结果回调 `$3.onSuccess(CreateFoodListV2ByMenuPhotoRes)` 读取 `failList`。已定位失败清单处理，商品和规格 ID 返回、保存后自动回读及服务端事务语义仍待验证。
 - R2-TB-009（A）确认 `PhotoCreateActivity$3.onCreatePhotoResult(Photo)` 的默认成功分支关闭照片录入页（`classes8.dex`，代码项 `0x2a8aa0`）。照片对象回调仍缺直达 `ShopEditFoodFromPhotoActivity` 或 `FoodApi.createFoodList` 的调用证据。本轮核对到的菜单图片提交路径使用商品候选列表，V2 路径另带 `resourceId`。
 - R2-TB-010（A）从两个直接 DEX 引用确认 `FoodAttributePresenter.batchUpdateFood` 与 `FoodSpecificationPresenter.batchUpdateFood` 均转到 `FoodApi.batchUpdateFood`。另在 `NaposFoodImpl.batchUpdateFoodsCategory` 核对到对 `GoodsModule` 的调用，包含数值范围参数、商品 ID 列表和目标分类参数形态。当前不能证明分类追加、多个分类并存或重分类后自动列表刷新。

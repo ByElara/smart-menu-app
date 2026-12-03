@@ -65,6 +65,14 @@
   ],
   "supplementaryLocal": [
     {
+      "file": "r2-mt-dex/classes3.txt",
+      "sha256": "e74ed1db313f854e85b85c59cd0160f4dc5a5686ee5e701d6212a5f3d3ff27cb"
+    },
+    {
+      "file": "r2-mt-dex/classes5.txt",
+      "sha256": "c822f52f7e935dea23d35bcb5c5f1bc1296f2d5aa141dd0e3922701fc41eef81"
+    },
+    {
       "file": "r2-tb-classes7.txt",
       "sha256": "95d7d818ca588561d805d52f1de8bd54b02b8913e99da13da1d0dbbc03340b56"
     },
@@ -95,7 +103,10 @@
       ],
       "observation": "菜单图选择弹层的相册和相机监听器分别以 10006、10007 启动，识别页接收单图路径，上传时带分类 ID，成功回调传出识别 data、分类名和 ID。",
       "limits": "确认样本中相册和相机两条静态分支。运行开通、URI 内容提供方、多页支持、返回模型和正式保存待核验。",
-      "apkSha256": "809c0c48c5ea78bb3b92e786c7f75936da2754d29e484071154ec3b04b503627"
+      "apkSha256": "809c0c48c5ea78bb3b92e786c7f75936da2754d29e484071154ec3b04b503627",
+      "dexSource": "r2-mt-dex/classes5.txt",
+      "dexDirect": "FoodUtil 的两个监听器分别以 10006、10007 启动相册和相机；ScanMenuActivity 接收单图路径并传入分类 ID。",
+      "reaScope": "REA 方法记录用于定位弹层、回调与上传入口；两个请求码与启动器的对应关系以 DEX 指令为准。"
     },
     {
       "id": "R2-MT-002",
@@ -127,7 +138,15 @@
       ],
       "observation": "名称和价格从表单写入 SPU，首 SKU 同步写入价格及规格、包材和库存字段。SPU 以 JSON 字符串提交，回调将本地 SPU 传回视图。",
       "limits": "默认值限于该新增路径。金额业务单位、多规格组合、服务端返回商品 ID 和列表回读待核验。",
-      "apkSha256": "809c0c48c5ea78bb3b92e786c7f75936da2754d29e484071154ec3b04b503627"
+      "apkSha256": "809c0c48c5ea78bb3b92e786c7f75936da2754d29e484071154ec3b04b503627",
+      "dexSource": "r2-mt-dex/classes5.txt",
+      "dexDirect": "DEX 显示同一表单价格写入 SPU 和首个 SKU，SPU 经 Gson 序列化后传入 addFoodItem；回调 +0x006d 将本地 SPU 交给 AddFoodItemView$a.b。",
+      "reaScope": "REA 调用引用用于定位 addFoodItem 调用者；接口类检查记录提供泛型签名，表单赋值与回调指令由 DEX 直接支持。",
+      "declarationEvidence": {
+        "grade": "B",
+        "location": "classes5.dex com.sankuai.wme.wmproduct.exfood.fooditem.AddFoodItemApi.addFoodItem(String,String,String,String,String,String), method@0x15f4; REA interface class signature",
+        "observation": "声明返回 Observable<BaseResponse<BoxFeeConfig>>。"
+      }
     },
     {
       "id": "R2-MT-004",
@@ -145,11 +164,14 @@
       ],
       "observation": "两处桥接以 PicUrls 大图 URL 形成单元素的 pics JSON 字符串，并以 picType 和 spuId 关联已有商品，调用 ProductUpdateSpuPicsService.updateSpuPics。响应回调读取泛型 data。",
       "limits": "这里只确认图片引用关联。正式图片二进制上传参数、主附图角色和排序、多张同批及服务端数量规则待核验。",
-      "apkSha256": "809c0c48c5ea78bb3b92e786c7f75936da2754d29e484071154ec3b04b503627"
+      "apkSha256": "809c0c48c5ea78bb3b92e786c7f75936da2754d29e484071154ec3b04b503627",
+      "dexSource": "r2-mt-dex/classes3.txt",
+      "dexDirect": "DEX 显示两处桥接读取大图 URL，构造单元素 pics JSON 数组，并以 picType、spuId 调用图片更新接口。",
+      "reaScope": "REA 类与引用记录用于定位桥接类、图片接口和响应类；数组构造与实际参数由 DEX 指令支持。"
     },
     {
       "id": "R2-MT-005",
-      "grade": "B",
+      "grade": "A",
       "sampleSha256": "809c0c48c5ea78bb3b92e786c7f75936da2754d29e484071154ec3b04b503627",
       "reaEvidenceIds": [
         "ev_57433d0958f26db3d6e2f6743b6c517866783480266fe204df0952175c3c7878",
@@ -158,12 +180,19 @@
       ],
       "locations": [
         "classes5.dex ScanMenuActivity.onCreate and uploadAndEncode",
-        "classes5.dex com.sankuai.wme.wmproduct.exfood.data.SaveCategoryRequestBuilder.request(String)",
-        "classes5.dex com.sankuai.wme.wmproduct.exfood.fooditem.b.a() @0x1228e0 +0x003f..0x004f"
+        "classes5.dex b.a() @0x1228e0 +0x003f"
       ],
-      "observation": "菜单图入口从 Intent 读取分类 ID 和名称，识别请求及结果路由传分类；另一个商品新增路径使用数值 category_id 并显式写 0。存在独立 SaveCategoryRequestBuilder 请求声明。",
+      "observation": "菜单图入口从 Intent 读取分类 ID 和名称，识别请求及结果路由传分类；独立商品新增路径显式写 category_id=0。",
       "limits": "tagId 与 category_id 之间的映射、服务端归类约束及多分类待验证。",
-      "apkSha256": "809c0c48c5ea78bb3b92e786c7f75936da2754d29e484071154ec3b04b503627"
+      "apkSha256": "809c0c48c5ea78bb3b92e786c7f75936da2754d29e484071154ec3b04b503627",
+      "dexSource": "r2-mt-dex/classes5.txt",
+      "declarationEvidence": {
+        "grade": "B",
+        "location": "classes5.dex com.sankuai.wme.wmproduct.exfood.data.SaveCategoryRequestBuilder.request(String); WmProductSpuVo.category_id:J (field@0xf975)",
+        "observation": "可见独立分类请求声明和 long 类型的 category_id；新增接口响应泛型声明见 R2-MT-003 的 B 级证据。"
+      },
+      "dexDirect": "DEX 指令直接支持识别路径读取和转交分类上下文，以及新增路径显式写入 0。",
+      "reaScope": "REA 方法与调用引用用于定位分类路径和新增调用者。"
     },
     {
       "id": "R2-TB-001",
@@ -284,13 +313,17 @@
       "locations": [
         "classes7.dex ShopEditFoodFromPhotoActivity.confirmAndSaveOperate at 0x3a1284",
         "classes7.dex ShopEditFoodFromPhotoActivity$3.onSuccess at 0x3a0950",
-        "classes7.dex ShopEditFoodFromPhotoActivity$4.onSuccess at 0x3a0bf0",
-        "classes7.dex me.ele.napos.model.food.CreateFoodListResponse"
+        "classes7.dex ShopEditFoodFromPhotoActivity$4.onSuccess at 0x3a0bf0"
       ],
       "reaEvidenceIds": [],
       "r1ReaEvidenceIds": [],
-      "observation": "Two callback paths read failList or failItems/failMsg. V1 response model declares successCount.",
-      "limits": "Complete server write semantics, formal product and SKU ID acknowledgement, and automatic readback unverified."
+      "observation": "Two callback paths read failList or failItems/failMsg.",
+      "limits": "Complete server write semantics, formal product and SKU ID acknowledgement, and automatic readback unverified.",
+      "declarationEvidence": {
+        "grade": "B",
+        "location": "classes7.dex me.ele.napos.model.food.CreateFoodListResponse",
+        "observation": "The V1 response model declares successCount:int."
+      }
     },
     {
       "id": "R2-TB-009",
@@ -383,14 +416,18 @@
       "apkSha256": "1b92ba70568d501eeaaf4a029f231da4c66fd21b9a6273cbd3eb9beddf2d33ff",
       "locations": [
         "classes3.dex code_item 0x78f824 GoodsInfoVm.requestGoodsInfo",
-        "classes3.dex code_item 0x78f730 GoodsInfoVm.handleGoodsInfo",
-        "classes3.dex GoodsCreateSelectPriceVm"
+        "classes3.dex code_item 0x78f730 GoodsInfoVm.handleGoodsInfo"
       ],
       "reaEvidenceIds": [
         "ev_0d43f0b2005317b775786a52ef88abec35a518addfea92791df60ab5a561e853"
       ],
-      "observation": "Android SDK dexdump 证实原生详情路径按非空 sku 构造查询，请求返回对象经 handleGoodsInfo 保存并发事件；直接 DEX 模型另见原生创建 VM 的成功失败列表和计数声明",
-      "limits": "保存成功后的自动回读和逐项批次结果未连通；REA ID 只锚定类枚举"
+      "observation": "Android SDK dexdump 证实原生详情路径按非空 sku 构造查询，请求返回对象经 handleGoodsInfo 保存并发事件",
+      "limits": "保存成功后的自动回读和逐项批次结果未连通；REA ID 只锚定类枚举",
+      "declarationEvidence": {
+        "grade": "B",
+        "location": "classes3.dex GoodsCreateSelectPriceVm",
+        "observation": "创建 VM 声明 createSucList、createFailList 和计数字段。"
+      }
     },
     {
       "id": "R2-JD-006",
