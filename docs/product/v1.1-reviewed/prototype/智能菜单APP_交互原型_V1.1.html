@@ -1,0 +1,1045 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>智能菜单 · V1.1 交互原型</title><style>
+:root{--ink:#152b25;--muted:#65746e;--line:#e1e8e4;--bg:#f3f6f4;--green:#176b50;--soft:#e8f3ed;--amber:#9b580b;--red:#ad3730}*{box-sizing:border-box}body{margin:0;background:#e5ebe7;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",Arial,sans-serif;color:var(--ink);font-size:14px}button,input,select,textarea{font:inherit}button{cursor:pointer;border:0;transition:background .12s}button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid #288a69;outline-offset:2px}button:disabled{opacity:.48;cursor:not-allowed}button{background:none;color:inherit}h1,h2,h3,p{margin:0}h1{font-size:27px;line-height:1.3;letter-spacing:-.6px}h2{font-size:19px;line-height:1.35}h3{font-size:15px}p{line-height:1.65}small,.muted{color:var(--muted);font-size:12px}.shell{max-width:1160px;margin:auto;min-height:100dvh;display:grid;grid-template-columns:300px minmax(340px,440px) 260px;gap:30px;align-items:start;justify-content:center;padding:24px}.aside{padding:26px 0;position:sticky;top:24px}.eyebrow{font-size:11px;letter-spacing:1.5px;color:var(--green);font-weight:700}.aside h1{margin:13px 0 10px;font-size:31px}.aside p{font-size:13px;color:#52655b}.journey{margin-top:25px;display:grid;gap:6px}.step{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:8px;font-size:13px;color:#53635b}.step b{font-size:11px;width:23px;height:23px;display:grid;place-items:center;border:1px solid #c7d4cd;border-radius:50%;flex:none}.step.active{background:#d2e6da;color:#14573f;font-weight:700}.step.active b{background:var(--green);color:white;border:0}.step.done b{background:#d8eadf;border:0;color:var(--green)}.aside .note{margin-top:22px;border-top:1px solid #cdd8d1;padding-top:15px;font-size:12px}.device{height:min(900px,calc(100dvh - 48px));min-height:570px;background:#fff;border-radius:27px;border:1px solid #c8d5cd;box-shadow:0 12px 42px #183c2920;overflow:hidden;display:flex;flex-direction:column;position:relative}.status{padding:10px 19px 3px;display:flex;justify-content:space-between;font-size:10px;font-weight:700;color:#42554a;flex:none}.demo{background:#f0f4f1;text-align:center;font-size:10px;color:#576c60;padding:5px;border-top:1px solid #e6ece8;flex:none}.head{height:56px;display:flex;align-items:center;gap:10px;padding:0 15px;border-bottom:1px solid var(--line);flex:none}.head h2{flex:1;font-size:18px}.back{height:36px;width:36px;display:grid;place-items:center;border-radius:8px}.head .back svg{width:21px}.head .action{font-size:12px;color:var(--green);font-weight:700}.body{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;background:var(--bg);padding:16px 15px 24px;scrollbar-width:thin}.body.white{background:#fff}.foot{flex:none;background:#fff;border-top:1px solid var(--line);padding:10px 15px 14px;display:flex;gap:9px}.foot>*{flex:1}.nav{display:grid;grid-template-columns:repeat(4,1fr);padding:7px 0 11px;background:#fff;border-top:1px solid var(--line);flex:none}.nav button{display:grid;justify-items:center;gap:4px;font-size:11px;color:#687970;padding:3px 0}.nav button svg{width:21px;height:21px}.nav button.active{color:var(--green);font-weight:700}.btn svg{width:26px;height:26px;vertical-align:middle;margin-bottom:4px}.btn{border:1px solid #d5e1da;background:white;border-radius:10px;min-height:43px;padding:10px 12px;font-weight:650;text-align:center;line-height:1.35}.primary{background:var(--green);color:#fff;border-color:var(--green)}.secondary{background:var(--soft);border-color:var(--soft);color:var(--green)}.danger{color:var(--red)}.textbtn{padding:7px 4px;color:var(--green);font-size:12px;font-weight:650}.smallbtn{min-height:33px;font-size:12px;padding:7px 10px}.full{width:100%}.card{background:white;border:1px solid var(--line);border-radius:13px;padding:14px;margin-bottom:11px}.section{display:flex;justify-content:space-between;align-items:center;margin:17px 0 9px}.section:first-child{margin-top:0}.section h3{font-size:15px}.row{display:flex;align-items:center;gap:10px}.between{justify-content:space-between}.grow{flex:1;min-width:0}.stack{display:grid;gap:9px}.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}.hero{padding:20px 17px;background:#174f3e;color:#fff;border-radius:16px;position:relative;overflow:hidden;margin-bottom:12px}.hero p{font-size:12px;color:#c7e3d3;margin:8px 0 20px}.hero .btn{background:#fff;color:#174f3e;border:0}.hero .secondary{background:#2b6b55;color:white}.hero svg{width:54px;height:54px;position:absolute;right:15px;top:17px;opacity:.35}.hero h2{font-size:25px;max-width:230px}.tag{display:inline-flex;align-items:center;gap:3px;max-width:100%;padding:3px 7px;border-radius:5px;background:#edf1ee;color:#637068;font-size:11px;line-height:1.45;white-space:nowrap}.tag.ok{background:#e6f3ea;color:#206747}.tag.warn{background:#fff2db;color:var(--amber)}.tag.bad{background:#fcece9;color:var(--red)}.banner{background:#edf5ef;border:1px solid #d6e7da;color:#315c45;border-radius:9px;padding:11px 12px;margin-bottom:12px;font-size:12px;line-height:1.6}.banner.warn{background:#fff7e9;border-color:#f0dfbd;color:#885314}.banner.bad{background:#fff0ed;border-color:#f0d6ce;color:#9a3630}.field{display:grid;gap:6px;margin:12px 0}.field label,.field>span{font-size:12px;font-weight:650;color:#46594d}input:not([type=checkbox]):not([type=radio]):not([type=file]),select,textarea{width:100%;min-height:41px;padding:9px 10px;border:1px solid #d7e1da;border-radius:8px;background:#fff;color:var(--ink);min-width:0}input[type=checkbox]{accent-color:var(--green);width:17px;height:17px;margin:0;flex:none}textarea{min-height:75px;resize:vertical}.divider{height:1px;background:var(--line);margin:12px 0}.number{font-size:27px;font-weight:750;font-variant-numeric:tabular-nums;letter-spacing:-1px}.price{font-weight:700;font-variant-numeric:tabular-nums}.iconbox{width:43px;height:43px;border-radius:11px;display:grid;place-items:center;background:var(--soft);color:var(--green);flex:none}.iconbox svg{width:22px;height:22px}.platformmark{width:46px;height:46px;border-radius:12px;display:grid;place-items:center;font-weight:800;font-size:16px;flex:none}.mt{background:#ffdc52;color:#332b12}.jd{background:#fce9e8;color:#b52d2d}.tb{background:#fff0e3;color:#b65d1d}.linkrow{width:100%;text-align:left;padding:0}.arrow{font-size:21px;color:#809084;line-height:1}.paper{position:relative;background:#fffdf4;border:1px solid #e0d8bd;min-height:134px;border-radius:7px;padding:10px 9px;color:#523a25;box-shadow:0 2px 4px #483c1411;overflow:hidden}.paper h3{text-align:center;font-family:serif;letter-spacing:2px;font-size:14px;border-bottom:1px solid #a99571;padding-bottom:5px;margin-bottom:5px}.paper .paperline{display:flex;justify-content:space-between;gap:4px;font-size:10px;line-height:1.9}.paper small{font-size:9px;color:#806a49}.paper img{width:100%;max-height:200px;object-fit:contain}.paper .highlight{background:#f6e0a7;border:1px solid #b48e34;border-radius:3px}.thumb{min-width:0;flex:1}.photoactions{display:flex;gap:5px;margin-top:5px}.photoactions button{flex:1;padding:7px 1px;background:#edf2ee;border-radius:6px;font-size:11px}.chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;margin:9px 0}.chip{background:white;border:1px solid var(--line);border-radius:20px;font-size:12px;padding:7px 12px;white-space:nowrap}.chip.active{background:var(--soft);color:var(--green);border-color:#b4d3bf;font-weight:700}.dish{padding:12px}.dish .name{font-size:15px;font-weight:700;overflow-wrap:anywhere}.dish .detail{font-size:12px;color:var(--muted);margin-top:5px;line-height:1.55}.dish .row+.row{margin-top:8px}.dish .issue{color:var(--amber);font-size:12px;margin-top:8px}.dish .issue.bad{color:var(--red)}.sku{border:1px solid var(--line);border-radius:9px;padding:10px;margin:8px 0;background:#fafcfb}.sku .field{margin:6px 0}.empty{text-align:center;padding:19px 10px;color:var(--muted)}.empty .iconbox{margin:0 auto 13px;width:54px;height:54px}.empty h3{color:var(--ink);margin-bottom:6px}.bigicon{width:72px;height:72px;border-radius:22px;background:var(--soft);color:var(--green);display:grid;place-items:center;margin:20px auto 14px}.bigicon svg{width:36px;height:36px}.center{text-align:center}.progresslist{display:grid;gap:15px;padding:15px 4px}.progresslist .dot{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-size:12px;background:var(--soft);color:var(--green);font-weight:700;flex:none}.spinner{width:20px;height:20px;border:2px solid #c4d9cd;border-top-color:var(--green);border-radius:50%;animation:spin .8s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}.cover{position:absolute;inset:0;background:#122c2366;z-index:20;display:flex;align-items:flex-end}.sheet{max-height:85%;overflow:auto;background:white;border-radius:20px 20px 0 0;width:100%;padding:19px 17px 22px}.sheet h2{margin-bottom:12px}.sheet p{font-size:13px;color:var(--muted);margin:7px 0 13px}.sheet .btn{margin-top:7px}.toast{position:absolute;bottom:88px;left:50%;transform:translateX(-50%);max-width:90%;background:#183c31;color:#fff;border-radius:9px;padding:11px 14px;font-size:12px;z-index:30;box-shadow:0 4px 16px #0002;text-align:center;pointer-events:none}.aside.right .card{background:#f1f5f2;border-color:#cddbd1}.aside.right h3{font-size:13px;margin-bottom:9px}.aside.right .testitem{font-size:12px;line-height:1.5;padding:8px 0;border-bottom:1px solid #dce5de}.aside.right .testitem:last-child{border:0}.aside.right .btn{font-size:12px;width:100%;margin-top:10px}.aside.right .label{color:#597064;font-size:10px;letter-spacing:1px;margin-bottom:10px}.login{padding-top:24px}.login .bigicon{margin-left:0}.login h1{margin-bottom:8px}.login .field{margin-top:24px}.login .banner{margin-top:18px}.hidden{display:none!important}.nowrap{white-space:nowrap}.log{font-size:12px;padding:10px 0;border-bottom:1px solid var(--line)}.mini{font-size:11px}.photo-file{display:none}.sourcebox{margin:12px 0}.numgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;text-align:center}.numgrid div{border-right:1px solid var(--line)}.numgrid div:last-child{border:0}.numgrid b{font-size:25px;display:block}.sortrow{display:flex;gap:6px;align-items:center}.kbd{font-size:11px;color:#5f7467;padding:2px 5px;border-radius:3px;background:#e4ede6}.logo{font-size:16px;font-weight:800;letter-spacing:-.2px}.logo i{display:inline-block;width:10px;height:10px;border-radius:3px;background:#6ab78b;margin-right:6px}.body .footerhint{font-size:11px;text-align:center;color:var(--muted);margin-top:10px}.warntext{color:var(--amber)}
+@media(max-width:920px){.shell{grid-template-columns:220px minmax(340px,440px);gap:22px}.aside.right{display:none}}@media(max-width:640px){body{background:#fff}.shell{display:block;padding:0}.aside{display:none}.device{height:100dvh;min-height:0;border:0;border-radius:0;box-shadow:none;max-width:none}.status{padding-top:9px}.body{padding-bottom:20px}}@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+:root{--green:#12654c;--bg:#eef3f0;--ink:#172520;--muted:#596c64;--line:#e0e8e3}
+.device{background:var(--bg)}.status,.head{background:var(--bg)}.head{border:0;height:52px}.head h2{font-size:20px}.head.root h2{font-size:25px}
+.body{padding-top:8px}.foot{background:var(--bg);border-color:#dbe6df}.nav{background:#fff}.demo{border-top:0;background:#e5eee8}
+.card{border-color:transparent;border-radius:12px;box-shadow:0 1px 1px #174f3e09}.hero{background:#12654c;border-radius:12px;padding:17px 14px}
+.hero h2{font-size:20px;max-width:none}.hero p{margin:4px 0 12px;color:#e3f2e9}.hero .secondary{border:1px solid #76ac98;background:#12654c}
+.hero .btn{min-height:38px;padding:7px}.menu-tile{padding:12px 13px}.menu-tile p{font-size:12px;color:var(--muted);margin-top:3px}
+.inline{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.metric-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:8px 0 12px}
+.metric{background:white;border-radius:11px;text-align:center;padding:10px 3px;min-width:0}.metric b{font-size:24px;line-height:1.2;color:var(--green);display:block;margin-bottom:4px}.metric span{font-size:12px}
+button.metric{width:100%;border:1px solid transparent}.metric.active{border-color:#83b29f;background:#e2efe7}
+.searchbar{margin:8px 0 11px}.searchbar input{background:white;border:0!important}.splitmenu{display:grid;grid-template-columns:80px minmax(0,1fr);gap:8px;align-items:start}
+.cat-rail{display:grid;background:#e1ebe5;border-radius:9px;overflow:auto;max-height:min(52vh,470px)}.cat-rail button{text-align:left;min-height:42px;padding:5px 8px;font-size:12px;overflow-wrap:anywhere}
+.cat-rail button.active{background:#fff;color:var(--green);font-weight:700}.product-list{min-width:0;max-height:min(55vh,510px);overflow:auto}.product-list>small{display:block;margin:0 0 6px}
+.product-row{display:flex;align-items:center;gap:8px;background:white;border-radius:10px;padding:9px;margin-bottom:6px;min-width:0}
+.product-row .linkrow{min-width:0}.product-row h3{overflow-wrap:anywhere;font-size:14px}.product-row .price{display:block;color:var(--green);font-size:12px;margin-top:2px}
+.product-row .tag{white-space:normal}.dish-thumb{width:40px;height:40px;object-fit:cover;flex:none;border-radius:8px;background:#e6eee9;color:#6b8f80;display:grid;place-items:center}.dish-thumb svg{width:20px;height:20px}
+.mapped-menu{background:#12654c;color:#fff;border-radius:12px;padding:14px;margin-bottom:10px}.mapped-menu small{color:#d5ede2}.mapped-menu h3{margin-top:5px;font-size:20px}
+.mapped-menu.subtle{background:#e3eee8;color:var(--ink)}.mapped-menu.subtle small{color:var(--muted)}.mapped-menu.subtle h3{font-size:15px}
+.stagebar{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;align-items:center;margin:13px 0;color:var(--muted);font-size:12px}
+.stagebar div{display:flex;gap:4px;align-items:center;white-space:nowrap}.stagebar b{border-radius:99px;background:#dce6e0;min-width:19px;min-height:19px;display:grid;place-items:center;font-size:11px}
+.stagebar .active{color:var(--green);font-weight:700}.stagebar .active b,.stagebar .done b{background:var(--green);color:white}
+.platformmark.jd{background:#d6202d;color:white}.platformmark.tb{background:#ed5806;color:white}.platformmark.mt{background:#ffd249;color:#211c12}
+.progress-track{height:9px;border-radius:10px;background:#dce8e1;margin:9px 0;overflow:hidden}.progress-track span{display:block;height:100%;background:var(--green)}
+.media-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.photo-card img{height:94px;width:100%;object-fit:cover;border-radius:9px}.photo-card .textbtn{font-size:11px}
+.info-row{padding:10px;border-radius:10px;background:#fff;margin:7px 0}.wrap{overflow-wrap:anywhere}.compact .field{margin:7px 0}.muted-block{display:block;padding:5px 2px 10px}
+.aside .note{line-height:1.55}.sheet .inline .btn{margin-top:0}
+@media(max-width:370px){.splitmenu{grid-template-columns:68px minmax(0,1fr)}.product-row{gap:5px}.stagebar{font-size:11px}.product-row .dish-thumb{width:32px;height:32px}}
+
+
+</style></head><body><div class="shell">
+<aside class="aside"><div class="eyebrow">V1.1 交互原型 · 本地审阅</div><h1>智能菜单</h1><p>采集菜单、校对菜品、生成三平台参考文件。</p><div class="journey" id="journey"></div><p class="note">延续 V1.0 的选图和表单交互，按 V1.1 确认记录更新页面。示例识别与文件均为本地演示。</p></aside>
+<main class="device" id="device"><div class="status"><span>智能菜单</span><span>V1.1 · 原型</span></div><div class="demo">演示数据 · 本地原型</div><header class="head" id="head"></header><section class="body" id="body"></section><div class="foot" id="foot"></div><nav class="nav" id="nav"></nav><div id="overlay"></div><div id="toast" class="toast hidden" role="status"></div></main>
+<aside class="aside right"><div class="label">原型走查</div><div class="card"><p>从首页点「使用示例菜单」，体验导入后识别、校对、保存与补图。也可用预置菜单直接试走平台适配。</p><p class="note">演示文件可下载。选图只在浏览器内预览，原型不调用 OCR、千问或外卖平台服务。</p></div><div class="card"><p id="testStatus"></p><button class="btn" onclick="resetDemo()">重置演示数据</button></div></aside></div>
+<input class="photo-file" id="fileInput" type="file" accept="image/*" multiple>
+<input class="photo-file" id="cameraInput" type="file" accept="image/*" capture="environment">
+<input class="photo-file" id="dishFiles" type="file" accept="image/*" multiple>
+<input class="photo-file" id="dishCamera" type="file" accept="image/*" capture="environment">
+<script>
+'use strict';
+const $=id=>document.getElementById(id), H=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])), clone=x=>JSON.parse(JSON.stringify(x)), uid=()=>Math.random().toString(36).slice(2,10), money=x=>x===''||x==null?'待补充':'¥'+Number(x).toFixed(2), validPrice=x=>x!==''&&x!=null&&Number.isFinite(Number(x))&&Number(x)>=0&&Number(x)<=999999.99&&/^\d+(\.\d{1,2})?$/.test(String(x)), fmt=x=>new Date(x).toLocaleString('zh-CN',{month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'});
+const icons={back:'<path d="m15 18-6-6 6-6"/>',camera:'<rect x="3" y="6" width="18" height="15" rx="3"/><path d="m7 6 2-3h6l2 3"/><circle cx="12" cy="13" r="4"/>',menu:'<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/>',plug:'<path d="M9 3v5m6-5v5M7 8h10v3a5 5 0 0 1-5 5v5M7 8H5m12 0h2"/>',user:'<circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/>',image:'<rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8" cy="8" r="2"/><path d="m21 16-5-5-5 5-3-3-5 5"/>',scan:'<path d="M3 8V3h5m8 0h5v5m0 8v5h-5m-8 0H3v-5M3 12h18M8 7h8M8 17h8"/>',check:'<path d="m5 12 4 4L19 6"/>',store:'<path d="M3 9l2-6h14l2 6M3 9v3a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0V9M5 15v6h14v-6M10 21v-5h4v5"/>',clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',warn:'<path d="M12 3 2 21h20L12 3Z M12 9v5m0 3v1"/>',upload:'<path d="M12 16V3m-5 5 5-5 5 5M4 16v5h16v-5"/>',history:'<path d="M3 12a9 9 0 1 0 3-7M3 3v5h5m4-2v6l4 2"/>'};const ic=n=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[n]||icons.menu}</svg>`;
+function toast(t){clearTimeout(toastTimer);$('toast').textContent=t;$('toast').classList.remove('hidden');toastTimer=setTimeout(()=>$('toast').classList.add('hidden'),2600)}
+function closeModal(){$('overlay').innerHTML='';modalOpen=false}function modal(title,content){modalOpen=true;$('overlay').innerHTML=`<div class="cover" onclick="if(event.target===this)closeModal()"><div class="sheet" role="dialog" aria-modal="true"><div class="row between"><h2>${title}</h2><button class="textbtn" onclick="closeModal()">关闭</button></div>${content}</div></div>`}
+function btn(t,fn,c=''){return `<button class="btn ${c}" onclick="${H(fn)}">${t}</button>`}function field(t,x){return `<div class="field"><label>${t}</label>${x.replace(/<(input|select|textarea)\b/,`<$1 aria-label="${H(t)}"`)}</div>`}function tag(t,c=''){return `<span class="tag ${c}">${H(t)}</span>`}function section(t,a=''){return `<div class="section"><h3>${t}</h3>${a}</div>`}function banner(t,c=''){return `<div class="banner ${c}">${t}</div>`}function card(x,c=''){return `<div class="card ${c}">${x}</div>`}function empty(t,p,action=''){return `<div class="empty"><div class="iconbox">${ic('menu')}</div><h3>${t}</h3><p>${p}</p>${action?'<div style="margin-top:14px">'+action+'</div>':''}</div>`}function input(v,call,placeholder='',type='text'){return `<input type="${type}" value="${H(v)}" placeholder="${H(placeholder)}" oninput="${H(call)}">`}function select(v,opts,call){return `<select onchange="${H(call)}">${opts.map(o=>{let [value,label]=Array.isArray(o)?o:[o,o];return `<option value="${H(value)}" ${String(value)===String(v)?'selected':''}>${H(label)}</option>`}).join('')}</select>`}function check(v,call,t){return `<label class="row" style="font-size:13px"><input type="checkbox" ${v?'checked':''} onchange="${H(call)}"><span>${t}</span></label>`}function setFoot(...args){$('foot').innerHTML=args.join('');$('foot').classList.toggle('hidden',!args.length)}
+function samplePhoto(type){return {id:uid(),kind:'sample',type,name:type==='normal'?'家常菜价目表':'麻辣烫与套餐价目表'}}const paperRows={normal:[['宫保鸡丁','28元'],['鱼香肉丝','26元'],['牛肉面 小碗/大碗','18 / 22元'],['凉拌黄瓜','字迹模糊'],['米饭','3元']],special:[['香辣鸡翅','29元/份'],['葱油拌面','16元/份'],['双人套餐','58元'],['加蛋','2元'],['辣度','微辣 / 中辣']]};function paper(p,highlight=''){if(!p)return '<div class="paper">原图不可用（刷新后本地图片需重新选择）</div>';if(p.kind==='file')return `<div class="paper"><img alt="所选菜单图片" src="${H(p.url)}"></div>`;return `<div class="paper"><h3>${p.type==='normal'?'家常小馆':'麻辣烫 · 套餐'}</h3>${paperRows[p.type].map(([n,v])=>`<div class="paperline ${highlight&&n.includes(highlight)?'highlight':''}"><span>${H(n)}</span><b>${H(v)}</b></div>`).join('')}<small>示例价目表 · 非真实照片</small></div>`}
+const retainedPhotos=()=>{setFoot(btn('添加图片','$("fileInput").click()'),`<button class="btn primary" ${!photos.length?'disabled':''} onclick="go('quality')">检查并识别 (${photos.length})</button>`);return `${banner('检查每页是否完整。使用上下按钮调整识别顺序。')}${section('已选择 '+photos.length+' 张')}${photos.map((p,i)=>card(`<div class="row between" style="margin-bottom:8px"><h3>第 ${i+1} 页</h3><button class="textbtn danger" onclick="removePhoto(${i})">删除</button></div>${paper(p)}<div class="row between" style="margin-top:8px"><small>${H(p.name)}</small><div class="sortrow"><button class="btn smallbtn" ${i===0?'disabled':''} onclick="movePhoto(${i},-1)">上移</button><button class="btn smallbtn" ${i===photos.length-1?'disabled':''} onclick="movePhoto(${i},1)">下移</button></div></div>`)).join('')||empty('还未添加图片','请从相册选择或拍照。',btn('返回导入','go("import")','primary'))}`};
+function addFiles(files){for(const f of files){if(!f.type.startsWith('image/')){toast('仅支持图片文件');continue}photos.push({id:uid(),kind:'file',name:f.name,url:URL.createObjectURL(f)})}if(photos.length)go('photos');else toast('未选择有效图片')}$('fileInput').onchange=e=>{addFiles(e.target.files);e.target.value=''};$('cameraInput').onchange=e=>{addFiles(e.target.files);e.target.value=''};function movePhoto(i,offset){let j=i+offset;if(j>=0&&j<photos.length){[photos[i],photos[j]]=[photos[j],photos[i]];render()}}function removePhoto(i){photos.splice(i,1);render()}
+icons.homeTab='<path d="m3 11 9-8 9 8v9H3z"/><path d="M9 20v-6h6v6"/>';
+icons.layersTab='<path d="m3 8 9-5 9 5-9 5z"/><path d="m3 12 9 5 9-5M3 16l9 5 9-5"/>';
+
+const STORAGE_KEY = 'smart_menu_proto_v1_1_review_20261204';
+const defaults = ['热菜','凉菜','主食','饮品','套餐'];
+const platformLabels = {mt:'美团外卖',tb:'淘宝闪购',jd:'京东秒送'};
+const platformMarks = {mt:'美团',tb:'淘',jd:'京东'};
+const mains = ['home','central','platforms','me'];
+const titles = {home:'智能菜单',central:'中央菜单',platforms:'平台适配',me:'我的',menus:'我的菜单',logs:'识别记录',account:'账号资料',settings:'设置',help:'帮助反馈',privacy:'隐私安全',about:'关于我们',import:'导入菜单',photos:'确认菜单图片',quality:'图片质量检查',processing:'菜单识别',recognitionError:'识别未完成',review:'识别结果校对',edit:'商品编辑',rules:'规格 / SKU',combo:'套餐组成',options:'口味与加料',categories:'分类管理',bulk:'批量管理',images:'集中补充商品图片',dishImages:'商品图片',pick:'选择商品',adapt:'调整适配规则',platformEdit:'商品适配',mapping:'分类转换',convert:'规格 / 套餐 / 加料转换',validate:'导出前检查',fix:'待处理商品详情',result:'导出结果'};
+const exportRoutes = new Set(['pick','adapt','platformEdit','mapping','convert','validate','fix','result']);
+const stages = [['首页与多菜单',['home','menus','me','logs']],['选图与识别',['import','photos','quality','processing','recognitionError']],['校对与中央菜单',['review','edit','central','rules','combo','options','categories','bulk','images','dishImages']],['平台适配与导出',['platforms',...exportRoutes]]];
+const idText = value => JSON.stringify(value);
+const call = (fn,...args) => fn+'('+args.map(idText).join(',')+')';
+const today = () => new Date().toLocaleDateString('zh-CN',{month:'long',day:'numeric'});
+const newDish = (name='', price='', cats=[], more={}) => ({id:uid(),name,price:String(price),cats,unit:'份',description:'',ingredients:'',portion:'',skus:[],combo:[],options:[],images:[],...more});
+function demoState(){
+  const hot = [
+    newDish('红烧排骨','38',['热菜']),
+    newDish('宫保鸡丁','28',['热菜']),
+    newDish('鱼香肉丝','26',['热菜']),
+    newDish('牛肉面','22',['主食'],{skus:[{id:uid(),name:'小碗',unit:'碗',price:'18'},{id:uid(),name:'大碗',unit:'碗',price:'22'}]}),
+    newDish('酸菜鱼','',['热菜']),
+    newDish('凉拌黄瓜','12',['凉菜']),
+    newDish('双人套餐','68',['套餐'])
+  ];
+  hot[6].combo = [{id:uid(),name:'套餐组成',type:'固定组',min:'2',max:'2',items:hot.slice(0,2).map(d=>({dishId:d.id,skuId:'',qty:'1',extra:'0',preset:true}))}];
+  return {current:'demo-main', menus:[{id:'demo-main',name:'万达店菜单',updated:Date.now(),categories:[...defaults],products:hot},{id:'demo-home',name:'家常菜菜单',updated:Date.now(),categories:[...defaults],products:[newDish('葱油拌面','16',['主食']),newDish('番茄炒蛋','18',['热菜'])]}], tasks:[], user:{name:'菜单管理员',phone:''}};
+}
+let S=demoState();
+try{
+  const cached=JSON.parse(localStorage.getItem(STORAGE_KEY)||'null');
+  if(cached?.menus&&cached?.tasks){
+    S=cached;
+    for(const t of S.tasks)if(t.status==='running'){t.status='failed';t.error='识别演示已中断，可重试。';}
+  }
+}catch{}
+let screen='home', history=[], modalOpen=false, toastTimer, editor=null, timer;
+let flow={menuId:'',name:''}, activeTask='', imageTarget=null, imageReturn='images', E=null, platformEdit=null;
+let importOrigin='home',reviewOrigin='home',imagesOrigin='central';
+let photos=[], qualityMode='ok', uploadMode='ok', recognitionMode='ok';
+let centralFilter='全部', centralQuery='', bulkSet=new Set(), reviewFilter='待确认', reviewSelected=new Set();
+let imageQuery='', imageFilter='全部', draggingCategory='';
+const menu = (id=S.current) => S.menus.find(m=>m.id===id);
+const task = () => S.tasks.find(t=>t.id===activeTask);
+const product = (id,m=menu()) => m?.products.find(d=>d.id===id);
+const photoAssets = new Map();
+let persistWarned=false;
+function persist(){
+  try {
+    localStorage.setItem(STORAGE_KEY,JSON.stringify(S));
+  } catch {
+    if(!persistWarned){persistWarned=true;toast('浏览器存储不可用，当前内容仅保留在本次会话。');}
+  }
+}
+function go(n,replace=false){
+  if(!replace&&n!==screen)history.push(screen);
+  screen=n;closeModal();render();
+}
+function navigate(n){
+  if(n===screen)return;
+  if(exportRoutes.has(screen)&&E)return leaveExport(n);
+  if(screen==='review')return leaveReview(n);
+  go(n);
+}
+function back(){
+  if(screen==='edit'){
+    if(editor?.dirty){modal('放弃修改？',btn('继续编辑','closeModal()','primary full')+btn('放弃修改','closeEditor()','danger full'));return;}
+    return closeEditor();
+  }
+  if(screen==='platformEdit')return cancelPlatformEdit();
+  if(['rules','combo','options'].includes(screen))return go('edit',true);
+  if(screen==='dishImages')return go(imageReturn,true);
+  if(screen==='pick'||screen==='result')return leaveExport('platforms');
+  if(screen==='adapt')return go('pick',true);
+  if(['mapping','convert','validate'].includes(screen))return go('adapt',true);
+  if(screen==='fix')return go('validate',true);
+  if(screen==='images')return go(imagesOrigin,true);
+  if(screen==='review')return leaveReview(reviewOrigin);
+  if(screen==='import')return go(importOrigin,true);
+  if(screen==='photos')return go('import',true);
+  if(screen==='quality')return go('photos',true);
+  if(screen==='recognitionError')return go(importOrigin,true);
+  if(screen==='processing')return go('home',true);
+  go(history.pop()||'home',true);
+}
+function closeEditor(){
+  const from=editor?.from||'central';editor=null;go(from,true);
+}
+function rerenderInput(element){
+  const id=element.id, a=element.selectionStart,b=element.selectionEnd, top=$('body').scrollTop;
+  render();const next=$(id);if(next){next.focus();if(a!==null)next.setSelectionRange(a,b);}
+  $('body').scrollTop=top;
+}
+function render(){
+  const title=(['pick','adapt'].includes(screen)&&E)?platformLabels[E.platform]+'适配':titles[screen]||'智能菜单';
+  const current=stages.findIndex(s=>s[1].includes(screen));
+  $('journey').innerHTML=stages.map(([label],i)=>`<div class="step ${i===current?'active':''}"><b>${i+1}</b>${label}</div>`).join('');
+  $('testStatus').innerHTML=`当前页面：${H(title)}<br>中央菜单：${H(menu()?.name||'未选择')}`;
+  const root=mains.includes(screen);
+  $('head').classList.toggle('root',root);
+  $('head').innerHTML=`${root?'':`<button class="back" aria-label="返回" onclick="back()">${ic('back')}</button>`}<h2>${H(title)}</h2>${screen==='me'?btn('设置','go("settings")','smallbtn'):screen==='categories'?btn('完成','go("central",true)','smallbtn'):''}`;
+  $('nav').classList.toggle('hidden',!root);
+  $('nav').innerHTML=[['home','homeTab','首页'],['central','menu','中央菜单'],['platforms','layersTab','平台适配'],['me','user','我的']].map(([id,icon,label])=>`<button class="${id===screen?'active':''}" onclick="${H(call('navigate',id))}">${ic(icon)}${label}</button>`).join('');
+  setFoot();
+  $('body').innerHTML=(pages[screen]||pages.home)();
+  $('body').scrollTop=0;
+}
+function resetDemo(){
+  if(confirm('重置原型的本地演示数据？')){
+    clearTimeout(timer);S=demoState();E=null;platformEdit=null;editor=null;imageTarget=null;
+    activeTask='';photos=[];history=[];centralFilter='全部';centralQuery='';bulkSet.clear();
+    photoAssets.clear();persist();go('home',true);
+  }
+}
+function metricGrid(items){
+  return `<div class="metric-grid">${items.map(([value,label,action,active])=>action?
+  `<button class="metric ${active?'active':''}" onclick="${H(action)}"><b>${value}</b><span>${H(label)}</span></button>`:`<div class="metric"><b>${value}</b><span>${H(label)}</span></div>`).join('')}</div>`;
+}
+function navRow(icon,title,desc,action){
+  return card(`<button class="row linkrow" onclick="${H(action)}"><span class="iconbox">${ic(icon)}</span><span class="grow"><strong>${H(title)}</strong>${desc?`<small class="muted-block">${H(desc)}</small>`:''}</span><span class="arrow">›</span></button>`);
+}
+function thumb(d){
+  return d.images?.[0]?`<img class="dish-thumb" alt="" src="${H(d.images[0].src)}">`:`<span class="dish-thumb" aria-hidden="true">${ic('image')}</span>`;
+}
+function priceOf(d){
+  return d.skus.length?d.skus.map(x=>money(x.price)).join(' / '):money(d.price);
+}
+function searchBar(id,value,placeholder,handler){
+  return `<div class="searchbar"><input type="search" id="${id}" value="${H(value)}" aria-label="${H(placeholder)}" placeholder="${H(placeholder)}" oninput="${H(handler)}"></div>`;
+}
+
+
+function setCurrent(id,page='central'){
+  if(!menu(id))return;
+  S.current=id;centralFilter='全部';centralQuery='';bulkSet.clear();persist();if(page==='images')return openImages();go(page);
+}
+function openMenuChoice(){
+  const options=S.menus.map(m=>btn(H(m.name)+(m.id===S.current?'（当前）':''),call('setCurrent',m.id),'full')).join('');
+  modal('切换中央菜单',options||'<p>还没有可选菜单。</p>');
+}
+function newMenuFlow(){
+  modal('新建菜单',field('菜单名称','<input id="menuName" maxlength="40" placeholder="例如 午市菜单">')+btn('选择图片','namedImport()','primary full'));
+}
+function namedImport(){
+  const name=$('menuName').value.trim();if(!name){toast('请填写菜单名称');return;}
+  startImport('',name);
+}
+function menuMore(id){
+  const m=menu(id);if(!m)return;
+  modal(H(m.name),btn('重命名',call('renameMenu',id),'full')+btn('复制菜单',call('copyMenu',id),'full')+btn('平台适配',call('setCurrent',id,'platforms'),'full')+btn('删除菜单',call('askDeleteMenu',id),'full danger'));
+}
+function renameMenu(id){
+  modal('重命名菜单',field('菜单名称',`<input id="renameInput" maxlength="40" value="${H(menu(id).name)}">`)+btn('保存',call('saveMenuName',id),'primary full'));
+}
+function saveMenuName(id){
+  const value=$('renameInput').value.trim();if(!value){toast('请填写菜单名称');return;}
+  menu(id).name=value;menu(id).updated=Date.now();persist();closeModal();render();
+}
+function cloneProducts(products){
+  const list=clone(products);
+  const ids=new Map(list.map(d=>[d.id,uid()]));
+  const skus=new Map(list.flatMap(d=>d.skus.map(s=>[s.id,uid()])));
+  for(const d of list){
+    d.id=ids.get(d.id);
+    for(const s of d.skus)s.id=skus.get(s.id);
+    for(const group of d.combo){group.id=uid();for(const row of group.items){row.dishId=ids.get(row.dishId)||row.dishId;row.skuId=skus.get(row.skuId)||row.skuId;}}
+  }
+  return list;
+}
+function copyMenu(id){
+  const m=menu(id);const copy={...clone(m),id:uid(),name:m.name+'（副本）',updated:Date.now(),products:cloneProducts(m.products)};
+  S.menus.push(copy);setCurrent(copy.id);toast('已复制菜单');
+}
+function askDeleteMenu(id){
+  const pending=S.tasks.some(t=>t.menuId===id&&['running','review','failed'].includes(t.status));
+  modal('删除这份菜单？',`<p>「${H(menu(id).name)}」中的中央菜品将移除。已保存的识别记录仍可查看。</p>${pending?'<p>未完成任务将停止继续写入该菜单。</p>':''}`+btn('取消','closeModal()','full')+btn('确认删除',call('deleteMenu',id),'danger full'));
+}
+function deleteMenu(id){
+  S.menus=S.menus.filter(m=>m.id!==id);
+  for(const t of S.tasks.filter(t=>t.menuId===id)){t.removed=true;if(t.status!=='done')t.status='closed';}
+  if(S.current===id)S.current=S.menus[0]?.id||'';
+  centralFilter='全部';centralQuery='';persist();go('home',true);toast('已删除菜单');
+}
+function startImport(menuId='',name='',method=''){
+  importOrigin=screen==='central'?'central':'home';reviewOrigin=importOrigin;
+  flow={menuId,name:name||menu(menuId)?.name||today()+'菜单'};photos=[];activeTask='';qualityMode='ok';
+  go('import');if(method)$(method).click();
+}
+function setSamples(){
+  photos=[samplePhoto('normal'),samplePhoto('special')];qualityMode='ok';go('photos');
+}
+function runRecognition(){
+  const last=task();
+  if(last?.status==='running')return;
+  if(S.tasks.some(t=>t.status==='running')){toast('已有识别任务进行中，请稍后再试');return;}
+  if(!photos.length){toast('请先添加菜单图片');return;}
+  if(flow.menuId&&!menu(flow.menuId)){toast('目标菜单已删除，请重新选择');return;}
+  const t=last?.status==='failed'?last:{...flow,id:uid(),created:Date.now(),candidates:[]};
+  if(!last||last.id!==t.id)S.tasks.unshift(t);
+  t.sources=photos.map(p=>({id:p.id,kind:p.kind,type:p.type,name:p.name}));
+  for(const p of photos)photoAssets.set(p.id,p);
+  activeTask=t.id;t.status='running';t.stage=0;t.error='';t.partial=false;persist();go('processing');
+  const selected=photos.slice(), upload=uploadMode, scenario=recognitionMode;
+  const advance=()=>{
+    if(t.status!=='running')return;
+    t.stage++;
+    if(t.stage===1&&upload==='fail')return finishRecognition(t,'图片上传未完成，请重试。');
+    if(t.stage===2&&scenario==='fail')return finishRecognition(t,'菜单识别暂未完成，可以重试或手动补录。');
+    if(t.stage===4){
+      t.candidates=demoCandidates(selected,scenario==='partial');
+      t.partial=scenario==='partial';t.status='review';reviewFilter='待确认';reviewSelected.clear();persist();
+      if(screen==='processing'&&activeTask===t.id)go('review',true);
+      else if(['home','logs'].includes(screen))render();
+      return;
+    }
+    if(screen==='processing'&&activeTask===t.id)render();
+    timer=setTimeout(advance,280);
+  };
+  timer=setTimeout(advance,280);
+}
+function demoCandidates(sourcePhotos,partial){
+  const p=sourcePhotos[0], second=sourcePhotos[1]||p;
+  const rows=[
+    newDish('宫保鸡丁','28',['热菜'],{source:p.id,sourceText:'宫保鸡丁 28元'}),
+    newDish('鱼香肉丝','26',['热菜'],{source:p.id,sourceText:'鱼香肉丝 26元'}),
+    newDish('凉拌黄瓜','',[],{source:p.id,sourceText:'凉拌黄瓜（价格字迹模糊）'}),
+    newDish('米饭','3',['主食'],{source:p.id,sourceText:'米饭 3元'}),
+    newDish('牛肉面','',['主食'],{source:p.id,sourceText:'牛肉面 小碗/大碗 18 / 22元',skus:[{id:uid(),name:'小碗',unit:'碗',price:'18'},{id:uid(),name:'大碗',unit:'碗',price:''}]}),
+    newDish('香辣鸡翅','29',['热菜'],{source:second.id,sourceText:'香辣鸡翅 29元/份'}),
+    newDish('双人套餐','58',['套餐'],{source:second.id,sourceText:'双人套餐 58元'})
+  ];
+  return partial?rows.slice(0,4):rows;
+}
+function finishRecognition(t,error){
+  t.status='failed';t.error=error;persist();
+  if(screen==='processing'&&activeTask===t.id)go('recognitionError',true);
+  else if(['home','logs'].includes(screen))render();
+}
+function openTask(id){
+  const t=S.tasks.find(item=>item.id===id);if(!t)return;
+  reviewOrigin=screen==='logs'?'logs':'home';importOrigin=reviewOrigin;
+  activeTask=id;reviewSelected.clear();reviewFilter=['done','closed'].includes(t.status)?'全部':'待确认';
+  photos=(t.sources||[]).map(p=>photoAssets.get(p.id)||p).filter(p=>p.kind==='sample'||p.url);
+  flow={menuId:t.menuId,name:t.name};
+  go(t.status==='running'?'processing':t.status==='failed'?'recognitionError':'review');
+}
+function retryRecognition(){
+  uploadMode='ok';recognitionMode='ok';
+  if(!photos.length){const t=task();flow={menuId:t.menuId,name:t.name};go('import');toast('请重新选择要识别的图片');return;}
+  runRecognition();
+}
+function manualRecovery(){
+  const t=task();t.status='review';t.candidates=[];reviewFilter='待确认';persist();go('review',true);openEditor('','review');
+}
+function leaveReview(n){
+  reviewSelected.clear();go(n,true);
+}
+function toggleReview(id,checked){
+  if(checked)reviewSelected.add(id);else reviewSelected.delete(id);
+  render();
+}
+function saveReviewed(){
+  const t=task();
+  if(!t||t.removed||['done','closed'].includes(t.status))return;
+  const rows=t.candidates.filter(d=>reviewSelected.has(d.id)&&!d.saved);
+  if(!rows.length){toast('请先选择菜品');return;}
+  if(rows.some(d=>!d.name.trim())){toast('有菜品缺少名称，请先补齐');return;}
+  const existing=menu(t.menuId);
+  const dup=rows.filter((d,i)=>existing?.products.some(p=>p.name.trim()===d.name.trim())||rows.slice(0,i).some(p=>p.name.trim()===d.name.trim()));
+  if(!existing||dup.length){
+    const title=existing?'发现同名商品':'确认保存到中央菜单';
+    const message=existing?`<p>${dup.map(d=>H(d.name)).join('、')} 与已有或本次菜品同名。确认后作为新菜品添加。</p>`:field('新菜单名称',`<input id="saveMenuName" value="${H(t.name)}" maxlength="40">`)+(dup.length?'<p>本批有同名项，将分别保存。</p>':'');
+    modal(title,message+btn('返回校对','closeModal()','full')+btn('确认并保存','commitReviewed()','primary full'));return;
+  }
+  commitReviewed();
+}
+function commitReviewed(){
+  const t=task();
+  if(!t||t.removed)return;
+  const rows=t.candidates.filter(d=>reviewSelected.has(d.id)&&!d.saved&&d.name.trim());
+  if(!rows.length)return;
+  let m=menu(t.menuId);
+  if(!m){
+    if(t.menuId){toast('原菜单已删除');return;}
+    const name=($('saveMenuName')?.value||'').trim();
+    if(!name){toast('请填写新菜单名称');return;}
+    m={id:uid(),name,updated:Date.now(),categories:[...defaults],products:[]};S.menus.push(m);t.menuId=m.id;t.name=name;
+  }
+  for(const d of rows){
+    for(const c of d.cats)if(!m.categories.includes(c))m.categories.push(c);
+    const saved=clone(d);delete saved.saved;m.products.push(saved);d.saved=true;
+  }
+  if(t.candidates.every(d=>d.saved)){
+    t.status='done';t.completed=Date.now();
+    const old=S.tasks.filter(x=>x.menuId===t.menuId&&x.status==='done').sort((a,b)=>b.completed-a.completed).slice(8);
+    S.tasks=S.tasks.filter(x=>!old.includes(x));
+  }
+  m.updated=Date.now();S.current=m.id;centralQuery='';centralFilter='全部';reviewSelected.clear();persist();render();
+  modal('菜品保存成功',`<p>已将 ${rows.length} 道菜保存到「${H(m.name)}」。可以给菜品添加照片。</p>`+
+    btn('立即补图','openImages()','primary full')+btn('稍后，查看中央菜单','go("central",true)','full')+
+    (t.status==='review'?btn('继续校对','closeModal()','full'):''));
+}
+function sourceInfo(id,from='review'){
+  const d=from==='review'?task()?.candidates.find(x=>x.id===id):product(id);
+  if(!d)return;
+  const p=photoAssets.get(d.source)||S.tasks.flatMap(t=>t.sources||[]).find(x=>x.id===d.source&&x.kind==='sample');
+  modal('查看原图',`<p>${H(d.sourceText||'手动录入，暂无识别来源')}</p>${d.source?paper(p,d.name):''}`);
+}
+
+
+function categoryItems(){return ['全部','未分类',...(menu()?.categories||[])];}
+function visibleProducts(m=menu(),filter=centralFilter,q=centralQuery){
+  if(!m)return [];
+  return m.products.filter(d=>(filter==='全部'||(filter==='未分类'?!d.cats.length:d.cats.includes(filter)))&&(!q||d.name.toLowerCase().includes(q.trim().toLowerCase())));
+}
+function setCentralFilter(value){centralFilter=value;render();}
+function centralSearch(el){centralQuery=el.value;if(centralQuery)centralFilter='全部';rerenderInput(el);}
+function categoryRail(){
+  const items=categoryItems().map(name=>`<button class="${name===centralFilter?'active':''}" onclick="${H(call('setCentralFilter',name))}">${H(name)}</button>`).join('');
+  return `<aside class="cat-rail" aria-label="菜品分类">${items}<button class="textbtn" onclick="categoryForm()">＋新增</button></aside>`;
+}
+function compactProduct(d,bulk){
+  return `<article class="product-row">${bulk?`<input type="checkbox" aria-label="选择 ${H(d.name)}" ${bulkSet.has(d.id)?'checked':''} onchange="toggleSet(bulkSet,'${d.id}',this.checked);render()">`:''}${thumb(d)}<button class="linkrow grow" onclick="${H(bulk?call('toggleBulk',d.id):call('openEditor',d.id,'central'))}"><h3>${H(d.name)}</h3><span class="price">${H(priceOf(d))}</span></button>${bulk?'':`<span class="arrow" aria-hidden="true">›</span>`}</article>`;
+}
+function askAddProduct(){
+  const m=menu();if(!m)return newMenuFlow();
+  modal('添加菜品',btn('拍照识别',call('startImport',m.id,m.name,'cameraInput'),'primary full')+btn('相册导入',call('startImport',m.id,m.name,'fileInput'),'full')+btn('手动添加',call('openEditor','','central'),'full'));
+}
+function categoryForm(old=''){
+  modal(old?'编辑分类':'新增分类',field('分类名称',`<input id="categoryName" maxlength="24" value="${H(old)}">`)+btn('保存',call('saveCategory',old),'primary full'));
+}
+function saveCategory(old){
+  const m=menu(),name=$('categoryName').value.trim();if(!m)return;
+  if(!name||['全部','未分类'].includes(name)){toast('请填写有效的自定义分类名称');return;}
+  if(name!==old&&m.categories.includes(name)){toast('分类已存在');return;}
+  if(old){
+    m.categories=m.categories.map(c=>c===old?name:c);
+    for(const d of m.products)d.cats=d.cats.map(c=>c===old?name:c);
+    if(centralFilter===old)centralFilter=name;
+  }else m.categories.push(name);
+  m.updated=Date.now();persist();closeModal();render();toast('已保存分类');
+}
+function removeCategory(name){
+  modal('删除分类？',`<p>删除「${H(name)}」只解除分类关系。没有其他分类的菜品仍可在「未分类」中找到。</p>`+btn('取消','closeModal()','full')+btn('删除分类',call('commitCategoryRemoval',name),'danger full'));
+}
+function commitCategoryRemoval(name){
+  const m=menu();m.categories=m.categories.filter(c=>c!==name);
+  for(const d of m.products)d.cats=d.cats.filter(c=>c!==name);
+  if(centralFilter===name)centralFilter='全部';
+  persist();closeModal();render();
+}
+function moveCategory(from,to){
+  const m=menu(),a=m.categories.indexOf(from),b=m.categories.indexOf(to);
+  if(a<0||b<0||a===b)return;
+  m.categories.splice(b,0,m.categories.splice(a,1)[0]);persist();render();
+}
+function dropCategory(event,to){event.preventDefault();moveCategory(draggingCategory,to);draggingCategory='';}
+function toggleSet(set,id,checked){
+  if(checked)set.add(id);else set.delete(id);
+}
+function toggleBulk(id){toggleSet(bulkSet,id,!bulkSet.has(id));render();}
+function allBulk(){
+  const list=visibleProducts();
+  const remove=list.length&&list.every(d=>bulkSet.has(d.id));
+  for(const d of list)toggleSet(bulkSet,d.id,!remove);
+  render();
+}
+function bulkCategories(){
+  if(!bulkSet.size){toast('请先选择菜品');return;}
+  modal('添加到分类', '<p>保留已有分类，可同时添加到多个分类。</p>'+
+    (menu().categories.map(c=>check(false,'void 0',H(c)).replace('<input ','<input name="bulkCategory" data-name="'+H(c)+'" ')).join('')||'<p>请先新增一个分类。</p>')+
+    btn('取消','closeModal()','full')+btn('添加到分类','applyBulkCategories()','primary full'));
+}
+function applyBulkCategories(){
+  const values=[...document.querySelectorAll('input[name=bulkCategory]:checked')].map(x=>x.dataset.name);
+  if(!values.length){toast('请选择目标分类');return;}
+  for(const d of menu().products.filter(p=>bulkSet.has(p.id)))d.cats=[...new Set([...d.cats,...values])];
+  persist();closeModal();render();toast('已添加到所选分类');
+}
+function referencesTo(m,id,sku=''){
+  return m?.products.filter(d=>d.combo.some(g=>g.items.some(x=>x.dishId===id&&(!sku||x.skuId===sku))))||[];
+}
+function askRemoveProducts(ids,returnPage='bulk'){
+  const m=menu();
+  const blocked=ids.map(id=>[product(id,m),referencesTo(m,id)]).filter(([d,refs])=>d&&refs.length);
+  const names=blocked.map(([d,refs])=>d.name+'（'+refs.map(p=>p.name).join('、')+'）');
+  const allowed=ids.filter(id=>!blocked.some(([d])=>d.id===id));
+  modal('删除菜品？',(names.length?`<p>以下菜品被套餐引用，请先解除关联：${H(names.join('、'))}。</p>`:'')+
+    (allowed.length?`<p>可删除 ${allowed.length} 道菜。删除后会从所属分类中移除。</p>`:'')+btn('取消','closeModal()','full')+
+    (allowed.length?btn('确认删除',call('removeProducts',allowed,returnPage),'danger full'):''));
+}
+function removeProducts(ids,returnPage){
+  const m=menu();m.products=m.products.filter(d=>!ids.includes(d.id));for(const id of ids)bulkSet.delete(id);
+  editor=null;persist();go(returnPage,true);toast('已删除 '+ids.length+' 道菜');
+}
+function openEditor(id,from){
+  const t=task(),m=menu();
+  if(from==='review'&&(!t||t.removed))return;
+  if(from==='central'&&!m)return;
+  const d=from==='review'?t.candidates.find(x=>x.id===id&&!x.saved):product(id,m);
+  if(id&&!d)return;
+  editor={d:clone(d||newDish()),from,id,menuId:from==='review'?t.menuId:m.id,dirty:false};
+  go('edit');
+}
+function editField(key,value){
+  editor.d[key]=value;editor.dirty=true;
+}
+function editCategory(name,value){
+  const set=new Set(editor.d.cats);toggleSet(set,name,value);editField('cats',[...set]);
+}
+function saveEditor(){
+  const d=editor.d;
+  if(!d.name.trim()){toast('请填写商品名称');return;}
+  if((d.price&&!validPrice(d.price))||d.skus.some(s=>s.price&&!validPrice(s.price))){toast('请填写合法价格，未知价格可留空');return;}
+  if(d.combo.some(g=>!g.name.trim()||!g.items.length||!validGroup(g,g.items.length)||g.items.some(x=>!x.dishId||!Number.isInteger(Number(x.qty))||Number(x.qty)<1||!validPrice(x.extra)))){toast('请完整填写套餐组、商品、数量和加价');return;}
+  if(d.options.some(g=>!g.name.trim()||!g.items.length||!validGroup(g,g.items.length)||g.items.some(x=>!x.name.trim()||!validPrice(x.extra)))){toast('请完整填写选项组、选项和加价');return;}
+  d.name=d.name.trim();
+  if(editor.from==='central'&&editor.id){
+    modal('确认保存修改？','<p>保存后会更新当前商品及其各分类中的展示。</p>'+btn('继续编辑','closeModal()','full')+btn('确认保存','commitEditor()','primary full'));
+    return;
+  }
+  commitEditor();
+}
+function commitEditor(){
+  const {from,id,d,menuId}=editor;
+  const list=from==='review'?task().candidates:menu(menuId).products;
+  const index=list.findIndex(x=>x.id===id);
+  if(index<0)list.push(clone(d));else list[index]=clone(d);
+  if(from==='central')menu(menuId).updated=Date.now();
+  persist();closeEditor();toast('已保存商品');
+}
+function removeCandidate(id){
+  modal('删除这条识别候选？','<p>只从当前待校对列表移除。</p>'+btn('取消','closeModal()','full')+btn('确认删除',call('commitRemoveCandidate',id),'danger full'));
+}
+function commitRemoveCandidate(id){
+  const t=task();t.candidates=t.candidates.filter(d=>d.id!==id||d.saved);reviewSelected.delete(id);persist();closeModal();render();
+}
+function validGroup(g,count){
+  const min=Number(g.min),max=Number(g.max);
+  return g.min!==''&&g.max!==''&&Number.isInteger(min)&&Number.isInteger(max)&&min>=0&&min<=max&&max<=count;
+}
+function appendSku(){
+  editor.d.skus.push({id:uid(),name:'',unit:editor.d.unit,price:''});editor.dirty=true;render();
+}
+function setSku(i,key,value){editor.d.skus[i][key]=value;editor.dirty=true;}
+function deleteSku(i){
+  const d=editor.d, refs=referencesTo(menu(editor.menuId),d.id,d.skus[i].id);
+  if(refs.length){toast('此规格被 '+refs.map(x=>x.name).join('、')+' 引用');return;}
+  d.skus.splice(i,1);editor.dirty=true;render();
+}
+function appendGroup(type){
+  const c=type==='combo';
+  editor.d[type].push(c?{id:uid(),type:'固定组',name:'',min:'1',max:'1',items:[{dishId:'',skuId:'',qty:'1',extra:'0',preset:false}]}:{name:'',required:false,min:'0',max:'1',items:[{name:'',extra:'0',preset:false}]});
+  editor.dirty=true;render();
+}
+function appendGroupItem(type,i){
+  editor.d[type][i].items.push(type==='combo'?{dishId:'',skuId:'',qty:'1',extra:'0',preset:false}:{name:'',extra:'0',preset:false});
+  editor.dirty=true;render();
+}
+function changeGroup(type,i,key,value,j=null){
+  const group=editor.d[type][i],target=j===null?group:group.items[j];
+  target[key]=value;editor.dirty=true;
+  if(key==='dishId'){target.skuId='';render();}
+}
+function removeGroup(type,i,j=null){
+  if(j===null)editor.d[type].splice(i,1);else editor.d[type][i].items.splice(j,1);
+  editor.dirty=true;render();
+}
+function openImages(){
+  imagesOrigin=screen;imageQuery='';imageFilter='全部';go('images');
+}
+function openDishImages(id,from='images'){
+  imageTarget={id,from,menuId:S.current};imageReturn=from;go('dishImages');
+}
+function targetDish(){
+  return imageTarget?.from==='edit'?editor?.d:product(imageTarget?.id,menu(imageTarget?.menuId));
+}
+function updateImages(){
+  if(imageTarget.from==='edit')editor.dirty=true;else persist();
+  render();
+}
+async function addDishImages(files){
+  const d=targetDish(), target=imageTarget;if(!d)return;
+  let skipped=0;
+  for(const f of files){
+    if(!['image/jpeg','image/png','image/webp','image/gif','image/avif','image/bmp'].includes(f.type)||f.size>2*1024*1024){skipped++;continue;}
+    try{
+      const src=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(f);});
+      d.images.push({id:uid(),name:f.name,src});
+    }catch{skipped++;}
+  }
+  if(imageTarget===target)updateImages();
+  if(skipped)toast('部分图片未加入，请选择支持的图片格式，单张不超过 2 MB');
+}
+function moveDishImage(i,delta){
+  const list=targetDish().images,j=i+delta;if(j<0||j>=list.length)return;
+  [list[i],list[j]]=[list[j],list[i]];updateImages();
+}
+function setCover(i){
+  const list=targetDish().images;list.unshift(list.splice(i,1)[0]);updateImages();
+}
+function previewImage(i){
+  const x=targetDish().images[i];if(x)modal('查看商品图',`<div class="paper"><img alt="商品图片" src="${H(x.src)}"></div>`+btn('返回','closeModal()','full'));
+}
+function removeDishImage(i){targetDish().images.splice(i,1);updateImages();}
+for(const id of ['dishFiles','dishCamera'])$(id).onchange=e=>{addDishImages([...e.target.files]);e.target.value='';};
+
+
+const platformProfiles = {
+  mt:{label:'美团外卖',category:'美团参考分类',hint:'平台类目与店内分类的对应关系待核实。'},
+  tb:{label:'淘宝闪购',category:'淘宝闪购参考分类',hint:'餐饮文件格式与目标商家权限待核实。'},
+  jd:{label:'京东秒送',category:'京东秒送参考分类',hint:'标库类目与门店销售分类的对应关系待核实。'}
+};
+function exportMenu(){return E&&menu(E.menuId);}
+function fallbackSku(d){return {id:d.id+'-default',name:'默认',price:d.price,unit:d.unit};}
+function actualSkus(d){return d.skus.length?d.skus:[fallbackSku(d)];}
+function exportProduct(id){return product(id,exportMenu());}
+function patchFor(id){
+  return E.patches[id] ||= {name:'',cats:null,prices:{},skuNames:{},unitNames:{},comboNote:'',optionNote:''};
+}
+function exportPrice(d,s,p=E.patches[d.id]){return p?.prices[s.id]??s.price;}
+function targetCats(d,p=E.patches[d.id]){
+  return p?.cats!==null&&p?.cats!==undefined?p.cats:d.cats.map(c=>Object.hasOwn(E.map,c)?E.map[c]:c).filter(Boolean);
+}
+function exportIssues(d){
+  const p=E.patches[d.id], issues=[];
+  if(!(p?.name||d.name).trim())issues.push('缺少商品名称');
+  if(!targetCats(d,p).length)issues.push('缺少参考分类');
+  for(const s of actualSkus(d)){
+    const label=p?.skuNames[s.id]??s.name;
+    if(!label.trim())issues.push('缺少规格名称');
+    if(!(p?.unitNames[s.id]??s.unit).trim())issues.push(label+'缺少销售单位');
+    if(!validPrice(exportPrice(d,s,p)))issues.push(label+'缺少有效售价');
+  }
+  if(d.skus.length>1)issues.push('多规格格式待平台核实，已保留全部规格');
+  if(d.combo.length||d.options.length)issues.push('组合结构待平台核实，已保留套餐与加料明细');
+  return [...new Set(issues)];
+}
+function startExport(platform){
+  const m=menu();
+  if(!m?.products.length){toast('请先在中央菜单中添加菜品');return;}
+  E={platform,menuId:m.id,selection:new Set(),patches:Object.create(null),map:Object.create(null),dirty:false,result:null,q:'',filter:'全部'};
+  for(const d of m.products)if(!exportIssues(d).length)E.selection.add(d.id);
+  history=[];go('pick');
+}
+function candidatesForExport(){
+  return exportMenu().products.filter(d=>(E.filter==='全部'||(E.filter==='未分类'?!d.cats.length:d.cats.includes(E.filter)))&&(!E.q||d.name.includes(E.q.trim())));
+}
+function markExport(){
+  E.dirty=true;E.result=null;
+}
+function changeExportSelection(id,state){toggleSet(E.selection,id,state);markExport();render();}
+function toggleExportVisible(useSelection){
+  const shown=candidatesForExport();
+  for(const d of shown)toggleSet(E.selection,d.id,useSelection);
+  markExport();render();
+}
+function exportFilter(el){E.q=el.value;rerenderInput(el);}
+function availableExports(){
+  const m=exportMenu(), selected=m.products.filter(d=>E.selection.has(d.id));
+  return {selected,normal:selected.filter(d=>!exportIssues(d).length),pending:m.products.filter(d=>exportIssues(d).length)};
+}
+function leaveExport(page){
+  if(E?.dirty&&!E.result){
+    modal('放弃本次适配？','<p>退出后，本次适配的修改将不会保存。</p>'+btn('继续适配','closeModal()','primary full')+btn('放弃并退出',call('endExport',page),'full danger'));return;
+  }
+  endExport(page);
+}
+function endExport(page='platforms'){
+  E=null;platformEdit=null;history=[];go(page,true);
+}
+function exportHead(step){
+  return `<div class="mapped-menu subtle"><small>自动继承自中央菜单</small><h3>当前菜单：${H(exportMenu().name)}</h3></div>${stageBar(step)}`;
+}
+function stageBar(step){
+  return `<div class="stagebar" aria-label="适配步骤">${['选择商品','调整规则','导出文件'].map((label,i)=>`<div class="${i+1===step?'active':i+1<step?'done':''}"><b>${i+1<step?'✓':i+1}</b>${label}</div>`).join('')}</div>`;
+}
+function exportRows(list,from,selectable=false){
+  return list.map(d=>{
+    const notes=exportIssues(d),p=E.patches[d.id];
+    return `<article class="product-row">${selectable?`<input type="checkbox" aria-label="选择 ${H(d.name)}" ${E.selection.has(d.id)?'checked':''} onchange="changeExportSelection('${d.id}',this.checked)">`:''}${thumb(d)}<button class="linkrow grow" onclick="${H(call('openPlatformEdit',d.id,from))}"><h3>${H(p?.name||d.name)}</h3><small>中央价 ${H(priceOf(d))}</small><span class="price">本次平台价 ${H(actualSkus(d).map(s=>money(exportPrice(d,s))).join(' / '))}</span></button>${tag(notes.length?'待处理':'初步就绪',notes.length?'warn':'ok')}</article>`;
+  }).join('');
+}
+function openPlatformEdit(id,from){
+  const d=exportProduct(id), old=E.patches[id];
+  platformEdit={id,from,draft:clone(old||{name:'',cats:null,prices:{},skuNames:{},unitNames:{},comboNote:'',optionNote:''}),dirty:false};
+  if(!d)return;
+  go('platformEdit');
+}
+function tempField(key,value){
+  platformEdit.draft[key]=value;platformEdit.dirty=true;
+}
+function tempCategory(value){tempField('cats',value.split(/[、,，]/).map(x=>x.trim()).filter(Boolean));}
+function tempSku(key,id,value){platformEdit.draft[key][id]=value;platformEdit.dirty=true;}
+function savePlatformEdit(){
+  const e=platformEdit;
+  if(Object.values(e.draft.prices).some(x=>x!==''&&!validPrice(x))){toast('平台售价须为有效非负金额');return;}
+  if(e.dirty){E.patches[e.id]=clone(e.draft);markExport();}
+  platformEdit=null;go(e.from,true);toast('已更新本次适配');
+}
+function cancelPlatformEdit(){
+  const e=platformEdit;
+  if(e?.dirty){
+    modal('放弃本次商品修改？',btn('继续编辑','closeModal()','primary full')+btn('放弃修改','returnPlatformEdit()','full danger'));return;
+  }
+  returnPlatformEdit();
+}
+function returnPlatformEdit(){const from=platformEdit?.from||'adapt';platformEdit=null;go(from,true);}
+function saveMapping(){
+  const values=document.querySelectorAll('input[name=exportMapping]');
+  for(const input of values){
+    const old=input.dataset.source;
+    const value=input.value.trim();
+    if(value===old)delete E.map[old];else E.map[old]=value;
+  }
+  markExport();go('adapt',true);toast('分类转换仅应用于本次导出');
+}
+function openBulkPrice(){
+  const cats=exportMenu().categories;
+  modal('批量调整平台售价',
+    field('调整范围',select('selected',[['selected','已选商品'],['all','整份菜单'],...cats.map(c=>['cat:'+c,'分类：'+c])],'previewBulk()').replace('<select','<select id="priceScope"'))+
+    field('调整方式',select('amount',[['amount','固定金额'],['percent','百分比'],['restore','恢复中央参考价']],'previewBulk()').replace('<select','<select id="priceType"'))+
+    field('调整幅度','<input id="priceInput" type="number" step="0.01" placeholder="例如 +2 或 -2" oninput="previewBulk()">')+
+    '<p>以各 SKU 的中央参考价为基准计算。输入负数下调，输入正数上调。</p><div id="pricePreview"></div>'+
+    btn('取消','closeModal()','full')+btn('确认调整','applyBulkPrice()','primary full'));
+  previewBulk();
+}
+function bulkPriceValues(){
+  const scope=$('priceScope').value,type=$('priceType').value, raw=$('priceInput').value;
+  const ds=exportMenu().products.filter(d=>scope==='all'||(scope==='selected'?E.selection.has(d.id):d.cats.includes(scope.slice(4))));
+  const input=Number(raw);
+  if(type!=='restore'&&(!raw||!Number.isFinite(input)))return {values:[],invalid:false,missing:0,empty:true};
+  const values=[];let invalid=false,missing=0;
+  for(const d of ds)for(const s of actualSkus(d)){
+    if(!validPrice(s.price)){missing++;continue;}
+    const cents=Math.round(Number(s.price)*100);
+    const next=type==='restore'?cents:type==='percent'?Math.round(cents*(100+input)/100):cents+Math.round(input*100);
+    if(!Number.isFinite(next)||next<0||next>99999999){invalid=true;continue;}
+    values.push({d,s,price:(next/100).toFixed(2),restore:type==='restore'});
+  }
+  return {values,invalid,missing,empty:false};
+}
+function previewBulk(){
+  const {values,invalid,missing,empty}=bulkPriceValues();
+  $('priceInput').disabled=$('priceType').value==='restore';
+  $('pricePreview').innerHTML=empty?'<p>输入调整幅度后查看预览。</p>':
+  banner(`可调整 ${values.length} 个规格${missing?'，'+missing+' 个缺价规格保持原状':''}。`,invalid?'warn':'')+
+  (invalid?banner('部分计算结果为负数或超出范围，本次不能应用。','bad'):'')+
+  values.slice(0,4).map(({d,s,price})=>`<p>${H(d.name)} · ${H(s.name)}　${H(money(s.price))} → ${H(money(price))}</p>`).join('');
+}
+function applyBulkPrice(){
+  const {values,invalid}=bulkPriceValues();
+  if(invalid||!values.length){toast('请先检查调价预览');return;}
+  for(const {d,s,price,restore} of values){
+    const prices=patchFor(d.id).prices;
+    if(restore)delete prices[s.id];else prices[s.id]=price;
+  }
+  markExport();closeModal();render();toast('本次平台售价已调整');
+}
+
+
+function menuTile(m){
+  const missing=m.products.filter(d=>!d.images.length).length;
+  return card(`<div class="row"><button class="linkrow grow" onclick="${H(call('setCurrent',m.id))}"><h3>${H(m.name)}</h3><p>${m.products.length} 道菜品 · ${m.categories.length} 个分类</p></button><button class="textbtn" aria-label="${H(m.name)} 更多" onclick="${H(call('menuMore',m.id))}">···</button></div>${missing?`<button class="textbtn" onclick="${H(call('setCurrent',m.id,'images'))}">待补图片 ${missing}</button>`:''}`,'menu-tile');
+}
+function taskRows(list){
+  const names={running:'识别中',review:'待确认',failed:'识别未完成',done:'已完成',closed:'已结束'};
+  return list.map(t=>navRow('scan',(menu(t.menuId)?.name||t.name)+(t.removed?'（已删除）':''),names[t.status]+' · '+(t.candidates?.length||0)+' 道候选 · '+fmt(t.created),call('openTask',t.id))).join('');
+}
+function socialMenu(){
+  return ['help','privacy','about'].map(route=>navRow(route==='privacy'?'check':'note',titles[route],'',call('go',route))).join('');
+}
+function centralBody(bulk){
+  const m=menu();if(!m)return empty('还没有中央菜单','拍照识别或创建第一份菜单。',btn('新建菜单','newMenuFlow()','primary'));
+  const shown=visibleProducts(),stats=metricGrid([[m.products.length,'全部菜品','setCentralFilter("全部")'],[m.categories.length,'菜品分类','go("categories")'],[m.products.filter(d=>!d.images.length).length,'待补图片','openImages()']]);
+  if(bulk){setFoot(btn('批量删除','askRemoveProducts([...bulkSet])','danger'),btn('添加到分类','bulkCategories()','primary'));}
+  else setFoot(btn('＋ 添加菜品','askAddProduct()','primary'));
+  const area=`<div class="splitmenu">${categoryRail()}<div class="product-list"><small>${H(centralFilter)} · ${shown.length} 道</small>${shown.map(d=>compactProduct(d,bulk)).join('')||empty('此处没有菜品','切换分类，或添加菜品。')}</div></div>`;
+  const toolbar=bulk?section('已选择 '+bulkSet.size+' 项',btn(shown.length&&shown.every(d=>bulkSet.has(d.id))?'取消全选':'全选当前分类','allBulk()','smallbtn')):
+    section('菜品管理',`<span class="inline"><button class="textbtn" onclick="go('categories')">分类管理</button><button class="textbtn" onclick="bulkSet.clear();go('bulk')">批量管理</button></span>`);
+  return (bulk?'':`<div class="row between"><button class="textbtn" style="font-size:17px" onclick="openMenuChoice()">${H(m.name)} ⌄</button><button class="btn smallbtn" aria-label="菜单更多操作" onclick="${H(call('menuMore',m.id))}">···</button></div>${stats}`)+
+    searchBar('centralSearch',centralQuery,'搜索当前菜单菜品','centralSearch(this)')+toolbar+area;
+}
+function categoryRows(){
+  const m=menu();if(!m)return empty('暂无菜单','请先创建中央菜单。');
+  setFoot(btn('＋ 新增分类','categoryForm()','primary'));
+  return banner('拖动排序，或使用上移、下移。删除分类只解除关系。')+
+   card(`<div class="row between"><div><h3>未分类</h3><small>${m.products.filter(d=>!d.cats.length).length} 道菜品</small></div>${tag('固定分类')}</div>`)+
+   m.categories.map((c,i)=>card(`<div draggable="true" ondragstart="${H('draggingCategory='+idText(c)+';event.dataTransfer.setData(\"text/plain\",draggingCategory)')}" ondragover="event.preventDefault()" ondrop="${H('dropCategory(event,'+idText(c)+')')}"><div class="row between"><div class="grow"><h3>${H(c)}</h3><small>${m.products.filter(d=>d.cats.includes(c)).length} 道菜品</small></div><span aria-label="拖动排序">⠿</span></div><div class="inline">${i?btn('上移',call('moveCategory',c,m.categories[i-1]),'smallbtn'):''}${i<m.categories.length-1?btn('下移',call('moveCategory',c,m.categories[i+1]),'smallbtn'):''}${btn('编辑',call('categoryForm',c),'smallbtn')}${btn('删除',call('removeCategory',c),'smallbtn danger')}</div></div>`)).join('');
+}
+function reviewRows(){
+  const t=task();
+  if(!t)return empty('暂无校对任务','可返回首页上传菜单。',btn('返回首页','go("home",true)','primary'));
+  const all=t.candidates||[],pending=all.filter(d=>!d.saved),saved=all.filter(d=>d.saved),locked=t.removed||['done','closed'].includes(t.status);
+  const visible=reviewFilter==='全部'?all:reviewFilter==='待确认'?pending:saved;
+  const canSelect= !locked&&visible.some(d=>!d.saved);
+  const cancelAll=pending.length&&pending.every(d=>reviewSelected.has(d.id));
+  const tips={'全部':'查看待确认与已保存菜品。保存后可在中央菜单编辑。','待确认':'请核对名称、价格、单位和规格。缺价或缺单位的菜品可保留为待完善。','已保存':'这些菜品已经进入中央菜单。'};
+  if(!locked)setFoot(`<button class="btn primary" ${reviewSelected.size?'':'disabled'} onclick="saveReviewed()">保存选中菜品（${reviewSelected.size}）</button>`);
+  return metricGrid([['全部',all],['待确认',pending],['已保存',saved]].map(([label,rows])=>[rows.length,label,'reviewFilter='+idText(label)+';render()',label===reviewFilter]))+
+    banner(locked&&t.removed?'原菜单已删除，当前记录仅供查看。':tips[reviewFilter])+
+    (t.partial?banner('部分信息未能自动整理，请人工核对或补充。','warn'):'')+
+    section(locked?'识别记录':'已选择 '+reviewSelected.size+' 项',canSelect?`<button class="textbtn" onclick="${cancelAll?'reviewSelected.clear()':'for(const d of task().candidates)if(!d.saved)reviewSelected.add(d.id)'};render()">${cancelAll?'取消全选':'全选待确认'}</button>`:'')+
+    visible.map(d=>card(`<div class="row"><div>${!locked&&!d.saved?`<input type="checkbox" aria-label="选择 ${H(d.name)}" ${reviewSelected.has(d.id)?'checked':''} onchange="toggleReview('${d.id}',this.checked)">`:''}</div><div class="grow"><h3>${H(d.name||'未命名菜品')}</h3><span class="price">${H(priceOf(d))}</span></div>${tag(d.saved?'已保存':(!d.unit||!actualSkus(d).every(s=>validPrice(s.price))?'待完善':'待确认'),d.saved?'ok':'warn')}</div><div class="inline"><button class="textbtn" onclick="sourceInfo('${d.id}')">查看原图</button>${locked||d.saved?'':`<button class="textbtn" onclick="openEditor('${d.id}','review')">编辑</button><button class="textbtn danger" onclick="removeCandidate('${d.id}')">删除候选</button>`}</div>`,'dish')).join('')+
+    (!visible.length?empty('此筛选下暂无菜品','可以切换筛选查看其他条目。'):'')+
+    (locked?'':btn('＋ 补充漏识别菜品','openEditor("","review")','full'));
+}
+function editorBody(){
+  if(!editor)return empty('未选择菜品','返回列表后重试。');
+  const d=editor.d, m=menu(editor.menuId);
+  setFoot(btn('取消','back()'),btn('保存菜品','saveEditor()','primary'));
+  const categories=[...new Set([...(m?.categories||defaults),...d.cats])];
+  return (d.sourceText?banner('原始识别：'+H(d.sourceText)):'')+
+   card(`<div class="row">${thumb(d)}<button class="textbtn" onclick="openDishImages('${d.id}','edit')">${d.images.length?'管理商品图片（'+d.images.length+'）':'添加商品图片'}</button></div>`+
+     field('商品名称',input(d.name,'editField("name",this.value)','输入商品名称'))+
+     `<div class="grid2">${field('销售单位',input(d.unit,'editField("unit",this.value)','例如 份'))}${!d.skus.length?field('参考价格（元）',input(d.price,'editField("price",this.value)','缺价可留空','number')):''}</div>`+
+     field('商品描述',`<textarea oninput="editField('description',this.value)" placeholder="选填">${H(d.description)}</textarea>`)+
+     `<div class="grid2">${field('原料',input(d.ingredients,'editField("ingredients",this.value)','选填'))}${field('分量',input(d.portion,'editField("portion",this.value)','选填'))}</div>`+
+     '<h3>所属分类</h3><div class="inline">'+categories.map(c=>check(d.cats.includes(c),'editCategory('+idText(c)+',this.checked)',H(c))).join('')+'</div>')+
+    navRow('menu','规格 / SKU',d.skus.length?d.skus.length+' 个规格':'默认规格','go("rules")')+
+    navRow('menu','套餐组成',d.combo.length+' 组','go("combo")')+navRow('menu','口味与加料',d.options.length+' 组','go("options")')+
+    (editor.from==='central'&&editor.id?btn('删除商品','askRemoveProducts([editor.id],"central")','full danger'):'');
+}
+function skuBody(){
+  const d=editor.d;setFoot(btn('返回商品编辑','go("edit",true)','primary'));
+  return (d.skus.length?'':banner('当前使用默认规格。可以在商品编辑页填写单位与参考价格。'))+
+    d.skus.map((s,i)=>card(`<div class="row between"><h3>规格 ${i+1}</h3><button class="textbtn danger" onclick="deleteSku(${i})">删除</button></div>${field('规格名称',input(s.name,`setSku(${i},"name",this.value)`,'例如 小份'))}<div class="grid2">${field('销售单位',input(s.unit,`setSku(${i},"unit",this.value)`))}${field('参考价格',input(s.price,`setSku(${i},"price",this.value)`,'可留空','number'))}</div>`,'compact')).join('')+btn('＋ 添加规格','appendSku()','full');
+}
+function groupBody(type){
+  const combo=type==='combo',m=menu(editor.menuId);setFoot(btn('返回商品编辑','go("edit",true)','primary'));
+  const rows=editor.d[type].map((g,i)=>{
+    const setter=(key,j)=>'changeGroup('+idText(type)+','+i+','+idText(key)+',this.value'+(j===undefined?'':','+j)+')';
+    const items=g.items.map((v,j)=>{
+      const dish=product(v.dishId,m);
+      return `<div class="sku">${combo?field('组成商品',select(v.dishId,[['','选择中央商品'],...(m?.products.filter(d=>d.id!==editor.id)||[]).map(d=>[d.id,d.name])],setter('dishId',j)))+field('指定规格',select(v.skuId,[['','默认 / 自身单位'],...(dish?.skus||[]).map(s=>[s.id,s.name])],setter('skuId',j)))+field('数量',input(v.qty,setter('qty',j),'','number')):field('选项名称',input(v.name,setter('name',j)))}${field('加价（元）',input(v.extra,setter('extra',j),'','number'))}${check(v.preset,'changeGroup('+idText(type)+','+i+',"preset",this.checked,'+j+')','默认选择')}${btn('移除此项',call('removeGroup',type,i,j),'smallbtn danger')}</div>`;
+    }).join('');
+    return card(`<div class="row between"><h3>第 ${i+1} 组</h3><button class="textbtn danger" onclick="${H(call('removeGroup',type,i))}">删除组</button></div>${field('组名称',input(g.name,setter('name')))}${combo?field('组类型',select(g.type,['固定组','可选组'],setter('type'))):check(g.required,'changeGroup("options",'+i+',"required",this.checked)','必选组')}<div class="grid2">${field('最少选',input(g.min,setter('min'),'','number'))}${field('最多选',input(g.max,setter('max'),'','number'))}</div>${items}${btn('＋ 添加一项',call('appendGroupItem',type,i),'full smallbtn')}`,'compact');
+  }).join('');
+  return rows+btn(combo?'＋ 添加套餐组':'＋ 添加选项组',call('appendGroup',type),'full');
+}
+
+
+const pages={
+  home:()=>{
+    return `<div class="hero"><h2>拍照识别菜单</h2><p>一次识别，统一整理</p><div class="grid2">${btn('拍照识别','startImport("","","cameraInput")')}${btn('从相册导入','startImport("","","fileInput")','secondary')}</div></div>`+
+      '<button class="textbtn" onclick="startImport();setSamples()">使用示例菜单</button>'+
+      section('我的菜单','<span class="inline"><button class="textbtn" onclick="go(\'menus\')">查看全部</button><button class="textbtn" onclick="newMenuFlow()">＋ 新建</button></span>')+
+      (S.menus.slice(0,3).map(menuTile).join('')||empty('暂无菜单','首次保存识别结果后，菜单会显示在这里。'))+
+      section('最近识别任务','<button class="textbtn" onclick="go(\'logs\')">查看全部</button>')+
+      (taskRows(S.tasks.slice(0,2))||'<p class="muted">尚无识别任务</p>');
+  },
+  menus:()=>{setFoot(btn('＋ 新建菜单','newMenuFlow()','primary'));return S.menus.map(menuTile).join('')||empty('暂无菜单','拍照或导入图片创建菜单。');},
+  logs:()=>taskRows(S.tasks)||empty('暂无识别记录','从首页开始识别菜单。'),
+  central:()=>centralBody(false),
+  bulk:()=>centralBody(true),
+  categories:categoryRows,
+  import:()=>banner('识别结果将保存到「'+H(flow.name)+'」。')+navRow('camera','拍照识别','','$("cameraInput").click()')+navRow('image','从相册导入','支持选择多张菜单图','$("fileInput").click()')+navRow('menu','使用示例菜单','直接体验原型','setSamples()'),
+  photos:retainedPhotos,
+  quality:()=>{
+    setFoot(btn('返回补拍','go("photos",true)'),btn(qualityMode==='bad'?'仍然继续识别':'开始识别','runRecognition()','primary'));
+    return photos.map((p,i)=>card(`<div class="row between"><span>第 ${i+1} 页 · ${H(p.name)}</span>${tag(qualityMode==='bad'&&!i?'建议重拍':'检查通过',qualityMode==='bad'&&!i?'warn':'ok')}</div>`)).join('')+
+      (qualityMode==='bad'?banner('第 1 页可能模糊或反光，请补拍，或继续后人工核对。','warn'):'')+
+      `<details class="card"><summary>原型异常走查</summary>${field('选图质量',select(qualityMode,[['ok','正常'],['bad','模拟模糊']],'qualityMode=this.value;render()'))}${field('上传情景',select(uploadMode,[['ok','正常'],['fail','模拟上传失败']],'uploadMode=this.value'))}${field('识别情景',select(recognitionMode,[['ok','正常'],['partial','模拟部分成功'],['fail','模拟识别失败']],'recognitionMode=this.value'))}</details>`;
+  },
+  processing:()=>{
+    const stage=task()?.stage||0;
+    setFoot(btn('返回首页','go("home",true)'));
+    return `<div class="center"><div class="bigicon">${ic('scan')}</div><h2>菜单识别</h2><p class="muted">${H(task()?.name||'')}</p></div><div class="progresslist">${['上传图片','识别菜单内容','整理菜品信息','生成校对结果'].map((v,i)=>`<div class="row"><span class="dot">${i<stage?'✓':i+1}</span><b>${v}</b>${i===stage?'<span class="spinner" aria-label="进行中"></span>':''}</div>`).join('')}</div>`;
+  },
+  recognitionError:()=>{setFoot(btn('手动补录','manualRecovery()'),btn('重试识别','retryRecognition()','primary'));return empty('识别未完成',H(task()?.error||'请返回重试。'));},
+  review:reviewRows,
+  edit:editorBody,
+  rules:skuBody,
+  combo:()=>groupBody('combo'),
+  options:()=>groupBody('options'),
+  images:()=>{
+    const m=menu();if(!m)return empty('没有可补图的菜单','先从中央菜单添加菜品。');
+    const done=m.products.filter(d=>d.images.length).length,total=m.products.length;
+    const list=visibleProducts(m,imageFilter,imageQuery).sort((a,b)=>Number(!!a.images.length)-Number(!!b.images.length));
+    return card(`<h3>图片完善进度</h3><strong class="number">${done} / ${total}</strong><div class="progress-track" role="progressbar" aria-label="图片完善进度" aria-valuenow="${done}" aria-valuemax="${total||1}"><span style="width:${total?done/total*100:0}%"></span></div><p class="muted">${total-done?('还有 '+(total-done)+' 道菜需要补图片'):'已补齐当前菜单图片'}</p>`)+searchBar('imageSearch',imageQuery,'搜索菜品','imageQuery=this.value;rerenderInput(this)')+field('分类筛选',select(imageFilter,categoryItems(),'imageFilter=this.value;render()'))+
+      list.map(d=>`<article class="product-row">${thumb(d)}<div class="grow"><h3>${H(d.name)}</h3><small>${d.images.length?d.images.length+' 张照片':'尚未添加照片'}</small></div>${btn(d.images.length?'管理图片':'添加图片',call('openDishImages',d.id,'images'),'smallbtn secondary')}</article>`).join('');
+  },
+  dishImages:()=>{
+    const d=targetDish();if(!d)return empty('商品不可用','请返回列表。');
+    setFoot(btn('拍照','$("dishCamera").click()'),btn('从相册添加','$("dishFiles").click()','primary'));
+    return section(H(d.name||'商品图片'))+(d.images.length?`<div class="media-grid">${d.images.map((x,i)=>card(`<button class="linkrow" onclick="previewImage(${i})"><img alt="${H(x.name)}" src="${H(x.src)}"></button>${tag(i?'附图':'主图',i?'':'ok')}<div class="inline">${i?btn('设为主图',call('setCover',i),'smallbtn'):''}${i>1?btn('前移',call('moveDishImage',i,-1),'smallbtn'):''}${i>0&&i<d.images.length-1?btn('后移',call('moveDishImage',i,1),'smallbtn'):''}${btn('删除',call('removeDishImage',i),'smallbtn danger')}</div>`,'photo-card')).join('')}</div>`:empty('暂无商品图片','添加第一张照片后会设为主图。'));
+  },
+  me:()=>{
+    const total=S.tasks.length;
+    return navRow('user',S.user.name,'账号资料','go("account")')+
+      `<div class="grid2">${card(`<div class="number">${S.menus.length}</div><small>我的菜单</small>`)}${card(`<div class="number">${total}</div><small>识别任务</small>`)}</div>`+
+      section('常用功能')+navRow('menu','我的菜单','','go("menus")')+navRow('scan','识别记录','','go("logs")')+section('其他服务')+socialMenu();
+  },
+  account:()=>{
+    setFoot(btn('保存账号资料','saveAccount()','primary'));
+    return card(field('显示名称',`<input id="accountName" value="${H(S.user.name)}" maxlength="30">`)+field('手机号（演示可留空）',`<input id="accountPhone" value="${H(S.user.phone)}" type="tel" maxlength="30">`));
+  },
+  settings:()=>navRow('user','账号资料','','go("account")')+btn('重置演示数据','resetDemo()','full danger'),
+  help:()=>card('<p>从首页拍照或导入菜单，在校对页保存菜品。平台适配读取当前中央菜单，生成参考资料。</p>'),
+  privacy:()=>card('<p>这是本地原型。示例和编辑数据保存在此浏览器，选图和生成文件在本地处理。</p>'),
+  about:()=>card('<h3>智能菜单 V1.1</h3><p>交互原型 · 供设计审阅</p>'),
+  platforms:()=>{
+    const m=menu();
+    return (m?`<div class="mapped-menu"><small>当前菜单</small><h3>${H(m.name)}</h3><small>${m.products.length} 道商品 · ${m.categories.length} 个分类</small></div>`:banner('还没有当前菜单，请先创建中央菜单。'))+
+    banner('选择目标平台后，再进行商品适配与导出。')+
+    Object.entries(platformLabels).map(([key,label])=>card(`<button class="row linkrow" aria-label="${H(label)}" onclick="startExport('${key}')"><span class="platformmark ${key}">${platformMarks[key]}</span><span class="grow"><strong>${label}</strong><br><small>生成平台参考文件</small></span><span class="arrow">›</span></button>`)).join('');
+  },
+  pick:()=>{
+    const m=exportMenu(),counts=availableExports(),shown=candidatesForExport();
+    setFoot(btn('下一步：调整规则','go("adapt",true)','primary'));
+    return exportHead(1)+metricGrid([[counts.selected.length,'已选商品'],[counts.pending.length,'待处理'],[m.products.reduce((s,d)=>s+d.images.length,0),'商品图片']])+
+     searchBar('exportSearch',E.q,'搜索本次适配商品','exportFilter(this)')+
+     `<div class="inline">${field('分类',select(E.filter,['全部','未分类',...m.categories],'E.filter=this.value;render()'))}${btn('全选当前列表','toggleExportVisible(true)','smallbtn')}${btn('取消当前列表','toggleExportVisible(false)','smallbtn')}</div>`+
+     (exportRows(shown,'pick',true)||empty('没有匹配商品','试试切换分类或关键词。'));
+  },
+  adapt:()=>{
+    const m=exportMenu(), rows=availableExports();
+    setFoot(btn('上一步','go("pick",true)'),btn('下一步：导出前检查','go("validate",true)','primary'));
+    const relevant=m.products.filter(d=>E.selection.has(d.id)||exportIssues(d).length);
+    return exportHead(2)+metricGrid([[rows.selected.length,'已选商品'],[rows.pending.length,'待处理'],[m.products.reduce((s,d)=>s+d.images.length,0),'商品图片']])+
+      navRow('menu','批量调整平台售价','仅修改本次平台售价','openBulkPrice()')+
+      navRow('menu','分类转换','按目标平台整理参考分类','go("mapping",true)')+
+      navRow('menu','规格 / 套餐 / 加料转换','查看待核结构和适配详情','go("convert",true)')+
+      section('商品适配')+(exportRows(relevant,'adapt')||empty('暂无待适配商品','请返回勾选商品。'));
+  },
+  mapping:()=>{
+    const m=exportMenu(),profile=platformProfiles[E.platform];
+    setFoot(btn('返回','go("adapt",true)'),btn('应用到本次导出','saveMapping()','primary'));
+    return banner(profile.hint)+m.categories.map(c=>card(`<h3>${H(c)}</h3>${field(profile.category,`<input name="exportMapping" data-source="${H(c)}" value="${H(Object.hasOwn(E.map,c)?E.map[c]:c)}" placeholder="输入本次参考分类">`)}`)).join('');
+  },
+  convert:()=>{
+    const list=exportMenu().products.filter(d=>d.skus.length>1||d.combo.length||d.options.length);
+    setFoot(btn('返回调整规则','go("adapt",true)','primary'));
+    return banner('可核对规格、套餐及加料结构并填写本次转换说明。待核项目的明细会保留在参考文件内。')+
+      (exportRows(list,'convert')||empty('没有待核的复杂结构','普通商品可以继续检查。'));
+  },
+  platformEdit:platformEditorBody,
+  validate:validationBody,
+  fix:issueBody,
+  result:resultBody
+};
+function saveAccount(){
+  const name=$('accountName').value.trim();if(!name){toast('请输入显示名称');return;}
+  S.user={name,phone:$('accountPhone').value.trim()};persist();go('me',true);toast('已保存账号资料');
+}
+
+
+function platformEditorBody(){
+  const e=platformEdit,d=e&&exportProduct(e.id);if(!d)return empty('暂无适配商品','返回工作台后重新选择。');
+  const p=e.draft, profile=platformProfiles[E.platform];
+  setFoot(btn('取消','cancelPlatformEdit()'),btn('应用到本次适配','savePlatformEdit()','primary'));
+  return banner(platformLabels[E.platform]+' · 本次导出适配（临时）')+
+    card(`<div class="row">${thumb(d)}<div class="grow"><h3>${H(d.name)}</h3><small>中央菜单参考价 ${H(priceOf(d))}</small></div></div>`+
+    field('本次参考商品名称',input(p.name||d.name,'tempField("name",this.value)'))+
+    field(profile.category,input(targetCats(d,p).join('、'),'tempCategory(this.value)','多个分类可用顿号分开'))+'<p class="muted">'+H(profile.hint)+'</p>')+
+    section('规格 / SKU')+
+    actualSkus(d).map(s=>card(`<h3>${H(s.name)} · 中央价 ${H(money(s.price))}</h3><div class="grid2">${field('本次规格名',input(p.skuNames[s.id]??s.name,'tempSku("skuNames",'+idText(s.id)+',this.value)'))}${field('本次销售单位',input(p.unitNames[s.id]??s.unit,'tempSku("unitNames",'+idText(s.id)+',this.value)'))}</div>${field('本次适配平台价（元）',input(exportPrice(d,s,p),'tempSku("prices",'+idText(s.id)+',this.value)','可留空','number'))}`,'compact')).join('')+
+    (d.combo.length||d.options.length?card(`<h3>套餐与加料转换</h3><p class="muted">${d.combo.length} 组套餐 · ${d.options.length} 组选项，参考文件将保留明细。</p>${d.combo.length?field('本次套餐转换说明',input(p.comboNote,'tempField("comboNote",this.value)')):''}${d.options.length?field('本次加料转换说明',input(p.optionNote,'tempField("optionNote",this.value)')):''}`):'')+
+    card(`<h3>商品图片（${d.images.length}）</h3><p class="muted">使用中央菜单已维护的商品图片。需要补原图时请返回中央菜单。</p><div class="inline">${d.images.map(x=>`<img class="dish-thumb" alt="商品图" src="${H(x.src)}">`).join('')}</div>`);
+}
+function validationBody(){
+  const r=availableExports();
+  setFoot(btn('返回调整','go("adapt",true)'),`<button class="btn primary" ${r.normal.length?'':'disabled'} onclick="generateExport()">导出文件</button>`);
+  return exportHead(3)+card(`<h3>本次检查</h3><p class="muted">${H(platformLabels[E.platform])}参考文件</p>`)+
+   metricGrid([[exportMenu().products.length,'全部商品'],[r.normal.length,'可导出'],[r.pending.length,'待处理']])+
+   (r.normal.length?banner('可导出 '+r.normal.length+' 项，待处理 '+r.pending.length+' 项。'):banner('当前没有合格选中项，请返回调整或选择商品。','warn'))+
+   section('待处理商品（'+r.pending.length+'）')+
+   (r.pending.map(d=>card(`<button class="row linkrow" onclick="openIssue('${d.id}')">${thumb(d)}<span class="grow"><strong>${H(d.name)}</strong><br><small>${H(exportIssues(d)[0])}</small></span><span class="arrow">›</span></button>`)).join('')||'<p class="muted">没有待处理商品。</p>')+
+   banner('参考表中包含待处理清单。文件供人工处理，兼容性以目标平台实际规则为准。');
+}
+function openIssue(id){E.issueId=id;go('fix',true);}
+function issueBody(){
+  const d=exportProduct(E.issueId);if(!d)return empty('问题商品不可用','请返回检查列表。');
+  const reasons=exportIssues(d);
+  setFoot(btn('返回检查','go("validate",true)'),btn('编辑本次适配',call('openPlatformEdit',d.id,'fix'),'primary'));
+  return card(`<div class="row">${thumb(d)}<div class="grow"><h3>${H(d.name)}</h3><p class="muted">${H(platformLabels[E.platform])}</p></div>${tag(reasons.length?'待处理':'已处理',reasons.length?'warn':'ok')}</div>`)+
+    section('问题详情')+
+    (reasons.map(reason=>card(`<p>${H(reason)}</p>`)).join('')||banner('当前检查已通过。可返回查看选中状态。'))+
+    banner('价格和参考字段可在本次适配中调整。要改源数据，请回中央菜单后重新适配。');
+}
+function exportFileStem(){
+  return [platformLabels[E.platform],exportMenu().name,'演示'].join('_').replace(/[\\/:*?"<>|]/g,'_');
+}
+function generateExport(){
+  const rows=availableExports();
+  if(!rows.normal.length){toast('当前没有合格选中项');return;}
+  try{
+    const pack=referenceFiles(rows);
+    E.result={...pack,normal:rows.normal.length,pending:rows.pending.length,selected:rows.selected.length,delivered:{workbook:false,images:false}};
+    go('result',true);
+  }catch{
+    modal('文件生成失败','<p>本次调整仍可继续使用。请重试生成。</p>'+btn('返回检查','closeModal()','full')+btn('重试生成','generateExport()','primary full'));
+  }
+}
+function getExportFile(kind){
+  const result=E?.result, blob=result?.[kind];if(!blob)return;
+  const link=document.createElement('a'),url=URL.createObjectURL(blob);
+  link.href=url;link.download=result.stem+(kind==='workbook'?'_平台适配参考表.xlsx':'_商品图片.zip');
+  document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+  result.delivered[kind]=true;render();toast('已发起浏览器下载');
+}
+function resultBody(){
+  const r=E.result;if(!r)return empty('文件尚未生成','请返回检查。');
+  setFoot(btn('完成','endExport()','primary'));
+  const completed=(k)=>r.delivered[k]?' · 已发起下载':'';
+  return `<div class="center"><div class="bigicon">${ic('check')}</div><h2>参考文件已生成</h2><p class="muted">${H(platformLabels[E.platform])} · ${H(exportMenu().name)}</p></div>`+
+    metricGrid([[r.normal,'正常导出'],[r.pending,'待处理'],[r.imageCount,'封装图片']])+
+    navRow('menu','下载 XLSX 参考表','七张工作表，含待处理清单'+completed('workbook'),'getExportFile("workbook")')+
+    navRow('image','下载商品图片 ZIP',r.imageCount+' 张中央菜单图片'+completed('images'),'getExportFile("images")')+
+    banner('文件使用演示数据，供核对导出交互和字段。完成后结束本次适配。');
+}
+
+
+const enc=new TextEncoder();
+function crc32(bytes){
+  let crc=0xffffffff;
+  for(const val of bytes){
+    crc^=val;
+    for(let i=0;i<8;i++)crc=(crc>>>1)^(crc&1?0xedb88320:0);
+  }
+  return (crc^0xffffffff)>>>0;
+}
+function zipFiles(entries,type){
+  const parts=[], listing=[];
+  let offset=0,size=0;
+  for(const [name,data] of entries){
+    const n=enc.encode(name), bytes=typeof data==='string'?enc.encode(data):data, crc=crc32(bytes);
+    const local=new Uint8Array(30), l=new DataView(local.buffer);
+    l.setUint32(0,0x04034b50,true);l.setUint16(4,20,true);l.setUint16(6,0x0800,true);
+    l.setUint32(14,crc,true);l.setUint32(18,bytes.length,true);l.setUint32(22,bytes.length,true);l.setUint16(26,n.length,true);
+    const center=new Uint8Array(46), z=new DataView(center.buffer);
+    z.setUint32(0,0x02014b50,true);z.setUint16(4,20,true);z.setUint16(6,20,true);z.setUint16(8,0x0800,true);
+    z.setUint32(16,crc,true);z.setUint32(20,bytes.length,true);z.setUint32(24,bytes.length,true);z.setUint16(28,n.length,true);z.setUint32(42,offset,true);
+    parts.push(local,n,bytes);listing.push(center,n);offset+=30+n.length+bytes.length;size+=46+n.length;
+  }
+  const end=new Uint8Array(22), v=new DataView(end.buffer);
+  v.setUint32(0,0x06054b50,true);v.setUint16(8,entries.length,true);v.setUint16(10,entries.length,true);v.setUint32(12,size,true);v.setUint32(16,offset,true);
+  return new Blob([...parts,...listing,end],{type});
+}
+const xml = value => H(String(value??'').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g,'')).replaceAll('&#39;','&apos;');
+function workbookBlob(sheets){
+  const main='http://schemas.openxmlformats.org/spreadsheetml/2006/main';
+  const rel='http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+  const pack='http://schemas.openxmlformats.org/package/2006/relationships';
+  const ct='http://schemas.openxmlformats.org/package/2006/content-types', header='<?xml version="1.0" encoding="UTF-8"?>';
+  const entries=[
+    ['[Content_Types].xml',header+`<Types xmlns="${ct}"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>${sheets.map((_,i)=>`<Override PartName="/xl/worksheets/sheet${i+1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')}</Types>`],
+    ['_rels/.rels',header+`<Relationships xmlns="${pack}"><Relationship Id="rId1" Type="${rel}/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
+    ['xl/workbook.xml',header+`<workbook xmlns="${main}" xmlns:r="${rel}"><sheets>${sheets.map(([n],i)=>`<sheet name="${xml(n)}" sheetId="${i+1}" r:id="rId${i+1}"/>`).join('')}</sheets></workbook>`],
+    ['xl/_rels/workbook.xml.rels',header+`<Relationships xmlns="${pack}">${sheets.map((_,i)=>`<Relationship Id="rId${i+1}" Type="${rel}/worksheet" Target="worksheets/sheet${i+1}.xml"/>`).join('')}</Relationships>`]
+  ];
+  for(const [i,[,rows]] of sheets.entries()){
+    entries.push(['xl/worksheets/sheet'+(i+1)+'.xml',header+`<worksheet xmlns="${main}"><sheetData>${rows.map((row,j)=>`<row r="${j+1}">${row.map((cell,k)=>`<c r="${String.fromCharCode(65+k)}${j+1}" t="inlineStr"><is><t xml:space="preserve">${xml(cell)}</t></is></c>`).join('')}</row>`).join('')}</sheetData></worksheet>`]);
+  }
+  return zipFiles(entries,'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+}
+function encodeImage(img){
+  const match=/^data:image\/(png|jpeg|webp|gif|avif|bmp);base64,(.+)$/s.exec(img.src);
+  if(!match)return null;
+  return {extension:match[1]==='jpeg'?'jpg':match[1],bytes:Uint8Array.from(atob(match[2]),v=>v.charCodeAt(0))};
+}
+function referenceFiles(r){
+  const data=[...r.normal,...r.pending], imageEntries=[];
+  const productRows=[['商品键','名称','描述','原料','分量','商品类型','状态','目标平台','来源']];
+  const skuRows=[['商品键','规格键','规格名','默认','单位','中央参考价（元）','本次售价（元）','状态']];
+  const comboRows=[['套餐键','组键','组名称','组类型','最少','最多','子商品键','子规格键','子商品名','数量','默认','加价','转换说明']];
+  const optionRows=[['商品键','组名称','必选','最少','最多','选项','默认','加价','转换说明']];
+  const catRows=[['商品键','中央分类','本次参考分类','说明']];
+  const mediaRows=[['商品键','图片键','主/附图','顺序','ZIP 相对路径']];
+  const issueRows=[['商品键','商品名','问题原因','建议']];
+  const normal=new Set(r.normal.map(d=>d.id));
+  for(const d of data){
+    const p=E.patches[d.id],state=normal.has(d.id)?'正常参考':'待处理';
+    productRows.push([d.id,p?.name||d.name,d.description,d.ingredients,d.portion,d.combo.length?'套餐':'菜品',state,platformLabels[E.platform],'本地演示']);
+    actualSkus(d).forEach((s,i)=>skuRows.push([d.id,s.id,p?.skuNames[s.id]??s.name,i===0?'是':'否',p?.unitNames[s.id]??s.unit,s.price,exportPrice(d,s),state]));
+    for(const g of d.combo)for(const item of g.items){
+      const source=product(item.dishId,exportMenu());
+      comboRows.push([d.id,g.id,g.name,g.type,g.min,g.max,item.dishId,item.skuId,source?.name||'',item.qty,item.preset?'是':'否',item.extra,p?.comboNote||'']);
+    }
+    for(const g of d.options)for(const item of g.items)optionRows.push([d.id,g.name,g.required?'是':'否',g.min,g.max,item.name,item.preset?'是':'否',item.extra,p?.optionNote||'']);
+    for(const c of d.cats)catRows.push([d.id,c,p?.cats===null||p?.cats===undefined?(Object.hasOwn(E.map,c)?E.map[c]:c):'','仅供人工参考']);
+    if(p?.cats)for(const c of p.cats)catRows.push([d.id,'',c,'本次人工转换']);
+    d.images.forEach((img,i)=>{
+      const image=encodeImage(img);if(!image)return;
+      const path=d.id+'/'+(i+1)+'-'+img.id+'.'+image.extension;imageEntries.push([path,image.bytes]);mediaRows.push([d.id,img.id,i?'附图':'主图',i+1,path]);
+    });
+    for(const reason of exportIssues(d))issueRows.push([d.id,p?.name||d.name,reason,'核对本次适配或中央菜单信息']);
+  }
+  return {stem:exportFileStem(),imageCount:imageEntries.length,
+    workbook:workbookBlob([['商品信息',productRows],['SKU规格',skuRows],['套餐组成',comboRows],['口味与加料',optionRows],['商品分类',catRows],['图片索引',mediaRows],['待处理清单',issueRows]]),
+    images:zipFiles(imageEntries,'application/zip')};
+}
+render();
+
+</script></body></html>

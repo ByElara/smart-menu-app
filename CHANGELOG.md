@@ -45,3 +45,5 @@
 ## 2026-12-04 V1.1 资料归档
 
 2026-12-04 · 增补 [V1.1 设计资料](docs/product/v1.1-reviewed/README.md)，包含已确认的平台导出页面、阶段核对和原型继承范围。本轮为资料交付。
+
+2026-12-04 · 归档 [V1.1 可点击原型](docs/product/v1.1-reviewed/prototype/智能菜单APP_交互原型_V1.1.html) · [走查与审阅说明](docs/product/v1.1-reviewed/prototype/原型走查与审阅说明.md)。原型由 V1.0 HTML 另存改造，负责人同意上传。本轮交付浏览器交互稿与走查证据。
