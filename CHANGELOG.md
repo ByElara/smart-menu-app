@@ -41,3 +41,8 @@
 | 2026-12-02 | PR #18 正式合并 | [`ae32e0c`](https://github.com/ByElara/smart-menu-app/commit/ae32e0cbdbc76dcd83559feda828a3433da605da) | 最终验收 `5a680b5` 的批量多分类、套餐分类、Flyway V12 和权限负例合入 `main` | 负责人已批准。隔离库 V1–V12、后端 58 项和 Android Debug 构建通过，真机拍照闭环待验收 | [整合复验](docs/engineering/26-bulk-product-categories-v0.1.md#主线整合与验收准备) |
 
 审计提交、审阅及合并状态以 [GitHub Pull Requests](https://github.com/ByElara/smart-menu-app/pulls) 为准。[审计报告](docs/engineering/14-github-repository-integrity-audit.md)
+
+## V1.1 产品交接包｜2026-12-03
+
+- 归档两模块确认基线与 [V1.1 产品设计](docs/product/v1.1/README.md)，新增三平台人工参考导出需求及中央菜单差异说明。
+- 建立逐页原型审计、证据矩阵、数据与验收追溯、开放问题和后续 Codex 指令。交付类型为文档，负责人评审待办。
