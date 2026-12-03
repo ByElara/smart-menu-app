@@ -56,6 +56,11 @@
       "file": "r2-jd-rea-evidence.json",
       "sha256": "d0febec985e5f228b3e1c5586060400eec049f925da2f2c91c403b72b1da9de1",
       "records": 58
+    },
+    {
+      "file": "r2-tb-direct-20261203-43b9ed7c.json",
+      "sha256": "15c671b43678253edc2cfd1e7a219bb0b3b5fe18c2687c97acfc7c97434e20dd",
+      "records": 86
     }
   ],
   "supplementaryLocal": [
@@ -220,7 +225,9 @@
         "classes7.dex me.ele.napos.model.photo.Photo",
         "classes7.dex me.ele.napos.model.photo.PhotoCreation"
       ],
-      "reaEvidenceIds": [],
+      "reaEvidenceIds": [
+        "ev_b9cf7dd1324144297ca824ff4fc54f3cf8045b935fd13e3f55331bccd4d85d3f"
+      ],
       "r1ReaEvidenceIds": [],
       "observation": "DEX field declarations distinguish photoId/status and request imageUrl/type/description.",
       "limits": "No formal product identifier in the observed PhotoCreation fields."
@@ -232,7 +239,9 @@
       "locations": [
         "classes7.dex me.ele.napos.model.food.FoodSpec"
       ],
-      "reaEvidenceIds": [],
+      "reaEvidenceIds": [
+        "ev_b8983caaf588e92939404d16cf7282007bb926da043ec8400e802d64f89b1e47"
+      ],
       "r1ReaEvidenceIds": [],
       "observation": "DEX declarations include spec id/pid/name, price, originalPrice, packageFee, stock, maxStock, specAttribute, packageType and packageGroupList.",
       "limits": "Currency scale, package composition semantics and spec-level sales unit unverified."
@@ -261,7 +270,9 @@
         "classes7.dex NaposFoodImpl.createFoodList at 0x257564 +0x0024",
         "classes8.dex PhotoV2ApiImpl.createFoodListV2ByMenuPhoto at 0x1cb96c +0x0024"
       ],
-      "reaEvidenceIds": [],
+      "reaEvidenceIds": [
+        "ev_e59a77f3df3633f1f9d0b0c20f3a3515e61f133c7b4ee6154150e803e8654183"
+      ],
       "r1ReaEvidenceIds": [],
       "observation": "DEX disassembly confirms two candidate-list create request forms and both client module dispatches.",
       "limits": "No link to the separate Photo object or confirmed server-created items."
