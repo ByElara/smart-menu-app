@@ -4,7 +4,7 @@
 
 | 日期 | 阶段与里程碑 | Commit / PR | 主要变更 | 测试与验收 | 报告 |
 |---|---|---|---|---|---|
-| 2026-12-03 | V1.1 三平台商品格式适配 R1 | `research/v1.1-platform-adaptation` | 三个指定商家端 APK 的样本核验、商品模块定位、能力对照及 R2 清单 | 纯静态分析，待负责人审核 | [R1 总索引](docs/research/platform-adaptation/README.md) |
+| 2026-12-03 | V1.1 三平台商品格式适配 R1 | [PR #19](https://github.com/ByElara/smart-menu-app/pull/19) · `30dcf56` | 三个指定商家端 APK 的样本核验、商品模块定位、能力对照及 R2 清单 | 纯静态分析，负责人验收通过，已合入 `main` | [R1 总索引](docs/research/platform-adaptation/README.md) |
 | 2026-12-02 | 菜品与套餐批量加入分类 V0.1 | `delivery/2026-12-02-bulk-product-categories-v0.1` | 已有分类添加菜品、中央菜单批量分类、多分类与套餐、Flyway V12 | 后端 51 项通过，Android 16 合成菜与套餐真机验证通过 | [本轮报告](docs/engineering/26-bulk-product-categories-v0.1.md) |
 | 2026-12-02 | 真机菜单校对与全选 V0.1 | `delivery/2026-12-02-bulk-menu-review-v0.1` | 本地逐行重读、千问分批校验、预填和一键确认保存、全选与取消全选、Flyway V11 商品资料 | 50 项后端、3 项 OCR 本地测试通过，真机完成全选验收 | [本轮报告](docs/engineering/25-bulk-review-product-details-v0.1.md) |
 | 2026-11-28 | 项目初始化，产品 V1.0 基线首次入档 | [`d86cf70`](https://github.com/ByElara/smart-menu-app/commit/d86cf70) | PRD、HTML 原型、Menu Schema 与案例、四阶段竞品研究和原始 REA 进入根提交 | 产品和研究资料已归档。更早阶段的独立工程提交待核实 | [资料清单](docs/engineering/00-source-inventory.md)、[竞品总索引](前三阶段研究归档/美团管家菜单识别逆向研究总索引.md) |
