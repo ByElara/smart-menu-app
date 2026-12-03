@@ -1,6 +1,6 @@
 # 三平台商品上传与格式适配研究总索引
 
-2026-12-03 · V1.1 定向研究 R1 · 基线 `2af42a6cd1c2ecb537f50ca90646a92b186b6aba` · 分支 `research/v1.1-platform-adaptation`。R1 文档修订已通过负责人验收并归档，[PR #19](https://github.com/ByElara/smart-menu-app/pull/19) 已通过普通 Merge Commit `30dcf56` 合入 `main`。下一阶段为 R2 定向代码追踪。V1.1 的格式转换与导出仍处研究和设计确认阶段。
+2026-12-03 · V1.1 定向研究 R1 · 基线 `2af42a6cd1c2ecb537f50ca90646a92b186b6aba` · 分支 `research/v1.1-platform-adaptation`。R1 文档修订已通过负责人验收并归档，[PR #19](https://github.com/ByElara/smart-menu-app/pull/19) 已通过普通 Merge Commit `30dcf56` 合入 `main`。当前阶段为 [R2 商品业务链路与数据结构定向代码追踪](r2/README.md)，研究证据待负责人审核。V1.1 的格式转换与导出仍处研究和设计确认阶段。
 
 ## 报告与证据
 
