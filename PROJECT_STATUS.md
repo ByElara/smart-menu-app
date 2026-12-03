@@ -1,8 +1,10 @@
 # 智能识别菜单 APP 项目状态
 
-最近更新于 2026-12-02（北京时间）。GitHub 的 [`main`](https://github.com/ByElara/smart-menu-app/tree/main) 和对应 Releases 是正式主档案。状态文件随每轮交付更新。
+最近更新于 2026-12-03（北京时间）。GitHub 的 [`main`](https://github.com/ByElara/smart-menu-app/tree/main) 和对应 Releases 是正式主档案。状态文件随每轮交付更新。
 
 ## 项目和版本
+
+2026-12-03，V1.1 当前处于三平台商品上传与格式适配定向研究阶段。R1 已完成三个指定 APK 的纯静态分析并建立证据索引，独立审核附条件通过，本次文档修订待负责人确认。R1 完成验收后，进入 R2 定向代码追踪。正式 V1.1 产品需求、导出模板验证及研发待后续阶段确认。[R1 总索引](docs/research/platform-adaptation/README.md)
 
 2026-12-02，[PR #18](https://github.com/ByElara/smart-menu-app/pull/18) 经负责人验收，以 [`ae32e0c`](https://github.com/ByElara/smart-menu-app/commit/ae32e0cbdbc76dcd83559feda828a3433da605da) 合入 `main`。最终验收提交为 `5a680b5`，`ae32e0c` 为当前主线业务基线。隔离库 Flyway V1–V12、后端 58 项及 Android Debug 构建通过。本次合并未对真实业务数据库执行 V12。原验收库只读确认仍有 86 道菜、5 条分类关系。Android 16 分类设备证据沿用原合成验收。[工程报告 26](docs/engineering/26-bulk-product-categories-v0.1.md#主线整合与验收准备)
 
@@ -57,7 +59,7 @@
 
 ## 待审批、已知边界与下一步
 
-- 下一阶段为 Android 真机拍照完整闭环验收，包括实际相机拍摄、本地 PaddleOCR、负责人校对保存及重启回读。[无价行复验](docs/engineering/25-bulk-review-product-details-v0.1.md#pr-17-无价行几何判定复验)
+- V1.0 遗留待验收事项为 Android 真机拍照完整闭环，包括实际相机拍摄、本地 PaddleOCR、负责人校对保存及重启回读。[无价行复验](docs/engineering/25-bulk-review-product-details-v0.1.md#pr-17-无价行几何判定复验)
 - 真实菜单清点 v0.1 已通过 [PR #3](https://github.com/ByElara/smart-menu-app/pull/3) 合并。21 个编号样本目录共 37 张原图，按文件字节去重为 35 张，排除已确认近重复后为 34 张。全部图片仍在本地，来源及使用授权待确认。[清点报告](docs/testing/menu-dataset-inventory-v0.1.md) · [逐图清单](docs/testing/menu-dataset-inventory-v0.1.csv)
 - 人工标准测试集 v0.1 的 12 张图选区预标注已通过 [PR #4](https://github.com/ByElara/smart-menu-app/pull/4) 合并。原始草稿保留 112 个文字区域和 49 个价格候选。授权台账覆盖 37 张，云 OCR 发送许可均未开通。[标注规范](docs/testing/menu-gold-standard-annotation-v0.1.md) · [草稿和核验](docs/testing/gold-standard-v0.1/README.md) · [授权登记](docs/testing/dataset-permission-ledger.csv)
 - 等待项目负责人确认 OCR 服务商、预算、可用样本和授权范围。批准后再用有权样本评估中文小字、多栏、价格单位、折行及现场拍摄质量，并分别记录字符识别和配对指标。
