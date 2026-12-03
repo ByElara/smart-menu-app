@@ -1,0 +1,308 @@
+{
+  "stage": "R1",
+  "date": "2026-12-03",
+  "scope": "Static data only. Observations are sample-specific.",
+  "tools": {
+    "jadx": "0.7.1 via REA MCP",
+    "apktoolProbe": {
+      "version": "3.0.3",
+      "reaEvidenceId": "ev_50b37d1d711ab40b498850e16653bf9289449040a2b9e4efd293db7df6e90a8b"
+    },
+    "androidBuildTools": "35.0.0",
+    "resourceInventory": ".NET ZipArchive"
+  },
+  "samples": [
+    {
+      "platform": "美团外卖商家版",
+      "originalFile": "美团外卖商家版.apk.1",
+      "sha256": "809c0c48c5ea78bb3b92e786c7f75936da2754d29e484071154ec3b04b503627",
+      "bytes": 130822252,
+      "package": "com.sankuai.meituan.meituanwaimaibusiness",
+      "versionName": "7.45.0.1",
+      "versionCode": "700450001",
+      "minSdk": "21",
+      "targetSdk": "30",
+      "abi": "arm64-v8a",
+      "dexCount": 15,
+      "nativeLibraryCount": 74,
+      "integrity": "Original and copy SHA-256 matched. Apksigner verified v1 and v2. Certificate ownership not compared.",
+      "evidence": [
+        {
+          "id": "MT-PKG",
+          "reaEvidenceIds": [
+            "ev_c8e6cc1ce214a81d0f2b2735dd7bc4bc2d8ef796a8dbef43ba6cf52fc90748e6"
+          ],
+          "observation": "REA JADX manifest and class inventory; corroborated AAPT2, apksigner and ZIP inventory.",
+          "manifestComponentCounts": {
+            "activity": 465,
+            "service": 86,
+            "receiver": 12,
+            "provider": 32
+          },
+          "jadxClassCount": 45080,
+          "resources": 9957
+        },
+        {
+          "id": "MT-FILE",
+          "reaEvidenceIds": [],
+          "observation": "Zero XLS/XLSX/CSV/TSV/ODS or schema-named JSON in outer ZIP pathname scan.",
+          "limits": "Goods home nested ZIP also checked for spreadsheet extensions; other nested and encoded content not covered."
+        },
+        {
+          "id": "MT-UI",
+          "reaEvidenceIds": [
+            "ev_00e11ce38a778a9f5ca082bb96a5e097c2bdcbc3eb6b89d0f63dfce7d2f0f760"
+          ],
+          "locations": [
+            "assets/flutter_assets/images/goods_manage/",
+            "assets/flutter_assets/assets/flap_internal_bundles/index.txt",
+            "assets/flutter_assets/assets/flap_internal_bundles/mtf__waimai_e_flutter_goods__goods_home__7.20.2.zip"
+          ],
+          "observation": "71 goods_manage resources. Embedded goods_home ZIP contains metadata.json and dsl.bin. Exact top-level class substring GoodsManage had no matches."
+        },
+        {
+          "id": "MT-PHOTO",
+          "reaEvidenceIds": [
+            "ev_87ab1b68eb7dfd75ec5984f5bc21501ae6d26a95fcd998775e980d9d2abb8eff",
+            "ev_13ee00f2e4312d6e92d9ff133c11bacd72270c6155f04cb4a8c5b53070f8b8a5",
+            "ev_9c1311902e62e82eaad46491fc1b41b751058dd6024036ecbc9bd34d0a0d86d2"
+          ],
+          "locations": [],
+          "observation": "PictureRecognizeApi.performSave has a Map parameter and BoxFeeConfig response type. Abstract declaration without local body."
+        },
+        {
+          "id": "MT-SCAN",
+          "reaEvidenceIds": [
+            "ev_730b45f8d04f0e51ff757f2284f317f49245897b18e8ee95dfcf726ede5643c3",
+            "ev_6f383ada299b9f68105f23296b2390b2d35da9dcf2323b1948023e9e5c32c44a",
+            "ev_3d2b6fad3ce9d0873e8c7e93353ca73b49540bc69bf805a630163576d4692342",
+            "ev_398e5dab08e02c213143cbc11a5cc53f950d89bfc516cd90ccced0a1c46e6f47"
+          ],
+          "locations": [
+            "classes5.dex",
+            "com.sankuai.wme.wmproduct.exfood.picture.ScanMenuActivity"
+          ],
+          "observation": "Default ScanMenuActivity code receives an image as URI or a separate image result, passes the image path to uploadAndEncode, checks the picture, and dispatches returned data with category information when response code=0."
+        },
+        {
+          "id": "MT-ADD",
+          "reaEvidenceIds": [
+            "ev_730b45f8d04f0e51ff757f2284f317f49245897b18e8ee95dfcf726ede5643c3",
+            "ev_859656b40c584f60ca5792df7c60cfbcb00c3468ab150fbe784abeddfbc489e3"
+          ],
+          "locations": [
+            "classes5.dex"
+          ],
+          "observation": "AddFoodItemApi.addFoodItem and AddFoodItemView. Classification request builders likewise present."
+        },
+        {
+          "id": "MT-IMG",
+          "reaEvidenceIds": [
+            "ev_730b45f8d04f0e51ff757f2284f317f49245897b18e8ee95dfcf726ede5643c3"
+          ],
+          "locations": [
+            "classes3.dex",
+            "classes5.dex"
+          ],
+          "observation": "ProductUpdateSpuPicsService and response."
+        },
+        {
+          "id": "MT-RETAIL",
+          "reaEvidenceIds": [],
+          "locations": [
+            "assets/ProductDynamicData.json"
+          ],
+          "observation": "productStyle options distinguish barcode and non-barcode items."
+        },
+        {
+          "id": "MT-DEX",
+          "reaEvidenceIds": [],
+          "locations": [
+            "classes14.dex: 推荐关联商品",
+            "classes.dex: application/vnd.ms-excel",
+            "classes8.dex: application/vnd.ms-excel",
+            "lib/arm64-v8a/libapp.so: application/vnd.ms-excel"
+          ],
+          "observation": "Selected literal scan. No call relationship inferred."
+        }
+      ]
+    },
+    {
+      "platform": "淘宝闪购商家版",
+      "originalFile": "1600943598574@NaposApp_13.10.1-arm64-v8a.apk.1",
+      "sha256": "aed82ac5c91bf02b3b8166bc04ae03aceddbcf1d6a025507c650bbaee2187fdb",
+      "bytes": 83888650,
+      "package": "me.ele.napos",
+      "versionName": "13.10.1",
+      "versionCode": "130101",
+      "minSdk": "21",
+      "targetSdk": "30",
+      "abi": "arm64-v8a",
+      "dexCount": 9,
+      "nativeLibraryCount": 104,
+      "integrity": "Original and copy SHA-256 matched. Apksigner verified v1 and v2. Certificate ownership not compared.",
+      "evidence": [
+        {
+          "id": "TB-PKG",
+          "reaEvidenceIds": [
+            "ev_808699e1b6edd10dfabc99554c6c97d599d739aa81a83e5784ba3d2c0414e395"
+          ],
+          "observation": "REA JADX manifest and class inventory; corroborated AAPT2, apksigner and ZIP inventory.",
+          "manifestComponentCounts": {
+            "activity": 415,
+            "service": 69,
+            "receiver": 22,
+            "provider": 21
+          },
+          "jadxClassCount": 36395,
+          "resources": 6810
+        },
+        {
+          "id": "TB-FILE",
+          "reaEvidenceIds": [],
+          "observation": "Zero XLS/XLSX/CSV/TSV/ODS or schema-named JSON in outer ZIP pathname scan.",
+          "limits": "Nested and encoded content not covered."
+        },
+        {
+          "id": "TB-PHOTO",
+          "reaEvidenceIds": [
+            "ev_55fbe1bfc550aef7e3fba1884c2ff968e912e2f92dfd68f060abb79d069e4009",
+            "ev_a48b834149d19175b126b241a4727b2a62ad6a90df6e19157e72ca8e740f2285",
+            "ev_16876ab5262a761d50876924a40b514e9938698cf1d8156a4c8568709e9ff392",
+            "ev_da3e87b8ab0f1aa2536eb6245f58e69009d7d82fb8167aaf56e1f286590fa6d9",
+            "ev_6d350e3048a17dbd1bea62bcbdd188cf2f24a470d8436f2177515fa75827a995"
+          ],
+          "locations": [
+            "me.ele.napos.restaurant.photo.PhotoCreateActivity",
+            "me.ele.napos.restaurant.photo.PhotoCreatePresenter"
+          ],
+          "observation": "Restaurant presenter consumes URI; built-in path reads an image, uploads it and creates a PhotoCreation using returned image URL. Final product creation is unconfirmed."
+        },
+        {
+          "id": "TB-FOOD",
+          "reaEvidenceIds": [
+            "ev_51bf9fe585b3d6a73e95317780748f7026788a9e219589b335e690d0dfbc3efb",
+            "ev_24a499fa31e646e8d0af73770981f2accdd6a380a94467d7c0ee15f4774b711e"
+          ],
+          "locations": [],
+          "observation": "FoodApi.batchUpdateFood, batchUpdateFoodsCategory, getFoodsByCategoryId and category operations."
+        },
+        {
+          "id": "TB-IMG",
+          "reaEvidenceIds": [
+            "ev_24a499fa31e646e8d0af73770981f2accdd6a380a94467d7c0ee15f4774b711e"
+          ],
+          "locations": [],
+          "observation": "FoodApi.uploadGoodPhoto, checkItemPhotoQuality, getItemsByPhoto, searchFoodPhoto."
+        },
+        {
+          "id": "TB-PRICE",
+          "reaEvidenceIds": [
+            "ev_24a499fa31e646e8d0af73770981f2accdd6a380a94467d7c0ee15f4774b711e"
+          ],
+          "locations": [],
+          "observation": "FoodApi.verifySkuPriceModifyLimit and setCategoryAndProperty."
+        },
+        {
+          "id": "TB-MODEL",
+          "reaEvidenceIds": [
+            "ev_9ec94afa6d8085283441022772d61fb80cf8914bfbb382a3097963ad9b79cf6c"
+          ],
+          "locations": [
+            "me.ele.napos.model.food.Food"
+          ],
+          "observation": "Food model includes category IDs, price double, unit, specs, minor images, getSetMeal and getGarnishes."
+        },
+        {
+          "id": "TB-DEX",
+          "reaEvidenceIds": [],
+          "locations": [
+            "classes7.dex: batchUpdateFoodsCategory",
+            "classes8.dex: PhotoCreateParam"
+          ],
+          "observation": "Selected DEX literals."
+        }
+      ]
+    },
+    {
+      "platform": "京东秒送商家",
+      "originalFile": "apk_jingmingguanjia.apk.1",
+      "sha256": "1b92ba70568d501eeaaf4a029f231da4c66fd21b9a6273cbd3eb9beddf2d33ff",
+      "bytes": 65569651,
+      "package": "com.jd.mrd.jingming",
+      "versionName": "9.64.0",
+      "versionCode": "906400",
+      "minSdk": "21",
+      "targetSdk": "33",
+      "abi": "armeabi-v7a",
+      "dexCount": 6,
+      "nativeLibraryCount": 120,
+      "integrity": "Original and copy SHA-256 matched. Apksigner verified v1 and v2. Certificate ownership not compared.",
+      "evidence": [
+        {
+          "id": "JD-PKG",
+          "reaEvidenceIds": [
+            "ev_323422f7db143df215f76dcbebb640f39877f9892d4a9cae3761b6743023ae86"
+          ],
+          "observation": "REA JADX manifest and class inventory; corroborated AAPT2, apksigner and ZIP inventory.",
+          "manifestComponentCounts": {
+            "activity": 355,
+            "service": 57,
+            "receiver": 16,
+            "provider": 10
+          },
+          "jadxClassCount": 20269,
+          "resources": 6550
+        },
+        {
+          "id": "JD-FILE",
+          "reaEvidenceIds": [],
+          "observation": "Zero XLS/XLSX/CSV/TSV/ODS or schema-named JSON in outer ZIP pathname scan.",
+          "limits": "Nested and encoded content not covered."
+        },
+        {
+          "id": "JD-BATCH",
+          "reaEvidenceIds": [
+            "ev_e9ca5b55fbe578773a3bde3a399ac1c884f678b3c9f42431ba8ecb73d7075df3"
+          ],
+          "locations": [
+            "com.jd.mrd.jingming.flutter.activity.batchcreate"
+          ],
+          "observation": "Three Flutter batch creation activities and three MethodChannel classes."
+        },
+        {
+          "id": "JD-ROUTE",
+          "reaEvidenceIds": [
+            "ev_f81195ca0e9e6262d6f87f3ed9925b4c5c6197b4ce730b566d55dc65c4e148ff",
+            "ev_4ea3bda15b9170557402d3d9f7bb4c37109e0b7459eb42ea4ba66d8e2d4f6846"
+          ],
+          "locations": [
+            "classes3.dex",
+            "com.jd.mrd.jingming.flutter.channel.MethodChannelBatchCreateGoodsList"
+          ],
+          "observation": "Flutter channel delegates Map to price/stock page and creates native self-entry intent using batchPName, batchUpc and actionType."
+        },
+        {
+          "id": "JD-UI",
+          "reaEvidenceIds": [
+            "ev_76594edd7e9a3766bfef8246a84eb81aa390159234cbeb662f22e58c1aed95cd"
+          ],
+          "locations": [
+            "assets/flutter_assets/packages/djsj_business_component/images/goods/"
+          ],
+          "observation": "Manual/photo/scan/category icons. Case-sensitive top-level DEX class search PhotoCreate returned zero."
+        },
+        {
+          "id": "JD-DEX",
+          "reaEvidenceIds": [],
+          "locations": [
+            "classes3.dex: batchCreateSearchGoods, toPhotoCreatePage",
+            "classes4.dex: batchCreateSearchGoods",
+            "lib/armeabi-v7a/libapp.so: toPhotoCreatePage"
+          ],
+          "observation": "Selected DEX and AOT literals."
+        }
+      ]
+    }
+  ]
+}

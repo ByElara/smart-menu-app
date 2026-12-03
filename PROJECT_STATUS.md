@@ -1,8 +1,10 @@
 # 智能识别菜单 APP 项目状态
 
-最近更新于 2026-12-02（北京时间）。GitHub 的 [`main`](https://github.com/ByElara/smart-menu-app/tree/main) 和对应 Releases 是正式主档案。状态文件随每轮交付更新。
+最近更新于 2026-12-03（北京时间）。GitHub 的 [`main`](https://github.com/ByElara/smart-menu-app/tree/main) 和对应 Releases 是正式主档案。状态文件随每轮交付更新。
 
 ## 项目和版本
+
+2026-12-03，V1.1 进入三平台商品上传与格式适配定向研究。R1 已进行三个指定 APK 的纯静态分析并建立证据索引，待负责人审核。正式 V1.1 产品需求、导出模板验证及研发待后续阶段确认。[R1 总索引](docs/research/platform-adaptation/README.md)
 
 2026-12-02，[PR #18](https://github.com/ByElara/smart-menu-app/pull/18) 经负责人验收，以 [`ae32e0c`](https://github.com/ByElara/smart-menu-app/commit/ae32e0cbdbc76dcd83559feda828a3433da605da) 合入 `main`。最终验收提交为 `5a680b5`，`ae32e0c` 为当前主线业务基线。隔离库 Flyway V1–V12、后端 58 项及 Android Debug 构建通过。本次合并未对真实业务数据库执行 V12。原验收库只读确认仍有 86 道菜、5 条分类关系。Android 16 分类设备证据沿用原合成验收。[工程报告 26](docs/engineering/26-bulk-product-categories-v0.1.md#主线整合与验收准备)
 
