@@ -1,0 +1,233 @@
+{
+  "stage": "R3",
+  "baseline": "705daa5f36b7e05628bdff160eeb607ccf1a372e",
+  "checkedDate": "2026-12-03",
+  "timezone": "Asia/Shanghai",
+  "targetChannel": "目标平台餐饮商品文件新建",
+  "gradeDefinitions": {
+    "A": "官方文件本体或实际可核验的导入行为直接证明",
+    "B": "官方文档、客户端代码或请求模型明确支持",
+    "C": "页面、资源、第三方或间接线索",
+    "D": "待验证推测"
+  },
+  "officialTemplates": [
+    {
+      "platform": "美团外卖",
+      "status": "未取得目标餐饮建品模板",
+      "downloadedAt": null,
+      "sha256": null
+    },
+    {
+      "platform": "淘宝闪购",
+      "status": "未取得目标餐饮建品模板",
+      "downloadedAt": null,
+      "sha256": null
+    },
+    {
+      "platform": "京东秒送",
+      "status": "未取得目标餐饮建品模板",
+      "downloadedAt": null,
+      "sha256": null
+    }
+  ],
+  "entries": [
+    {
+      "id": "R3-MT-01",
+      "platform": "美团外卖",
+      "grade": "B",
+      "subject": "官方新商家手册第 11 页",
+      "source": "https://s3plus.meituan.net/v1/mss_1161d28e78554b4390e03672b19f818f/waimai-cd-fe-agent/%E6%96%B0%E5%95%86%E5%AE%B6%E6%9C%8D%E5%8A%A1%E6%89%8B%E5%86%8C.pdf#page=11",
+      "confirmed": "手动、复制、快速录菜、语音、拍菜单录菜",
+      "unconfirmed": "现网角色、文件入口与结果"
+    },
+    {
+      "id": "R3-MT-02",
+      "platform": "美团外卖",
+      "grade": "B",
+      "subject": "R2 Android 扫描、保存、商品图",
+      "source": "../r2/evidence-index-r2.json",
+      "confirmed": "相册/相机单图扫描；独立新增 SPU/首 SKU；商品图通过已有 SPU 关联 URL",
+      "unconfirmed": "扫描回执到保存，表格字段、图片关联及结果",
+      "apkVersion": "7.45.0.1",
+      "code": "ScanMenuActivity.onActivityResult/uploadAndEncode; b.h()/a(); Flutter 商品桥接 b.a(String,PicUrls)",
+      "priorEvidence": "R2-MT-001/003/004/005"
+    },
+    {
+      "id": "R3-MT-03",
+      "platform": "美团外卖",
+      "grade": "B",
+      "subject": "官方合作中心商品同步",
+      "source": "https://developer.waimai.meituan.com/home/guide/4",
+      "confirmed": "餐饮 API 批创/更新、分类，商品编码补充工具支持导出后补充再导入",
+      "unconfirmed": "新建菜品文件导入、模板和批次处理"
+    },
+    {
+      "id": "R3-MT-04",
+      "platform": "美团管家收银，旁证",
+      "grade": "B",
+      "subject": "官方收银 FAQ",
+      "source": "https://rms.meituan.com/FAQ/FAQDetail/3405",
+      "confirmed": "PC 浏览器下载模板、上传菜品文件",
+      "unconfirmed": "模板字节及字段；证据只覆盖收银"
+    },
+    {
+      "id": "R3-MT-05",
+      "platform": "美团闪购零售，旁证",
+      "grade": "C",
+      "subject": "院校实训材料第 42 页",
+      "source": "https://jwc.qqhrit.com/__local/2/AC/59/D49FFC08BB41B23E578F3B4000F_E8B3DDDF_C0EB19.pdf?e=.pdf#page=42",
+      "confirmed": "历史零售界面显示 Excel 批量新建和批量传图",
+      "unconfirmed": "目标餐饮账号、现网权限及模板"
+    },
+    {
+      "id": "R3-MT-06",
+      "platform": "美团外卖",
+      "grade": "C",
+      "subject": "第三方网页操作说明",
+      "source": "https://www.php.cn/faq/1989753.html",
+      "confirmed": "声称餐饮网页后台提供 Excel 导入",
+      "unconfirmed": "入口、店型、模板、字段、数量均待官方或账号验证"
+    },
+    {
+      "id": "R3-MT-07",
+      "platform": "美团外卖",
+      "grade": "B",
+      "subject": "官方发布管理规范第 5 页",
+      "source": "https://s3plus.sankuai.com/v1/mss_e602b0ee72a245fd9997b7276211d882/waimai-cfe-custom/%E7%BE%8E%E5%9B%A2%E5%A4%96%E5%8D%96%E5%B9%B3%E5%8F%B0%E4%BF%A1%E6%81%AF%E5%8F%91%E5%B8%83%E7%AE%A1%E7%90%86%E8%A7%84%E8%8C%83.pdf#page=5",
+      "confirmed": "菜品发布图片内容有明确限制，菜单照片不能充当菜品发布图",
+      "unconfirmed": "文件导入图片表达及尺寸容量"
+    },
+    {
+      "id": "R3-MT-08",
+      "platform": "美团外卖",
+      "grade": "B",
+      "subject": "官方商家版服务协议第 13 页",
+      "source": "https://rules-center.meituan.com/v1/mss_7482cc6672ce4e76a32d7d7c3161ac24/rules-center/69fa4818-73c1-4769-97d6-d66aa96132e1-7043929/%E7%BE%8E%E5%9B%A2%E5%A4%96%E5%8D%96%E5%95%86%E5%AE%B6%E7%89%88%E7%94%A8%E6%88%B7%E6%9C%8D%E5%8A%A1%E5%8D%8F%E8%AE%AE.pdf?openInApp=2#page=13",
+      "confirmed": "列出官方网页及 App",
+      "unconfirmed": "本次公开读取未能进入商品后台；PC 独立客户端商品功能未核"
+    },
+    {
+      "id": "R3-TB-01",
+      "platform": "淘宝闪购",
+      "grade": "B",
+      "subject": "官方商家版电脑端产品页",
+      "source": "https://shop.ele.me/apps/pc/",
+      "confirmed": "电脑端覆盖小店、连锁、商超的商品和分类管理",
+      "unconfirmed": "文件入口和角色"
+    },
+    {
+      "id": "R3-TB-02",
+      "platform": "淘宝闪购",
+      "grade": "B",
+      "subject": "R2 Android 素材、字段及照片候选保存",
+      "source": "../r2/evidence-index-r2.json",
+      "confirmed": "照片素材对象、两条候选建品分支及失败清单；另有已有商品批改",
+      "unconfirmed": "文件模板、素材与商品落库关系、结果回读",
+      "apkVersion": "13.10.1",
+      "code": "PhotoCreatePresenter; ShopEditFoodFromPhotoActivity.confirmAndSaveOperate; ShopEditFoodFromPhotoPresenter.saveFoodUpload/saveFoodUploadV2; Food/FoodSpec",
+      "priorEvidence": "R2-TB-001～010"
+    },
+    {
+      "id": "R3-TB-03",
+      "platform": "淘宝闪购",
+      "grade": "B",
+      "subject": "官方 Android 权限用途",
+      "source": "https://terms.alicdn.com/legal-agreement/terms/suit_bu1_other/suit_bu1_other202106161726_52742.html",
+      "confirmed": "拍摄和读取图片支持菜品信息发布；另有语音录菜用途",
+      "unconfirmed": "权限用途不能证明某店型功能开通或表格支持"
+    },
+    {
+      "id": "R3-TB-04",
+      "platform": "淘宝闪购",
+      "grade": "B",
+      "subject": "官方服务商平台",
+      "source": "https://open.shop.ele.me/",
+      "confirmed": "存在服务商对接渠道",
+      "unconfirmed": "商品文件格式、单店授权范围"
+    },
+    {
+      "id": "R3-TB-05",
+      "platform": "淘宝闪购",
+      "grade": "C",
+      "subject": "第三方商家操作文章",
+      "source": "https://shangjiazhushou.com/article/23972839-1505",
+      "confirmed": "声称后台可下载 Excel 模板",
+      "unconfirmed": "缺实际模板和可靠账号范围；文章数量口径不采纳"
+    },
+    {
+      "id": "R3-TB-06",
+      "platform": "淘宝闪购",
+      "grade": "B",
+      "subject": "官方商家中心手机端页面",
+      "source": "https://shop.ele.me/",
+      "confirmed": "可确认手机端下载及商品管理介绍",
+      "unconfirmed": "浏览器登录后的商品工作台位置待核"
+    },
+    {
+      "id": "R3-JD-01",
+      "platform": "京东秒送",
+      "grade": "B",
+      "subject": "官方测试账号操作手册第五节",
+      "source": "https://opendj.jd.com/staticnew/widgets/doc/cs-account.html",
+      "confirmed": "测试商家商品生成及门店可售/库存分层；测试门店有分类与资质约束",
+      "unconfirmed": "生产店型的文件导入、角色与数量限制"
+    },
+    {
+      "id": "R3-JD-02",
+      "platform": "京东秒送",
+      "grade": "B",
+      "subject": "R2 Android 标库/批创相关路径",
+      "source": "../r2/evidence-index-r2.json",
+      "confirmed": "候选列表、批创价格库存 Map 与结果页、SKU 分类入口；独立 SKU 详情",
+      "unconfirmed": "正式写入、逐项结果、餐饮开通和文件入口",
+      "apkVersion": "9.64.0",
+      "code": "GoodsCreateSelectPriceVm; JMRouter.toBatchCreatePriceStockPage/toBatchCreateResult; MethodChannelBatchCreateResult; GoodsInfoVm",
+      "priorEvidence": "R2-JD-001～007"
+    },
+    {
+      "id": "R3-JD-03",
+      "platform": "京东秒送",
+      "grade": "B",
+      "subject": "官方新增商品 API 文档",
+      "source": "https://opendj.jd.com/api/getApiDetail/180/15d4b89c8ae14f469a65e915bd7bdb2d.htm",
+      "confirmed": "API 需授权；存在类目级 UPC 差异和图片 URL 处理",
+      "unconfirmed": "文件模板中的图片和 UPC、餐饮套餐"
+    },
+    {
+      "id": "R3-JD-04",
+      "platform": "京东秒送",
+      "grade": "B",
+      "subject": "官方新增商品消息来源枚举",
+      "source": "https://opendj.jd.com/staticnew/widgets/api/MQCreateSku.html",
+      "confirmed": "区分商家中心手工、标库批创、京明标库批创、复制、外部系统导入、开放平台",
+      "unconfirmed": "外部系统导入的文件格式、入口、商户权限"
+    },
+    {
+      "id": "R3-JD-05",
+      "platform": "京东秒送",
+      "grade": "B",
+      "subject": "官方授权说明",
+      "source": "https://opendj.jd.com/staticnew/widgets/doc/isv-jr.html",
+      "confirmed": "商家中心地址和入驻账号；系统对接按方案授权",
+      "unconfirmed": "账号颗粒度、后台文件权限、PC 独立桌面应用"
+    },
+    {
+      "id": "R3-JD-06",
+      "platform": "京东秒送",
+      "grade": "B",
+      "subject": "旧开放平台迁移公告",
+      "source": "https://opendj.jd.com/index.html",
+      "confirmed": "公告称迁往 open.jd.com，旧站计划于 2026 Q4 下线",
+      "unconfirmed": "实际下线日期和新版各文档迁移状态"
+    },
+    {
+      "id": "R3-TB-07",
+      "platform": "淘宝闪购",
+      "grade": "B",
+      "subject": "官方餐饮入驻协议第 3.9 条",
+      "source": "https://kaidian.ele.me/contract",
+      "confirmed": "餐饮商家可使用账号登录订餐商家后台",
+      "unconfirmed": "匿名访问未定位后台商品菜单或文件入口"
+    }
+  ]
+}
