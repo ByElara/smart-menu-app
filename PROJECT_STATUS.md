@@ -4,7 +4,7 @@
 
 ## 项目和版本
 
-2026-12-04，V1.1 首批多菜单、识别归属与回读已在研发分支实现，Flyway V13、后端 60 项、合成 V12 数据升级和 Android 36 模拟器回读通过，Android Debug 与 Release 已构建。待负责人验收与合并。A12 真机实拍仍待复验。[工程报告 27](docs/engineering/27-v11-menu-task-ownership.md)
+2026-12-04，V1.1 首批多菜单、识别归属与回读已在研发分支实现，Flyway V13、后端 60 项、合成 V12 数据升级和 Android 36 模拟器回读通过，Android Debug 与 Release 已构建。待负责人验收与合并。A12 真机实拍仍待复验。[工程报告 27](docs/engineering/27-v11-menu-task-ownership.md) · [研发 PR #24](https://github.com/ByElara/smart-menu-app/pull/24) · [预发行](https://github.com/ByElara/smart-menu-app/releases/tag/delivery/2026-12-04-v11-menu-task-ownership)
 
 2026-12-03，V1.1 三平台定向研究已完成 R1 和 R2。[PR #19](https://github.com/ByElara/smart-menu-app/pull/19) 与 [PR #20](https://github.com/ByElara/smart-menu-app/pull/20) 均已合入 main，R2 归档为 `705daa5`。R3 已完成公开渠道、文件模板线索、商家权限与结果的资料核查，研究交付待负责人审核。三平台目标餐饮商品导入模板及真实回执待获准账号验证。V1.1 无授权格式转换与文件导出为确定需求，当前可设计人工参考文件，官方模板兼容待验证。[R3 研究总览](docs/research/platform-adaptation/r3/README.md)
 
