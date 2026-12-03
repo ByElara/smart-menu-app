@@ -1,0 +1,461 @@
+{
+  "stage": "R2",
+  "baseline": "16fe294310f4ead742ab17ec685941591a00e931",
+  "tools": [
+    "REA MCP",
+    "JADX headless 0.7.1",
+    "Android Build Tools 35.0.0 dexdump",
+    "Direct DEX class definitions"
+  ],
+  "evidenceGrades": {
+    "A": "Observed method chain for the exact scoped behavior",
+    "B": "Model, serialization or request shape",
+    "C": "Route, resource or string lead",
+    "D": "Inference requiring verification"
+  },
+  "samples": [
+    {
+      "platform": "美团外卖商家版",
+      "originalFile": "美团外卖商家版.apk.1",
+      "package": "com.sankuai.meituan.meituanwaimaibusiness",
+      "versionName": "7.45.0.1",
+      "sha256": "809c0c48c5ea78bb3b92e786c7f75936da2754d29e484071154ec3b04b503627"
+    },
+    {
+      "platform": "淘宝闪购商家版",
+      "originalFile": "1600943598574@NaposApp_13.10.1-arm64-v8a.apk.1",
+      "package": "me.ele.napos",
+      "versionName": "13.10.1",
+      "sha256": "aed82ac5c91bf02b3b8166bc04ae03aceddbcf1d6a025507c650bbaee2187fdb"
+    },
+    {
+      "platform": "京东秒送商家",
+      "originalFile": "apk_jingmingguanjia.apk.1",
+      "package": "com.jd.mrd.jingming",
+      "versionName": "9.64.0",
+      "sha256": "1b92ba70568d501eeaaf4a029f231da4c66fd21b9a6273cbd3eb9beddf2d33ff"
+    }
+  ],
+  "nativeBundlesLocal": [
+    {
+      "file": "r1-rea-evidence.json",
+      "sha256": "e2aaed0ceeb69619fe72ec51c8023624e36937d278965702ece8476183eaacb7",
+      "records": 49
+    },
+    {
+      "file": "r2-mt-rea-evidence.json",
+      "sha256": "1218093f745e5eec29e8620938afeaa45970ea97200030d34a232827519bac39",
+      "records": 60
+    },
+    {
+      "file": "r2-tb-rea-20261203-7c4e6e6b.json",
+      "sha256": "1218093f745e5eec29e8620938afeaa45970ea97200030d34a232827519bac39",
+      "records": 60
+    },
+    {
+      "file": "r2-jd-rea-evidence.json",
+      "sha256": "d0febec985e5f228b3e1c5586060400eec049f925da2f2c91c403b72b1da9de1",
+      "records": 58
+    },
+    {
+      "file": "r2-tb-direct-20261203-43b9ed7c.json",
+      "sha256": "15c671b43678253edc2cfd1e7a219bb0b3b5fe18c2687c97acfc7c97434e20dd",
+      "records": 86
+    }
+  ],
+  "supplementaryLocal": [
+    {
+      "file": "r2-mt-dex/classes3.txt",
+      "sha256": "e74ed1db313f854e85b85c59cd0160f4dc5a5686ee5e701d6212a5f3d3ff27cb"
+    },
+    {
+      "file": "r2-mt-dex/classes5.txt",
+      "sha256": "c822f52f7e935dea23d35bcb5c5f1bc1296f2d5aa141dd0e3922701fc41eef81"
+    },
+    {
+      "file": "r2-tb-classes7.txt",
+      "sha256": "95d7d818ca588561d805d52f1de8bd54b02b8913e99da13da1d0dbbc03340b56"
+    },
+    {
+      "file": "r2-tb-classes8.txt",
+      "sha256": "b5432539670c9bddbdd2b3a50ea1842f40d5e569daa0851137bee9b60c77f081"
+    },
+    {
+      "file": "r2-jd-dexdump.txt",
+      "sha256": "ad7b9f5e0b3e6f12b184c8df532f5a5983e6ed6d5a6ff7d17d11867107231492"
+    }
+  ],
+  "notes": "Raw bundles can contain evidence across platform scopes. Entries without a dedicated REA record use the listed DEX class/method/offset from the SHA-bound APK; REA anchors are supplied where retained and their scope is described. All raw artifacts are local.",
+  "entries": [
+    {
+      "id": "R2-MT-001",
+      "grade": "A",
+      "sampleSha256": "809c0c48c5ea78bb3b92e786c7f75936da2754d29e484071154ec3b04b503627",
+      "reaEvidenceIds": [
+        "ev_57433d0958f26db3d6e2f6743b6c517866783480266fe204df0952175c3c7878",
+        "ev_3d2b6fad3ce9d0873e8c7e93353ca73b49540bc69bf805a630163576d4692342",
+        "ev_398e5dab08e02c213143cbc11a5cc53f950d89bfc516cd90ccced0a1c46e6f47"
+      ],
+      "locations": [
+        "classes5.dex FoodUtil.uploadMenuPicturePopup @0x144844 +0x001e, @0x144898 +0x0036..0x004b",
+        "classes5.dex FoodUtil$6.onClick @0x142b7c +0x0004..0x0006; FoodUtil$7.onClick @0x142bc4 +0x0004..0x0006",
+        "classes5.dex ScanMenuActivity.onCreate @0x124b28, onActivityResult @0x124978, uploadAndEncode @0x124ce8"
+      ],
+      "observation": "菜单图选择弹层的相册和相机监听器分别以 10006、10007 启动，识别页接收单图路径，上传时带分类 ID，成功回调传出识别 data、分类名和 ID。",
+      "limits": "确认样本中相册和相机两条静态分支。运行开通、URI 内容提供方、多页支持、返回模型和正式保存待核验。",
+      "apkSha256": "809c0c48c5ea78bb3b92e786c7f75936da2754d29e484071154ec3b04b503627",
+      "dexSource": "r2-mt-dex/classes5.txt",
+      "dexDirect": "FoodUtil 的两个监听器分别以 10006、10007 启动相册和相机；ScanMenuActivity 接收单图路径并传入分类 ID。",
+      "reaScope": "REA 方法记录用于定位弹层、回调与上传入口；两个请求码与启动器的对应关系以 DEX 指令为准。"
+    },
+    {
+      "id": "R2-MT-002",
+      "grade": "A",
+      "sampleSha256": "809c0c48c5ea78bb3b92e786c7f75936da2754d29e484071154ec3b04b503627",
+      "reaEvidenceIds": [
+        "ev_b6c1414717ae863ff58ea93532e5bf486cd650788aa72682d466f1f023679cc5"
+      ],
+      "locations": [
+        "classes5.dex com.sankuai.wme.wmproduct.exfood.picture.activity.PicturePreviewActivity.onCreate(Bundle)"
+      ],
+      "observation": "预览页读取默认 0 的 Intent 整型资源 ID，存在有效资源时用 ImageView.setImageResource，否则退出。",
+      "limits": "仅定位本地资源预览行为，识别返回路由的接收者尚未接通。",
+      "apkSha256": "809c0c48c5ea78bb3b92e786c7f75936da2754d29e484071154ec3b04b503627"
+    },
+    {
+      "id": "R2-MT-003",
+      "grade": "A",
+      "sampleSha256": "809c0c48c5ea78bb3b92e786c7f75936da2754d29e484071154ec3b04b503627",
+      "reaEvidenceIds": [
+        "ev_2d70ed85e26990c7eeea1bfced563dbe9ed23f88def3717c84805670e37fdcaf",
+        "ev_427783ee491f1dcc25a139b55c0f1eb006816ef2cb8a17378d96acb05afb5679"
+      ],
+      "locations": [
+        "classes5.dex com.sankuai.wme.wmproduct.exfood.fooditem.b.h() @0x1226ac +0x003e..0x0097",
+        "classes5.dex b.a(a$b,WmProductSkuVo,double) @0x122c50 +0x0026..0x003c",
+        "classes5.dex b.a() @0x1228e0 +0x0018..0x0091; direct invoke code-unit +0x006e method@0x15f4",
+        "classes5.dex b$1.a(BaseResponse) @0x122328 +0x002a..0x006d"
+      ],
+      "observation": "名称和价格从表单写入 SPU，首 SKU 同步写入价格及规格、包材和库存字段。SPU 以 JSON 字符串提交，回调将本地 SPU 传回视图。",
+      "limits": "默认值限于该新增路径。金额业务单位、多规格组合、服务端返回商品 ID 和列表回读待核验。",
+      "apkSha256": "809c0c48c5ea78bb3b92e786c7f75936da2754d29e484071154ec3b04b503627",
+      "dexSource": "r2-mt-dex/classes5.txt",
+      "dexDirect": "DEX 显示同一表单价格写入 SPU 和首个 SKU，SPU 经 Gson 序列化后传入 addFoodItem；回调 +0x006d 将本地 SPU 交给 AddFoodItemView$a.b。",
+      "reaScope": "REA 调用引用用于定位 addFoodItem 调用者；接口类检查记录提供泛型签名，表单赋值与回调指令由 DEX 直接支持。",
+      "declarationEvidence": {
+        "grade": "B",
+        "location": "classes5.dex com.sankuai.wme.wmproduct.exfood.fooditem.AddFoodItemApi.addFoodItem(String,String,String,String,String,String), method@0x15f4; REA interface class signature",
+        "observation": "声明返回 Observable<BaseResponse<BoxFeeConfig>>。"
+      }
+    },
+    {
+      "id": "R2-MT-004",
+      "grade": "A",
+      "sampleSha256": "809c0c48c5ea78bb3b92e786c7f75936da2754d29e484071154ec3b04b503627",
+      "reaEvidenceIds": [
+        "ev_7cc13a3502b7206c4cf80ada85bf7ac737a0ace38f7a64ca33e402d05b8b8c1f",
+        "ev_d7a079779d1eec95a940879958d25bfb7ce78c41bbfd7bc31f6dea2618e18122",
+        "ev_d9be6ca732e3f449a3d9a07f2989d5bd3721292d3e393b1dd0159faa58244dba"
+      ],
+      "locations": [
+        "classes3.dex com.sankuai.wme.flutter.plugins.business.goods.b.a(String,PicUrls) @0x16a908 +0x001e..0x0099",
+        "classes3.dex b.a(b,String,PicUrls) @0x16a58c +0x001f..0x009a",
+        "classes3.dex b$3.a(ProductUpdateSpuPicsResponse) @0x16a0d0 +0x0029"
+      ],
+      "observation": "两处桥接以 PicUrls 大图 URL 形成单元素的 pics JSON 字符串，并以 picType 和 spuId 关联已有商品，调用 ProductUpdateSpuPicsService.updateSpuPics。响应回调读取泛型 data。",
+      "limits": "这里只确认图片引用关联。正式图片二进制上传参数、主附图角色和排序、多张同批及服务端数量规则待核验。",
+      "apkSha256": "809c0c48c5ea78bb3b92e786c7f75936da2754d29e484071154ec3b04b503627",
+      "dexSource": "r2-mt-dex/classes3.txt",
+      "dexDirect": "DEX 显示两处桥接读取大图 URL，构造单元素 pics JSON 数组，并以 picType、spuId 调用图片更新接口。",
+      "reaScope": "REA 类与引用记录用于定位桥接类、图片接口和响应类；数组构造与实际参数由 DEX 指令支持。"
+    },
+    {
+      "id": "R2-MT-005",
+      "grade": "A",
+      "sampleSha256": "809c0c48c5ea78bb3b92e786c7f75936da2754d29e484071154ec3b04b503627",
+      "reaEvidenceIds": [
+        "ev_57433d0958f26db3d6e2f6743b6c517866783480266fe204df0952175c3c7878",
+        "ev_398e5dab08e02c213143cbc11a5cc53f950d89bfc516cd90ccced0a1c46e6f47",
+        "ev_427783ee491f1dcc25a139b55c0f1eb006816ef2cb8a17378d96acb05afb5679"
+      ],
+      "locations": [
+        "classes5.dex ScanMenuActivity.onCreate and uploadAndEncode",
+        "classes5.dex b.a() @0x1228e0 +0x003f"
+      ],
+      "observation": "菜单图入口从 Intent 读取分类 ID 和名称，识别请求及结果路由传分类；独立商品新增路径显式写 category_id=0。",
+      "limits": "tagId 与 category_id 之间的映射、服务端归类约束及多分类待验证。",
+      "apkSha256": "809c0c48c5ea78bb3b92e786c7f75936da2754d29e484071154ec3b04b503627",
+      "dexSource": "r2-mt-dex/classes5.txt",
+      "declarationEvidence": {
+        "grade": "B",
+        "location": "classes5.dex com.sankuai.wme.wmproduct.exfood.data.SaveCategoryRequestBuilder.request(String); WmProductSpuVo.category_id:J (field@0xf975)",
+        "observation": "可见独立分类请求声明和 long 类型的 category_id；新增接口响应泛型声明见 R2-MT-003 的 B 级证据。"
+      },
+      "dexDirect": "DEX 指令直接支持识别路径读取和转交分类上下文，以及新增路径显式写入 0。",
+      "reaScope": "REA 方法与调用引用用于定位分类路径和新增调用者。"
+    },
+    {
+      "id": "R2-TB-001",
+      "grade": "A",
+      "apkSha256": "aed82ac5c91bf02b3b8166bc04ae03aceddbcf1d6a025507c650bbaee2187fdb",
+      "locations": [
+        "classes8.dex me.ele.napos.restaurant.photo.PhotoCreatePresenter.onCreateFood/uploadImage/createPhoto",
+        "PhotoCreatePresenter$2.onSuccess"
+      ],
+      "reaEvidenceIds": [],
+      "r1ReaEvidenceIds": [
+        "ev_16876ab5262a761d50876924a40b514e9938698cf1d8156a4c8568709e9ff392",
+        "ev_da3e87b8ab0f1aa2536eb6245f58e69009d7d82fb8167aaf56e1f286590fa6d9",
+        "ev_6d350e3048a17dbd1bea62bcbdd188cf2f24a470d8436f2177515fa75827a995"
+      ],
+      "observation": "URI to upload, URL to PhotoCreation, restaurant-scoped Photo callback and event.",
+      "limits": "No linked Food save in this material chain."
+    },
+    {
+      "id": "R2-TB-002",
+      "grade": "B",
+      "apkSha256": "aed82ac5c91bf02b3b8166bc04ae03aceddbcf1d6a025507c650bbaee2187fdb",
+      "locations": [
+        "classes7.dex me.ele.napos.model.food.Food"
+      ],
+      "reaEvidenceIds": [
+        "ev_e6ed10b2c5fd5a95801e9c8ec08376502592d5892a737d8b9d404f80ced4e9c2"
+      ],
+      "r1ReaEvidenceIds": [
+        "ev_9ec94afa6d8085283441022772d61fb80cf8914bfbb382a3097963ad9b79cf6c"
+      ],
+      "observation": "Food class fields identify restaurant/category, image URL/hash/minor-image list, quantity, prices, inventory, specs, meal and garnishes.",
+      "limits": "These are not server required fields or confirmed multi-category membership."
+    },
+    {
+      "id": "R2-TB-003",
+      "grade": "B",
+      "apkSha256": "aed82ac5c91bf02b3b8166bc04ae03aceddbcf1d6a025507c650bbaee2187fdb",
+      "locations": [
+        "classes7.dex me.ele.napos.model.food.BatchFood",
+        "classes7.dex me.ele.napos.api.FoodApi"
+      ],
+      "reaEvidenceIds": [
+        "ev_b4a15c58e8d62ddc9976f8d1f189cde09c0b39ef353be7257327d018d4f18ad6",
+        "ev_41d62c158b6361e808c145cb8c6ada7db55c8a82e0d68de8782c2910d3279e4b",
+        "ev_5fb1623dda743df33a3e3594ce9a18f9d6a805e3e9cbf18881655bc8cde8e482"
+      ],
+      "r1ReaEvidenceIds": [
+        "ev_24a499fa31e646e8d0af73770981f2accdd6a380a94467d7c0ee15f4774b711e"
+      ],
+      "observation": "BatchFood has itemIds, specifications, properties, minPurchaseQuantity, unit, description and setMeal. FoodApi declares batch edits and category changes.",
+      "limits": "Interface declarations alone do not establish persistence or partial-failure behavior."
+    },
+    {
+      "id": "R2-TB-004",
+      "grade": "B",
+      "apkSha256": "aed82ac5c91bf02b3b8166bc04ae03aceddbcf1d6a025507c650bbaee2187fdb",
+      "locations": [
+        "classes7.dex me.ele.napos.model.photo.Photo",
+        "classes7.dex me.ele.napos.model.photo.PhotoCreation"
+      ],
+      "reaEvidenceIds": [
+        "ev_b9cf7dd1324144297ca824ff4fc54f3cf8045b935fd13e3f55331bccd4d85d3f"
+      ],
+      "r1ReaEvidenceIds": [],
+      "observation": "DEX field declarations distinguish photoId/status and request imageUrl/type/description.",
+      "limits": "No formal product identifier in the observed PhotoCreation fields."
+    },
+    {
+      "id": "R2-TB-005",
+      "grade": "B",
+      "apkSha256": "aed82ac5c91bf02b3b8166bc04ae03aceddbcf1d6a025507c650bbaee2187fdb",
+      "locations": [
+        "classes7.dex me.ele.napos.model.food.FoodSpec"
+      ],
+      "reaEvidenceIds": [
+        "ev_b8983caaf588e92939404d16cf7282007bb926da043ec8400e802d64f89b1e47"
+      ],
+      "r1ReaEvidenceIds": [],
+      "observation": "DEX declarations include spec id/pid/name, price, originalPrice, packageFee, stock, maxStock, specAttribute, packageType and packageGroupList.",
+      "limits": "Currency scale, package composition semantics and spec-level sales unit unverified."
+    },
+    {
+      "id": "R2-TB-006",
+      "grade": "B",
+      "apkSha256": "aed82ac5c91bf02b3b8166bc04ae03aceddbcf1d6a025507c650bbaee2187fdb",
+      "locations": [
+        "classes7.dex me.ele.napos.model.food.SFoodCategoryWithChild"
+      ],
+      "reaEvidenceIds": [
+        "ev_f0e088ee548fa3ac913fbafa1e36c63382d3fb5f3a85ea87c4873b88de39cc0f"
+      ],
+      "r1ReaEvidenceIds": [],
+      "observation": "String id/parentId/name, children list and leaf Boolean flag.",
+      "limits": "Front-of-shop and back-of-shop category semantics, order and many-to-many products unverified."
+    },
+    {
+      "id": "R2-TB-007",
+      "grade": "A",
+      "apkSha256": "aed82ac5c91bf02b3b8166bc04ae03aceddbcf1d6a025507c650bbaee2187fdb",
+      "locations": [
+        "classes7.dex ShopEditFoodFromPhotoPresenter.saveFoodUpload at 0x3a22d8 +0x0094",
+        "classes7.dex ShopEditFoodFromPhotoPresenter.saveFoodUploadV2 at 0x3a2418 +0x00dc",
+        "classes7.dex NaposFoodImpl.createFoodList at 0x257564 +0x0024",
+        "classes8.dex PhotoV2ApiImpl.createFoodListV2ByMenuPhoto at 0x1cb96c +0x0024"
+      ],
+      "reaEvidenceIds": [
+        "ev_e59a77f3df3633f1f9d0b0c20f3a3515e61f133c7b4ee6154150e803e8654183"
+      ],
+      "r1ReaEvidenceIds": [],
+      "observation": "DEX disassembly confirms two candidate-list create request forms and both client module dispatches.",
+      "limits": "No link to the separate Photo object or confirmed server-created items."
+    },
+    {
+      "id": "R2-TB-008",
+      "grade": "A",
+      "apkSha256": "aed82ac5c91bf02b3b8166bc04ae03aceddbcf1d6a025507c650bbaee2187fdb",
+      "locations": [
+        "classes7.dex ShopEditFoodFromPhotoActivity.confirmAndSaveOperate at 0x3a1284",
+        "classes7.dex ShopEditFoodFromPhotoActivity$3.onSuccess at 0x3a0950",
+        "classes7.dex ShopEditFoodFromPhotoActivity$4.onSuccess at 0x3a0bf0"
+      ],
+      "reaEvidenceIds": [],
+      "r1ReaEvidenceIds": [],
+      "observation": "Two callback paths read failList or failItems/failMsg.",
+      "limits": "Complete server write semantics, formal product and SKU ID acknowledgement, and automatic readback unverified.",
+      "declarationEvidence": {
+        "grade": "B",
+        "location": "classes7.dex me.ele.napos.model.food.CreateFoodListResponse",
+        "observation": "The V1 response model declares successCount:int."
+      }
+    },
+    {
+      "id": "R2-TB-009",
+      "grade": "A",
+      "apkSha256": "aed82ac5c91bf02b3b8166bc04ae03aceddbcf1d6a025507c650bbaee2187fdb",
+      "locations": [
+        "classes8.dex PhotoCreateActivity$3.onCreatePhotoResult at 0x2a8aa0"
+      ],
+      "reaEvidenceIds": [],
+      "r1ReaEvidenceIds": [],
+      "observation": "Default successful material creation branch finishes the photo activity.",
+      "limits": "Does not join that Photo to the menu-photo presenter."
+    },
+    {
+      "id": "R2-TB-010",
+      "grade": "A",
+      "apkSha256": "aed82ac5c91bf02b3b8166bc04ae03aceddbcf1d6a025507c650bbaee2187fdb",
+      "locations": [
+        "classes7.dex FoodAttributePresenter.batchUpdateFood at code unit +0x002f",
+        "classes7.dex FoodSpecificationPresenter.batchUpdateFood at code unit +0x002f",
+        "classes7.dex NaposFoodImpl.batchUpdateFoodsCategory at 0x2573f8 +0x0036"
+      ],
+      "reaEvidenceIds": [
+        "ev_6d3caff5ade0a27acdea7d40be13c49a7388c825528024ce0ba3ca115f506f12"
+      ],
+      "r1ReaEvidenceIds": [],
+      "observation": "Two direct callers of batchUpdateFood and a separate category operation forwarding to GoodsModule.",
+      "limits": "Category append/replace semantics and list refresh unverified."
+    },
+    {
+      "id": "R2-JD-001",
+      "grade": "A",
+      "apkSha256": "1b92ba70568d501eeaaf4a029f231da4c66fd21b9a6273cbd3eb9beddf2d33ff",
+      "locations": [
+        "classes3.dex code_item 0x69c4bc com.jd.mrd.jingming.arch.JMRouter.toBatchGoodsListCreatePage"
+      ],
+      "reaEvidenceIds": [
+        "ev_f1840dafff387b30ceeb85dcb81055db958afe8050b2cff2d460166f39eb6349"
+      ],
+      "observation": "业务中心配置决定进入原生 PCGActivity 或 Flutter，原生向 Intent 写入 tid、actionType、当前门店 sno",
+      "limits": "仅入口和门店上下文，账号授权、tid 是否菜单 ID 未核实"
+    },
+    {
+      "id": "R2-JD-002",
+      "grade": "A",
+      "apkSha256": "1b92ba70568d501eeaaf4a029f231da4c66fd21b9a6273cbd3eb9beddf2d33ff",
+      "locations": [
+        "classes3.dex code_item 0x76d594 com.jd.mrd.jingming.flutter.channel.MethodChannelBatchCreateResult.onMethodCall"
+      ],
+      "reaEvidenceIds": [
+        "ev_273cdd0b484bfefba6a6c3b1f85a816c896a9f7dbc7d5fa8c63939837d2f624b"
+      ],
+      "observation": "结果页 setGoodsCategories 从 Map 读取 skus 列表，将 Number 的 Integer 和 Long 项转为 Long，并交给分类路由",
+      "limits": "类别持久化、商品多分类及结果列表内容未知"
+    },
+    {
+      "id": "R2-JD-003",
+      "grade": "A",
+      "apkSha256": "1b92ba70568d501eeaaf4a029f231da4c66fd21b9a6273cbd3eb9beddf2d33ff",
+      "locations": [
+        "classes3.dex code_item 0x78ed38 GoodsCreateSelectPriceVm.initSearchAndSecondData",
+        "classes3.dex code_item 0x78eed8 GoodsCreateSelectPriceVm.onLoadSuccess",
+        "classes3.dex code_item 0x792310 SearchCreateGoodsVm.onLoadSuccess",
+        "classes4.dex code_item 0x42b280 ServiceProtocol.batchCreateSearchGoods",
+        "classes3.dex GoodsSearchModel"
+      ],
+      "reaEvidenceIds": [
+        "ev_2217f1da5c1803b0ebeb7cff4ee51e1a4aa179283f1c2555044972c2c69c030d",
+        "ev_0d43f0b2005317b775786a52ef88abec35a518addfea92791df60ab5a561e853"
+      ],
+      "observation": "原生 VM 构造批量搜索请求并以 CreateGoodsData 接收，plst 用作商品展示列表，sclst 进入类目状态；Android SDK dexdump 复核调用和字段访问",
+      "limits": "数据源是服务端响应，底层商品库及与 Flutter 批创的连接未证实；REA ID 只锚定类定义，直接调用由同一 APK 的反汇编验证"
+    },
+    {
+      "id": "R2-JD-004",
+      "grade": "B",
+      "apkSha256": "1b92ba70568d501eeaaf4a029f231da4c66fd21b9a6273cbd3eb9beddf2d33ff",
+      "locations": [
+        "classes3.dex com.jd.mrd.jingming.goods.model.GoodsSubmitModel"
+      ],
+      "reaEvidenceIds": [
+        "ev_1195875b1ba8adaf85d9449ba04c3e9140d4d700545ca2d19d328d4c7e62f53f"
+      ],
+      "observation": "DEX 声明字符串 ct、goodsNo、pri、ps、sku、spuSumPrice、superId 和 List<SpuPrices> spuPrices",
+      "limits": "编码、校验、是否为 Flutter 正式保存的参数未知"
+    },
+    {
+      "id": "R2-JD-005",
+      "grade": "A",
+      "apkSha256": "1b92ba70568d501eeaaf4a029f231da4c66fd21b9a6273cbd3eb9beddf2d33ff",
+      "locations": [
+        "classes3.dex code_item 0x78f824 GoodsInfoVm.requestGoodsInfo",
+        "classes3.dex code_item 0x78f730 GoodsInfoVm.handleGoodsInfo"
+      ],
+      "reaEvidenceIds": [
+        "ev_0d43f0b2005317b775786a52ef88abec35a518addfea92791df60ab5a561e853"
+      ],
+      "observation": "Android SDK dexdump 证实原生详情路径按非空 sku 构造查询，请求返回对象经 handleGoodsInfo 保存并发事件",
+      "limits": "保存成功后的自动回读和逐项批次结果未连通；REA ID 只锚定类枚举",
+      "declarationEvidence": {
+        "grade": "B",
+        "location": "classes3.dex GoodsCreateSelectPriceVm",
+        "observation": "创建 VM 声明 createSucList、createFailList 和计数字段。"
+      }
+    },
+    {
+      "id": "R2-JD-006",
+      "grade": "B",
+      "apkSha256": "1b92ba70568d501eeaaf4a029f231da4c66fd21b9a6273cbd3eb9beddf2d33ff",
+      "locations": [
+        "classes3.dex com.jd.mrd.jingming.goodsmanage.viewmodel.CreateProductOneselfVm"
+      ],
+      "reaEvidenceIds": [
+        "ev_0d43f0b2005317b775786a52ef88abec35a518addfea92791df60ab5a561e853"
+      ],
+      "observation": "DEX 声明 imageMaxSizeFiled、imageMaxSizeStringFiled、singleItems、mutiItems、supportWeightCbChecked、upc、sku",
+      "limits": "命名仅作定位，图片数量、上传模型、主附图及称重销售语义未确认"
+    },
+    {
+      "id": "R2-JD-007",
+      "grade": "A",
+      "apkSha256": "1b92ba70568d501eeaaf4a029f231da4c66fd21b9a6273cbd3eb9beddf2d33ff",
+      "locations": [
+        "classes3.dex code_item 0x69c358 JMRouter.toBatchCreatePriceStockPage",
+        "classes3.dex MethodChannelBatchCreatePriceStockList.onMethodCall",
+        "classes3.dex code_item 0x69c408 JMRouter.toBatchCreateResult"
+      ],
+      "reaEvidenceIds": [
+        "ev_338b41d80ec30fb6d47fa9be041a7653d13423cf10dbd5b5a77943fbf0b3384f"
+      ],
+      "observation": "Android SDK dexdump 证实当前 Map 和 actionType 进入价格库存页，Flutter 桥接 toBatchCreateResult 把 Map 传至结果路由并打开结果页",
+      "limits": "Flutter 提交请求、Map 内价格库存与批次明细定义未知；REA ID 只锚定路由类"
+    }
+  ]
+}

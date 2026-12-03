@@ -4,6 +4,7 @@
 
 | 日期 | 阶段与里程碑 | Commit / PR | 主要变更 | 测试与验收 | 报告 |
 |---|---|---|---|---|---|
+| 2026-12-03 | V1.1 三平台商品链路 R2 | `research/v1.1-platform-adaptation-r2` | 商品模型、图片、规格、分类与保存边界的定向静态分析 | 研究文档待负责人审核 | [R2 研究总览](docs/research/platform-adaptation/r2/README.md) |
 | 2026-12-03 | V1.1 三平台商品格式适配 R1 | [PR #19](https://github.com/ByElara/smart-menu-app/pull/19) · `30dcf56` | 三个指定商家端 APK 的样本核验、商品模块定位、能力对照及 R2 清单 | 纯静态分析，负责人验收通过，已合入 `main` | [R1 总索引](docs/research/platform-adaptation/README.md) |
 | 2026-12-02 | 菜品与套餐批量加入分类 V0.1 | `delivery/2026-12-02-bulk-product-categories-v0.1` | 已有分类添加菜品、中央菜单批量分类、多分类与套餐、Flyway V12 | 后端 51 项通过，Android 16 合成菜与套餐真机验证通过 | [本轮报告](docs/engineering/26-bulk-product-categories-v0.1.md) |
 | 2026-12-02 | 真机菜单校对与全选 V0.1 | `delivery/2026-12-02-bulk-menu-review-v0.1` | 本地逐行重读、千问分批校验、预填和一键确认保存、全选与取消全选、Flyway V11 商品资料 | 50 项后端、3 项 OCR 本地测试通过，真机完成全选验收 | [本轮报告](docs/engineering/25-bulk-review-product-details-v0.1.md) |
