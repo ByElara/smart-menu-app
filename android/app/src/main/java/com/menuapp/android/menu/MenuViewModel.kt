@@ -52,10 +52,12 @@ internal class MenuViewModel(private val repository: MenuRepository?, private va
             current.copy(page = page, error = null, notice = null)
         }
         if (page == MenuPage.Central || page == MenuPage.Categories) refresh()
-        if (page == MenuPage.Sales) request { api ->
-            val components = api.components()
-            mutable.update { it.copy(components = components) }
-        }
+        if (page == MenuPage.Sales) loadComponents()
+    }
+
+    private fun loadComponents() = request { api ->
+        val components = api.components()
+        mutable.update { it.copy(components = components) }
     }
 
     fun refresh() = request { loadDirectory(state.value.menu?.id ?: preferences.getString("recent-menu", null)) }
@@ -200,14 +202,17 @@ internal class MenuViewModel(private val repository: MenuRepository?, private va
         if (editNow) edit(detail.form, MenuPage.Central)
     }
 
-    fun createProduct() {
+    fun createProduct(asCombo: Boolean = false) {
         val category = state.value.category?.takeUnless { it == UNCATEGORIZED }
-        edit(ProductForm(categoryId = category, categoryIds = listOfNotNull(category)), MenuPage.Central)
+        val form = ProductForm(categoryId = category, categoryIds = listOfNotNull(category))
+        edit(if (asCombo) form.copy(unit = "套", sales = SalesForm(combo = ComboForm())) else form, MenuPage.Central)
     }
     fun editProduct() = state.value.detail?.form?.let { edit(it, MenuPage.Detail) }
 
     private fun edit(form: ProductForm, from: MenuPage) {
-        mutable.update { it.copy(page = MenuPage.Edit, editor = form, original = form, editorReturn = from, error = null, notice = null) }
+        mutable.update { it.copy(page = MenuPage.Edit, editor = form, original = form, editorReturn = from,
+            components = emptyList(), error = null, notice = null) }
+        if (form.sales.combo != null) loadComponents()
     }
 
     fun discardEditor() {
@@ -236,9 +241,17 @@ internal class MenuViewModel(private val repository: MenuRepository?, private va
     fun saveProduct(draft: Boolean) {
         val form = state.value.editor ?: return
         request { api ->
-            val detail = api.saveProduct(form, draft)
+            val combo = form.sales.combo
+            val prepared = if (combo != null && combo.name.isBlank())
+                form.copy(sales = form.sales.copy(combo = combo.copy(name = form.name)))
+            else form
+            val detail = api.saveProduct(prepared, draft)
             mutable.update { it.copy(page = MenuPage.Central, detail = detail, editor = null, original = null,
-                notice = if (detail.state == "active") "已保存菜品" else "已保存为待补充") }
+                notice = when {
+                    detail.state != "active" -> "已保存为待补充"
+                    combo != null -> "已保存套餐"
+                    else -> "已保存菜品"
+                }) }
             load(api)
         }
     }

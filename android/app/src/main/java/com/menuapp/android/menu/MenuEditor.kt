@@ -15,8 +15,10 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 
 @Composable
-internal fun Editor(form: ProductForm, menu: MenuSummary?, vm: MenuViewModel, photos: List<ProductPhoto>, addCategory: () -> Unit) {
+internal fun Editor(form: ProductForm, menu: MenuSummary?, vm: MenuViewModel, photos: List<ProductPhoto>,
+    components: List<ComponentChoice>, addCategory: () -> Unit) {
     val categories = menu?.categories.orEmpty()
+    val combo = form.sales.combo
     LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item {
             Panel {
@@ -27,8 +29,21 @@ internal fun Editor(form: ProductForm, menu: MenuSummary?, vm: MenuViewModel, ph
                         Text(if (photos.isEmpty()) "添加商品图片" else "管理主图和附图")
                     }
                 } else Text("保存商品后可添加图片", style = MaterialTheme.typography.bodySmall)
-                Field("菜品名称", form.name, { name -> vm.updateEditor { it.copy(name = name) } }, "product-name")
-                Text("菜品分类", fontWeight = FontWeight.Bold)
+                Field(if (combo == null) "菜品名称" else "套餐名称", form.name, { name -> vm.updateEditor {
+                    val current = it.sales.combo
+                    it.copy(name = name, sales = if (current != null && (current.name.isBlank() || current.name == it.name))
+                        it.sales.copy(combo = current.copy(name = name)) else it.sales)
+                } }, "product-name")
+                if (combo != null && form.mode == "fixed") {
+                    Field("套餐参考价（元，可留空）", form.price,
+                        { price -> vm.updateEditor { it.copy(price = price) } }, "fixed-price", KeyboardType.Decimal)
+                }
+            }
+        }
+        if (combo != null) item { IncludedDishes(form, combo, components, vm) }
+        item {
+            Panel {
+                Text(if (combo == null) "菜品分类" else "套餐分类", fontWeight = FontWeight.Bold)
                 if (form.categoryIds.isEmpty()) Text("未分类", style = MaterialTheme.typography.bodySmall)
                 categories.forEach { category ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -44,7 +59,7 @@ internal fun Editor(form: ProductForm, menu: MenuSummary?, vm: MenuViewModel, ph
                 Mode(form.mode, vm::changeMode)
                 if (form.mode == "fixed") {
                     Field("销售单位", form.unit, { unit -> vm.updateEditor { it.copy(unit = unit) } }, "fixed-unit")
-                    Field("参考价格（元，可留空）", form.price,
+                    if (combo == null) Field("参考价格（元，可留空）", form.price,
                         { price -> vm.updateEditor { it.copy(price = price) } }, "fixed-price", KeyboardType.Decimal)
                 }
                 HorizontalDivider()
@@ -56,14 +71,11 @@ internal fun Editor(form: ProductForm, menu: MenuSummary?, vm: MenuViewModel, ph
                     }
                     Text("›", style = MaterialTheme.typography.titleLarge)
                 }
-                HorizontalDivider()
-                Row(Modifier.fillMaxWidth().clickable { vm.page(MenuPage.Sales) }.padding(vertical = 12.dp).testTag("open-sales"),
+                if (combo == null) HorizontalDivider()
+                if (combo == null) Row(Modifier.fillMaxWidth().clickable { vm.page(MenuPage.Sales) }.padding(vertical = 12.dp).testTag("open-sales"),
                     verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("套餐、自选与加料", fontWeight = FontWeight.Bold)
-                        val parts = form.sales.combo?.items?.size ?: 0
-                        Text(if (parts == 0 && form.sales.options.isEmpty()) "可与基础计价方式组合"
-                            else "套餐组成 ${parts} 项 · 自选 ${form.sales.options.size} 组", style = MaterialTheme.typography.bodySmall)
+                        Text("自选与加料", fontWeight = FontWeight.Bold)
                     }
                     Text("›", style = MaterialTheme.typography.titleLarge)
                 }

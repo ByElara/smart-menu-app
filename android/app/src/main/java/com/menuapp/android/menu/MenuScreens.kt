@@ -62,7 +62,14 @@ internal fun MenuApp(vm: MenuViewModel, imports: ImportViewModel, intake: Import
                 Row(Modifier.fillMaxWidth().heightIn(min = 58.dp).padding(horizontal = 16.dp),
                     verticalAlignment = Alignment.CenterVertically) {
                     if (!main) TextButton(onClick = ::back, modifier = Modifier.testTag("page-back")) { Text("‹ 返回") }
-                    Text(if (ui.page == MenuPage.Home) "智能菜单" else ui.page.title, Modifier.weight(1f).testTag("page-title"), style = MaterialTheme.typography.titleLarge,
+                    val title = when {
+                        ui.page == MenuPage.Home -> "智能菜单"
+                        ui.page == MenuPage.Edit && ui.editor?.sales?.combo != null ->
+                            if (ui.editor?.id == null) "新建套餐" else "编辑套餐"
+                        ui.page == MenuPage.Edit && ui.editor?.id == null -> "新增菜品"
+                        else -> ui.page.title
+                    }
+                    Text(title, Modifier.weight(1f).testTag("page-title"), style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold)
                 }
             }
@@ -97,7 +104,9 @@ internal fun MenuApp(vm: MenuViewModel, imports: ImportViewModel, intake: Import
                             Footer {
                                 OutlinedButton(onClick = ::back, enabled = !ui.busy, modifier = Modifier.weight(1f)) { Text("取消") }
                                 Button(onClick = { if (ui.editor?.id == null) vm.saveProduct(false) else confirmEdit = false }, enabled = !ui.busy,
-                                    modifier = Modifier.weight(1f).testTag("save-product")) { Text("保存菜品") }
+                                    modifier = Modifier.weight(1f).testTag("save-product")) {
+                                    Text(if (ui.editor?.sales?.combo != null) "保存套餐" else "保存菜品")
+                                }
                             }
                         }
                         MenuPage.Rules, MenuPage.Sales -> Footer {
@@ -145,7 +154,7 @@ internal fun MenuApp(vm: MenuViewModel, imports: ImportViewModel, intake: Import
                     }
                 }
                 MenuPage.Edit -> ui.editor?.let { form ->
-                    Editor(form, ui.menu, vm, ui.detail?.takeIf { it.form.id == form.id }?.photos.orEmpty()) {
+                    Editor(form, ui.menu, vm, ui.detail?.takeIf { it.form.id == form.id }?.photos.orEmpty(), ui.components) {
                         categoryToEdit = null; categoryDialog = true
                     }
                 }
@@ -174,9 +183,13 @@ internal fun MenuApp(vm: MenuViewModel, imports: ImportViewModel, intake: Import
         text = {
             val id = ui.menu?.id
             Column {
+                TextButton(onClick = { addChoice = false; vm.createProduct() },
+                    modifier = Modifier.testTag("create-dish")) { Text("手动新增菜品") }
+                TextButton(onClick = { addChoice = false; vm.createProduct(asCombo = true) },
+                    modifier = Modifier.testTag("create-combo")) { Text("新建套餐") }
+                HorizontalDivider()
                 TextButton(enabled = id != null, onClick = { addChoice = false; id?.let { imports.begin(menuId = it) } }) { Text("拍照识别") }
                 TextButton(enabled = id != null, onClick = { addChoice = false; id?.let { imports.begin(gallery = true, menuId = it) } }) { Text("从相册导入") }
-                TextButton(onClick = { addChoice = false; vm.createProduct() }) { Text("手动新增") }
             }
         },
         confirmButton = { TextButton(onClick = { addChoice = false }) { Text("取消") } },
@@ -505,8 +518,8 @@ private fun Detail(detail: ProductDetail, edit: () -> Unit, archive: () -> Unit,
                     Text(combo.name.ifBlank { "套餐名称待补充" }, fontWeight = FontWeight.Bold)
                     val partsByGroup = combo.items.groupBy { it.groupKey }
                     combo.groups.forEach { group ->
-                        Text(group.name + if (group.kind == "fixed") " · 固定组"
-                            else " · 可选 ${group.min}–${group.max} 项", fontWeight = FontWeight.Bold)
+                        Text(if (group.kind == "fixed") group.name
+                        else "${group.name} · 顾客选 ${group.min}–${group.max} 项", fontWeight = FontWeight.Bold)
                         partsByGroup[group.key].orEmpty().forEach { ComboDetailPart(it, combo.items) }
                     }
                     partsByGroup[null].orEmpty().forEach { ComboDetailPart(it, combo.items) }
