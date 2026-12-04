@@ -142,7 +142,7 @@ internal fun MenuApp(vm: MenuViewModel, imports: ImportViewModel, intake: Import
             ui.notice?.let { Text(it, Modifier.padding(start = 16.dp, top = 9.dp).testTag("menu-notice"),
                 color = MaterialTheme.colorScheme.primary) }
             when (ui.page) {
-                MenuPage.Home -> Home(ui, imports, intake, recent, vm::openMenu, onResumeTask, vm::refresh, vm::deleteMenu) { vm.openPhotoQueue() }
+                MenuPage.Home -> Home(ui, imports, intake, recent, vm::openMenu, onResumeTask, vm::refresh, vm::deleteMenu, vm::copyMenu) { vm.openPhotoQueue() }
                 MenuPage.Central -> Central(ui, vm) { categoryToEdit = null; categoryDialog = true }
                 MenuPage.Photos -> PhotoQueue(ui, vm)
                 MenuPage.ProductPhotos -> PhotoManager(ui, vm)
@@ -235,10 +235,12 @@ internal fun MenuApp(vm: MenuViewModel, imports: ImportViewModel, intake: Import
 
 @Composable
 private fun Home(ui: MenuUiState, imports: ImportViewModel, intake: ImportUi, recent: List<RecentRecognition>,
-    onMenu: (String) -> Unit, onResumeTask: (RecentRecognition) -> Unit, refreshMenus: () -> Unit, deleteMenu: (String) -> Unit, openPhotoQueue: () -> Unit) {
+    onMenu: (String) -> Unit, onResumeTask: (RecentRecognition) -> Unit, refreshMenus: () -> Unit, deleteMenu: (String) -> Unit, copyMenu: (String, String) -> Unit, openPhotoQueue: () -> Unit) {
     var create by remember { mutableStateOf(false) }
     var menuName by remember { mutableStateOf("") }
     var moreMenu by remember { mutableStateOf<String?>(null) }
+    var copyCandidate by remember { mutableStateOf<MenuListItem?>(null) }
+    var copyName by remember { mutableStateOf("") }
     var deleteCandidate by remember { mutableStateOf<MenuListItem?>(null) }
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -283,6 +285,11 @@ private fun Home(ui: MenuUiState, imports: ImportViewModel, intake: ImportUi, re
                         TextButton(onClick = { moreMenu = menu.id }, enabled = !ui.busy,
                             modifier = Modifier.testTag("menu-more-${menu.id}")) { Text("更多") }
                         DropdownMenu(expanded = moreMenu == menu.id, onDismissRequest = { moreMenu = null }) {
+                            DropdownMenuItem(text = { Text("复制菜单") }, onClick = {
+                                moreMenu = null
+                                copyName = menu.name.take(116) + "（副本）"
+                                copyCandidate = menu
+                            })
                             DropdownMenuItem(text = { Text("删除菜单") }, onClick = {
                                 moreMenu = null
                                 deleteCandidate = menu
@@ -333,6 +340,19 @@ private fun Home(ui: MenuUiState, imports: ImportViewModel, intake: ImportUi, re
                 }
             }
         }
+    }
+    copyCandidate?.let { menu ->
+        AlertDialog(
+            onDismissRequest = { copyCandidate = null },
+            title = { Text("复制菜单") },
+            text = { OutlinedTextField(copyName, { copyName = it.take(120) }, label = { Text("新菜单名称") }, singleLine = true,
+                modifier = Modifier.testTag("copy-menu-name")) },
+            confirmButton = { TextButton(enabled = copyName.isNotBlank(), onClick = {
+                copyCandidate = null
+                copyMenu(menu.id, copyName.trim())
+            }, modifier = Modifier.testTag("confirm-menu-copy")) { Text("确认复制") } },
+            dismissButton = { TextButton(onClick = { copyCandidate = null }) { Text("取消") } },
+        )
     }
     deleteCandidate?.let { menu ->
         AlertDialog(

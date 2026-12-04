@@ -35,6 +35,15 @@ internal class MenuService(private val repo: MenuRepository, private val json: O
     }
 
     @Transactional
+    fun copyMenu(scope: MenuScope, source: UUID, requestedName: String?): UUID {
+        val origin = scope.copy(menuId = source)
+        val menu = repo.menu(origin, lock = true)
+        val target = createMenu(scope, requestedName ?: menu.path("name").asText().take(116) + "（副本）")
+        MenuCopy(repo).copy(origin, target, menu.path("state").asText() == "saved")
+        return target
+    }
+
+    @Transactional
     fun deleteMenu(scope: MenuScope, id: UUID) {
         val updated = db.update("""
             UPDATE master_menu SET deleted_at=COALESCE(deleted_at, now())

@@ -67,6 +67,12 @@ internal class MenuViewModel(private val repository: MenuRepository?, private va
         mutable.update { it.copy(menus = menus) }
     }
 
+    fun copyMenu(id: String, name: String) = request { api ->
+        val target = api.copyMenu(id, name)
+        loadDirectory(target, openCentral = true)
+        mutable.update { it.copy(notice = "菜单已复制") }
+    }
+
     fun deleteMenu(id: String) = request { api ->
         api.deleteMenu(id)
         val active = state.value.menu?.id?.takeUnless { it == id }

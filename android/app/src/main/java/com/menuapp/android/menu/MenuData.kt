@@ -77,6 +77,7 @@ internal data class ProductDetail(
 internal interface MenuRepository {
     fun forMenu(id: String?): MenuRepository
     suspend fun menus(): List<MenuListItem>
+    suspend fun copyMenu(id: String, name: String): String
     suspend fun deleteMenu(id: String)
     suspend fun overview(): MenuSummary
     suspend fun detail(id: String): ProductDetail

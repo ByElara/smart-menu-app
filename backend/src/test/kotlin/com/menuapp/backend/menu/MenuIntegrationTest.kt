@@ -50,6 +50,7 @@ internal class MenuIntegrationTest @Autowired constructor(
     private val http: MockMvc, private val db: JdbcTemplate, private val json: ObjectMapper,
     private val repo: MenuRepository,
     private val recognition: RecognitionTasks,
+    private val retention: RecognitionRetention,
 ) {
     private lateinit var fixture: JsonNode
     private val cases get() = fixture["cases"]
@@ -1545,6 +1546,41 @@ internal class MenuIntegrationTest @Autowired constructor(
             skus = listOf(SkuInput(name = "小份"))))
         assertTrue(partial["skus"].single()["billing_unit"].isNull)
         assertTrue(partial["reference_prices"].single()["amount_minor"].isNull)
+
+        val left = call("POST", "/categories", mapOf("name" to "菜单复制分类甲"), 201).uid("id")
+        val right = call("POST", "/categories", mapOf("name" to "菜单复制分类乙"), 201).uid("id")
+        for (category in listOf(left, right)) {
+            call("POST", "/categories/$category/products", CategoryProductsInput(listOf(id)))
+        }
+        val image = photo(226).second
+        val photo = response(request(HttpMethod.POST, "/api/v1/menu/products/$id/photos")
+            .contentType("image/png").content(image), 200, token)["photos"].single().uid("id")
+        val copyPath = "/api/v1/menus/$menu/copy"
+        response(request(HttpMethod.POST, copyPath), 403, readerToken)
+        response(request(HttpMethod.POST, copyPath), 404, otherToken)
+        val copiedMenu = response(request(HttpMethod.POST, copyPath), 201, token).uid("id")
+        assertNotEquals(menu, copiedMenu)
+        val copied = call("GET", "?menuId=$copiedMenu")["products"].associateBy { it["name"].asText() }
+        val copyId = copied.getValue("中央套餐组").uid("id")
+        assertNotEquals(id, copyId)
+        val copiedMeal = call("GET", "/products/$copyId?menuId=$copiedMenu")
+        assertEquals(setOf("菜单复制分类甲", "菜单复制分类乙"), copiedMeal["categories"].map { it["name"].asText() }.toSet())
+        assertTrue(copiedMeal["categories"].none { it.uid("id") in listOf(left, right) })
+        val copiedPart = copiedMeal["combo"]["items"].single { it["default_selected"].asBoolean() }
+        val copiedComponent = copied.getValue("套餐组成规格").uid("id")
+        assertEquals(copiedComponent, copiedPart.uid("component_product_id"))
+        assertNotEquals(sku, copiedPart.uid("component_sku_id"))
+        assertEquals(call("GET", "/products/$copiedComponent?menuId=$copiedMenu")["skus"].single().uid("id"),
+            copiedPart.uid("component_sku_id"))
+        assertTrue(copiedMeal["option_groups"].single()["items"].single()["default_selected"].asBoolean())
+        val copiedPhoto = copiedMeal["photos"].single().uid("id")
+        assertNotEquals(photo, copiedPhoto)
+        val reply = http.perform(request(HttpMethod.GET, "/api/v1/menu/products/$copyId/photos/$copiedPhoto")
+            .param("menuId", copiedMenu.toString()).header("Authorization", "Bearer $token")).andReturn().response
+        assertEquals(200, reply.status)
+        assertArrayEquals(image, reply.contentAsByteArray)
+        val copiedPending = copied.getValue("可待完善规格").uid("id")
+        assertTrue(call("GET", "/products/$copiedPending?menuId=$copiedMenu")["reference_prices"].single()["amount_minor"].isNull)
     }
 
     @Test
