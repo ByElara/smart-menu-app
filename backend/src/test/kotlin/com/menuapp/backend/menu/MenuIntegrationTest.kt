@@ -82,7 +82,7 @@ internal class MenuIntegrationTest @Autowired constructor(
                     "MasterMenu" -> values.put("state", "draft").putNull("saved_revision_id")
                     "RecognitionTask" -> values.put("creates_menu", false)
                     "ProductSKU" -> values.put("implicit_default", false)
-                    "SourceAsset" -> values.put("object_key", "integration/$merchant/${row["object_key"].asText()}")
+                    "SourceAsset" -> values.put("object_key", "integration/$merchant/${row["object_key"].asText()}").put("retained_recognition_evidence", false)
                     "PlatformCategoryMapping", "PublishBatch" -> values.put("menu_id", menu)
                     "PlatformProductConfig" -> values.put("menu_id", menu).put("binding_id", binding)
                     "PlatformSKUConfig" -> values.put("product_id", record("PlatformProductConfig", row["platform_product_id"].asText())["product_id"].asText())
@@ -418,6 +418,59 @@ internal class MenuIntegrationTest @Autowired constructor(
     }
 
     @Test
+    fun `recognition history keeps eight completed tasks per menu and protects shared image files`() {
+        val destination = UUID.randomUUID()
+        val separate = UUID.randomUUID()
+        db.update("INSERT INTO master_menu(id,merchant_id,store_id,name) VALUES (?,?,?,'历史清理甲'),(?,?,?,'历史清理乙')",
+            destination, merchant, store, separate, merchant, store)
+        val completed = (181..190).mapIndexed { index, seed ->
+            val (_, page) = ownershipFixture(seed, ImportIntent("APPEND", destination))
+            db.update("UPDATE recognition_task SET status='succeeded',updated_at=now()-(? * interval '1 hour') WHERE id=?",
+                12 - index, page.task)
+            db.update("UPDATE recognition_review_item SET state='deleted',updated_at=now()-(? * interval '1 hour') WHERE task_id=?",
+                12 - index, page.task)
+            page
+        }
+        val otherTask = ownershipFixture(191, ImportIntent("APPEND", separate)).second
+        db.update("UPDATE recognition_task SET status='succeeded' WHERE id=?", otherTask.task)
+        val pending = ownershipFixture(192, ImportIntent("APPEND", destination)).second
+        db.update("UPDATE recognition_task SET status='waiting_provider' WHERE id=?", pending.task)
+        val expired = ownershipFixture(193, ImportIntent("APPEND", destination)).second
+        db.update("UPDATE recognition_task SET status='failed',updated_at=now()-interval '31 days' WHERE id=?", expired.task)
+        db.update("UPDATE recognition_review_item SET updated_at=now()-interval '31 days' WHERE task_id=?", expired.task)
+        db.update("UPDATE recognition_page SET lease_until=NULL WHERE task_id=? AND status<>'processing'", expired.task)
+        db.update("UPDATE recognition_page SET lease_until=now()-interval '1 hour' WHERE task_id=? AND status='processing'", expired.task)
+
+        val shared = completed.first()
+        val unshared = completed[1]
+        val spare = call("POST", "/products?menuId=$destination", ProductInput("需保留的商品"), 201)["product"].uid("id")
+        val asset = db.queryForObject("SELECT original_asset_id FROM recognition_page WHERE id=?", UUID::class.java, shared.page)
+        db.update("UPDATE product SET image_asset_id=?,recognition_task_id=? WHERE id=?", asset, shared.task, spare)
+        fun file(page: RecognitionPageWork): Path {
+            val key = db.queryForObject("""
+                SELECT a.object_key FROM recognition_page p JOIN source_asset a ON a.id=p.original_asset_id WHERE p.id=?
+            """.trimIndent(), String::class.java, page.page)
+            return importRoot.resolve(requireNotNull(key))
+        }
+        val sharedFile = file(shared)
+        val unsharedFile = file(unshared)
+        assertTrue(Files.isRegularFile(sharedFile) && Files.isRegularFile(unsharedFile))
+
+        retention.sweep()
+        retention.sweep()
+
+        val historyIds = db.queryForList("SELECT id FROM recognition_task WHERE target_menu_id=?", UUID::class.java, destination).toSet()
+        assertEquals(completed.drop(2).map { it.task }.toSet() + pending.task, historyIds)
+        assertEquals(otherTask.task, recognitionCall("GET", "/${otherTask.task}")["task"].uid("id"))
+        val product = call("GET", "/products/$spare?menuId=$destination")
+        assertEquals(asset, product["product"].uid("image_asset_id"))
+        assertTrue(product["product"]["recognition_task_id"].isNull)
+        assertTrue(product["reference_prices"].single()["amount_minor"].isNull)
+        assertTrue(Files.isRegularFile(sharedFile))
+        assertFalse(Files.exists(unsharedFile))
+    }
+
+    @Test
     fun `deleted menu disappears and its recognition records are read only`() {
         val directory = "/api/v1/menus"
         val deleted = UUID.randomUUID()
@@ -590,7 +643,7 @@ internal class MenuIntegrationTest @Autowired constructor(
     fun `flyway V8 relationship metadata matches existing entity definitions`() {
         val versions = db.queryForList("SELECT version FROM flyway_schema_history WHERE success ORDER BY installed_rank",
             String::class.java)
-        assertEquals((1..15).map(Int::toString), versions)
+        assertEquals((1..16).map(Int::toString), versions)
         fun metadata(table: String) = db.queryForList("""
             SELECT column_name,data_type,is_nullable,column_default
             FROM information_schema.columns
