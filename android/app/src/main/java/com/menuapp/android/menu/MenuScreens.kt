@@ -142,7 +142,7 @@ internal fun MenuApp(vm: MenuViewModel, imports: ImportViewModel, intake: Import
             ui.notice?.let { Text(it, Modifier.padding(start = 16.dp, top = 9.dp).testTag("menu-notice"),
                 color = MaterialTheme.colorScheme.primary) }
             when (ui.page) {
-                MenuPage.Home -> Home(ui, imports, intake, recent, vm::openMenu, onResumeTask, vm::refresh) { vm.openPhotoQueue() }
+                MenuPage.Home -> Home(ui, imports, intake, recent, vm::openMenu, onResumeTask, vm::refresh, vm::deleteMenu) { vm.openPhotoQueue() }
                 MenuPage.Central -> Central(ui, vm) { categoryToEdit = null; categoryDialog = true }
                 MenuPage.Photos -> PhotoQueue(ui, vm)
                 MenuPage.ProductPhotos -> PhotoManager(ui, vm)
@@ -235,9 +235,11 @@ internal fun MenuApp(vm: MenuViewModel, imports: ImportViewModel, intake: Import
 
 @Composable
 private fun Home(ui: MenuUiState, imports: ImportViewModel, intake: ImportUi, recent: List<RecentRecognition>,
-    onMenu: (String) -> Unit, onResumeTask: (RecentRecognition) -> Unit, refreshMenus: () -> Unit, openPhotoQueue: () -> Unit) {
+    onMenu: (String) -> Unit, onResumeTask: (RecentRecognition) -> Unit, refreshMenus: () -> Unit, deleteMenu: (String) -> Unit, openPhotoQueue: () -> Unit) {
     var create by remember { mutableStateOf(false) }
     var menuName by remember { mutableStateOf("") }
+    var moreMenu by remember { mutableStateOf<String?>(null) }
+    var deleteCandidate by remember { mutableStateOf<MenuListItem?>(null) }
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primary)) {
@@ -277,6 +279,16 @@ private fun Home(ui: MenuUiState, imports: ImportViewModel, intake: ImportUi, re
                     }
                     Button(onClick = { onMenu(menu.id) }, enabled = !ui.busy,
                         modifier = Modifier.testTag("view-menu-${menu.id}")) { Text("查看菜单") }
+                    Box {
+                        TextButton(onClick = { moreMenu = menu.id }, enabled = !ui.busy,
+                            modifier = Modifier.testTag("menu-more-${menu.id}")) { Text("更多") }
+                        DropdownMenu(expanded = moreMenu == menu.id, onDismissRequest = { moreMenu = null }) {
+                            DropdownMenuItem(text = { Text("删除菜单") }, onClick = {
+                                moreMenu = null
+                                deleteCandidate = menu
+                            })
+                        }
+                    }
                 }
             }
         }
@@ -289,7 +301,7 @@ private fun Home(ui: MenuUiState, imports: ImportViewModel, intake: ImportUi, re
             Panel {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text(task.menuName ?: "新菜单识别", fontWeight = FontWeight.Bold)
+                        Text((task.menuName ?: "新菜单识别") + if (task.menuDeleted) "（已删除）" else "", fontWeight = FontWeight.Bold)
                         val label = when (task.status) {
                             "succeeded" -> "可查看校对"
                             "partial" -> "部分识别完成"
@@ -321,6 +333,16 @@ private fun Home(ui: MenuUiState, imports: ImportViewModel, intake: ImportUi, re
                 }
             }
         }
+    }
+    deleteCandidate?.let { menu ->
+        AlertDialog(
+            onDismissRequest = { deleteCandidate = null },
+            title = { Text("删除「${menu.name}」？") },
+            text = { Text("菜单会从列表移除，已保留的识别记录仍可查看。") },
+            confirmButton = { TextButton(onClick = { deleteCandidate = null; deleteMenu(menu.id) },
+                modifier = Modifier.testTag("confirm-menu-delete")) { Text("确认删除") } },
+            dismissButton = { TextButton(onClick = { deleteCandidate = null }) { Text("取消") } },
+        )
     }
     if (create) AlertDialog(
         onDismissRequest = { create = false },

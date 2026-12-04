@@ -45,7 +45,7 @@ internal class RecognitionViewModel(private val api: RecognitionApi?) : ViewMode
         request { client ->
             val job = client.status(task.id)
             state.update { it.copy(job = job) }
-            if (job.hasResults || job.status in setOf("failed", "partial", "succeeded")) setReview(client.review(job.id))
+            if (job.menuDeleted || job.hasResults || job.status in setOf("failed", "partial", "succeeded")) setReview(client.review(job.id))
         }
     }
 

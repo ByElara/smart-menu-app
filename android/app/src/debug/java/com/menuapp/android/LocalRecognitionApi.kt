@@ -26,7 +26,7 @@ private class LocalRecognitionApi(private val token: String) : RecognitionApi {
 
     override suspend fun recent(): List<RecentRecognition> = result("GET", "/tasks").rows("tasks").map {
         RecentRecognition(it.getString("id"), it.getString("client_session_id"), it.text("menu_name"),
-            it.getString("status"), it.getInt("candidate_count"), it.getString("created_at"))
+            it.getString("status"), it.getInt("candidate_count"), it.getString("created_at"), it.optBoolean("menu_deleted"))
     }
 
     override suspend fun find(session: String) = send("GET", "/imports/$session", missing = true)?.let(::job)
@@ -89,7 +89,7 @@ private class LocalRecognitionApi(private val token: String) : RecognitionApi {
         return RecognitionJob(task.getString("id"), task.getString("status"), task.text("provider_kind"), data.rows("pages").map {
             RecognitionPage(it.getInt("page_no"), it.getString("status"), it.optBoolean("retryable"), it.text("error_code"),
                 it.text("semantic_provider"), it.text("semantic_status"))
-        }, task.text("provider_name"), task.text("target_menu_id"), task.text("menu_name"), task.optBoolean("creates_menu"))
+        }, task.text("provider_name"), task.text("target_menu_id"), task.text("menu_name"), task.optBoolean("creates_menu"), task.optBoolean("menu_deleted"))
     }
 
     private fun reviewData(data: JSONObject) = RecognitionReview(job(data), data.rows("items").map { row ->

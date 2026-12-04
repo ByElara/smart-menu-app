@@ -66,7 +66,7 @@ internal fun RecognitionScreen(vm: RecognitionViewModel, ui: RecognitionUi,
                 Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp).heightIn(min = 56.dp),
                     verticalAlignment = Alignment.CenterVertically) {
                     TextButton(onClick = ::back, enabled = !ui.busy, modifier = Modifier.testTag("recognition-back")) { Text("‹ 返回") }
-                    Text(if (item?.hint == "add_on") "关联加料" else if (item != null) "编辑菜品" else if (review != null) "识别结果校对" else "菜单识别",
+                    Text(if (job?.menuDeleted == true) "识别记录" else if (item?.hint == "add_on") "关联加料" else if (item != null) "编辑菜品" else if (review != null) "识别结果校对" else "菜单识别",
                         Modifier.weight(1f), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 }
             }
@@ -74,7 +74,7 @@ internal fun RecognitionScreen(vm: RecognitionViewModel, ui: RecognitionUi,
         bottomBar = {
             Surface(shadowElevation = 2.dp) {
                 when {
-                    item?.hint == "add_on" -> Unit
+                    job?.menuDeleted == true || item?.hint == "add_on" -> Unit
                     item != null -> Footer {
                         OutlinedButton(onClick = { vm.change("save") }, enabled = !ui.busy,
                             modifier = Modifier.weight(1f).testTag("save-review-draft")) { Text("保存校对草稿") }
@@ -112,6 +112,18 @@ internal fun RecognitionScreen(vm: RecognitionViewModel, ui: RecognitionUi,
                 }
             }
             when {
+                job?.menuDeleted == true -> {
+                    LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        item { Text("该菜单已删除，识别记录仅供查看。") }
+                        items(review?.items.orEmpty().filter { it.state != "deleted" }, key = { it.id }) { row ->
+                            Panel {
+                                Text(row.form.name.ifBlank { row.rawName }, fontWeight = FontWeight.Bold)
+                                Text(if (row.state == "saved") "已保存" else "未保存")
+                                if (row.sourceText.isNotEmpty()) Text(row.sourceText.joinToString("\n"))
+                            }
+                        }
+                    }
+                }
                 item?.hint == "add_on" && form != null && review != null -> AddOnEditor(vm, item, form, review, ui.busy) { source = item }
                 item != null && form != null -> Editor(vm, item, form, review?.categories.orEmpty(),
                     review?.componentProducts.orEmpty(), ui.busy)

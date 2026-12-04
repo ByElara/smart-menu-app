@@ -418,6 +418,30 @@ internal class MenuIntegrationTest @Autowired constructor(
     }
 
     @Test
+    fun `deleted menu disappears and its recognition records are read only`() {
+        val directory = "/api/v1/menus"
+        val deleted = UUID.randomUUID()
+        val fixtureName = "菜单删除合成样本"
+        db.update("INSERT INTO master_menu(id,merchant_id,store_id,name) VALUES (?,?,?,?)", deleted, merchant, store, fixtureName)
+        val (_, work) = ownershipFixture(224, ImportIntent("APPEND", menuId = deleted))
+        val task = work.task
+        assertTrue(menuDirectory().any { it.uid("id") == deleted })
+        response(request(HttpMethod.DELETE, "$directory/$deleted"), 403, readerToken)
+        response(request(HttpMethod.DELETE, "$directory/$deleted"), 404, otherToken)
+        response(request(HttpMethod.DELETE, "$directory/$deleted"), 204, token)
+        response(request(HttpMethod.DELETE, "$directory/$deleted"), 204, token)
+        assertFalse(menuDirectory().any { it.uid("id") == deleted })
+        assertTrue(menuDirectory().any { it.uid("id") == menu })
+        call("GET", "?menuId=$deleted", status = 404)
+        val history = recognitionCall("GET", "/tasks")["tasks"].first { it.uid("id") == task }
+        assertTrue(history["menu_deleted"].asBoolean())
+        assertEquals(fixtureName, history["menu_name"].asText())
+        assertTrue(recognitionCall("GET", "/$task/review")["task"]["menu_deleted"].asBoolean())
+        recognitionCall("POST", "/$task/cancel", status = 404)
+        recognitionCall("POST", "/$task/retry", status = 404)
+    }
+
+    @Test
     fun `append uses the import target instead of the current menu and refuses rebinding`() {
         val target = UUID.randomUUID()
         db.update("INSERT INTO master_menu(id,merchant_id,store_id,name) VALUES (?,?,?,?)",
@@ -566,7 +590,7 @@ internal class MenuIntegrationTest @Autowired constructor(
     fun `flyway V8 relationship metadata matches existing entity definitions`() {
         val versions = db.queryForList("SELECT version FROM flyway_schema_history WHERE success ORDER BY installed_rank",
             String::class.java)
-        assertEquals((1..14).map(Int::toString), versions)
+        assertEquals((1..15).map(Int::toString), versions)
         fun metadata(table: String) = db.queryForList("""
             SELECT column_name,data_type,is_nullable,column_default
             FROM information_schema.columns

@@ -458,6 +458,7 @@ internal class RecognitionReview(private val tasks: RecognitionTasks, private va
 
     private fun requireOpen(scope: MenuScope, task: UUID): JsonNode {
         val entry = tasks.entry(scope, task, lock = true)
+        tasks.lockWritableTarget(scope, entry)
         if (entry.path("status").asText() == "canceled") {
             conflict("RECOGNITION_CANCELED", "识别任务已取消，已有校对证据仍可查看。")
         }

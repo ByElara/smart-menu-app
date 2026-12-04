@@ -42,7 +42,7 @@ internal class ImportService(private val db: NamedParameterJdbcTemplate, private
                     if (it.menuId == null || name != null) invalid("追加识别必须指定目标菜单。")
                     val found = db.queryForObject("""
                         SELECT EXISTS (SELECT 1 FROM master_menu
-                            WHERE merchant_id=:merchant AND store_id=:store AND id=:target)
+                            WHERE merchant_id=:merchant AND store_id=:store AND id=:target AND deleted_at IS NULL)
                     """.trimIndent(), scope.parameters + ("target" to it.menuId), Boolean::class.java)
                     if (found != true) missing()
                 }

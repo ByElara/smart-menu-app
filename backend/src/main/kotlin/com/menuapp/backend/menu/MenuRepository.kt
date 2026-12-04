@@ -14,7 +14,7 @@ internal class MenuRepository(val db: NamedParameterJdbcTemplate, private val js
         db.query(sql, args) { rs, _ -> json.readTree(rs.getString(1)) }
 
     fun menu(scope: MenuScope, lock: Boolean = false) =
-        rows("SELECT to_jsonb(m) - 'current_editor_drafts' FROM master_menu m WHERE $scopeFilter AND id=:menu" +
+        rows("SELECT to_jsonb(m) - 'current_editor_drafts' FROM master_menu m WHERE $scopeFilter AND id=:menu AND deleted_at IS NULL" +
             if (lock) " FOR UPDATE" else "", scope.parameters).singleOrNull() ?: missing()
 
     fun categories(scope: MenuScope, includeArchived: Boolean): List<JsonNode> = rows("""

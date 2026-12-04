@@ -29,6 +29,10 @@ private class LocalMenuRepository(private val token: String, private val menuId:
         }
     }
 
+    override suspend fun deleteMenu(id: String) {
+        send("DELETE", "/menus/$id", null, directory = true)
+    }
+
     override suspend fun overview(): MenuSummary = request("GET") { data ->
         val menu = data.getJSONObject("menu")
         MenuSummary(menu.getLong("version"), data.array("categories").map(::category),

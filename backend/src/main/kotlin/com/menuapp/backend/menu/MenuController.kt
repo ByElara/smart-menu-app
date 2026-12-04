@@ -15,6 +15,11 @@ internal class MenuController(private val service: MenuService, private val acce
     @GetMapping("/menus")
     fun menus(request: HttpServletRequest) = mapOf("menus" to service.menus(access.identity(request)))
 
+    @DeleteMapping("/menus/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    fun deleteMenu(request: HttpServletRequest, @PathVariable id: UUID) =
+        service.deleteMenu(access.identity(request, write = true), id)
+
     @GetMapping("/menu")
     fun overview(
         request: HttpServletRequest,
