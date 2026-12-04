@@ -16,7 +16,7 @@ internal class MenuService(private val repo: MenuRepository, private val json: O
 
     @Transactional(readOnly = true)
     fun menus(scope: MenuScope) = repo.rows("""
-        SELECT to_jsonb(m) || jsonb_build_object(
+        SELECT (to_jsonb(m) - 'current_editor_drafts') || jsonb_build_object(
             'product_count', (SELECT count(*) FROM product p
                 WHERE p.menu_id=m.id AND p.state<>'archived'),
             'category_count', (SELECT count(*) FROM menu_category c
@@ -138,7 +138,13 @@ internal class MenuService(private val repo: MenuRepository, private val json: O
         val details = input.details?.let(::productDetails) ?: ProductDetailsInput(
             previous?.path("ingredients")?.textValue(), previous?.path("portion_description")?.textValue())
         if (description != null && description.length > 2000) invalid("菜品描述最多 2000 个字符。")
-        input.categoryId?.let {
+        val submittedCategories = input.categoryIds?.distinct()
+        if (submittedCategories != null && submittedCategories.size > 100) invalid("每个商品最多添加到 100 个分类。")
+        submittedCategories?.forEach {
+            if (!repo.category(scope, it).path("archived_at").isNull) invalid("请选择有效分类。")
+        }
+        val primaryCategory = if (submittedCategories == null) input.categoryId else submittedCategories.firstOrNull()
+        primaryCategory?.let {
             val category = repo.category(scope, it)
             if (!category["archived_at"].isNull && previous?.get("category_id")?.asText() != it.toString()) {
                 invalid("请选择有效分类。")
@@ -177,12 +183,23 @@ internal class MenuService(private val repo: MenuRepository, private val json: O
             invalid("请先补充草稿中的套餐或自选规则。")
         }
         if (ids.any { !oldSkus.containsKey(it) }) missing()
-        if (variants.any { it.id != null && !complete(it) }) invalid("已确认规格须保留规格名、单位和价格。")
-        val draftSkus = variants.filter { it.id == null && (input.saveAsDraft || !complete(it)) }
+        if (input.currentOnly && variants.any { it.id != null && it.name == null }) invalid("请填写规格名称。")
+        if (!input.currentOnly && variants.any { it.id != null && !complete(it) }) invalid("已确认规格须保留规格名、单位和价格。")
+        if (input.currentOnly) {
+            val retained = variants.filter { it.active }.mapNotNull { it.id }.toSet()
+            val removed = oldSkus.filterValues { it.path("active").asBoolean() }.keys - retained
+            if (removed.isNotEmpty() && db.queryForObject("""
+                SELECT EXISTS (SELECT FROM combo_item WHERE ${MenuRepository.menuFilter} AND component_sku_id IN (:ids))
+            """.trimIndent(), scope.parameters + ("ids" to removed), Boolean::class.java) == true) {
+                conflict("SKU_USED_IN_COMBO", "规格仍被套餐引用，请先调整套餐。")
+            }
+        }
+        val draftSkus = variants.filter { it.id == null &&
+            (if (input.currentOnly) it.name == null else input.saveAsDraft || !complete(it)) }
         val ready = when (input.mode) {
             "fixed" -> CentralPriceRules.known(input.amountMinor, unit)
             "measured" -> measuredReady && measurement?.confirmed == true
-            else -> draftSkus.none { it.active } && variants.any { it.active && complete(it) }
+            else -> variants.any { it.active } && variants.filter { it.active }.all(::complete) && draftSkus.none { it.active }
         }
         val state = when {
             input.saveAsDraft -> "draft"
@@ -191,7 +208,7 @@ internal class MenuService(private val repo: MenuRepository, private val json: O
         }
         val args = scope.parameters + mapOf("id" to id, "name" to title, "description" to description,
             "ingredients" to details.ingredients, "portionDescription" to details.portion,
-            "category" to input.categoryId, "state" to state)
+            "category" to primaryCategory, "state" to state)
         if (previous == null) {
             db.update("""INSERT INTO product (id,merchant_id,store_id,menu_id,category_id,name,description,ingredients,
                 portion_description,state,recognition_task_id,source_region_id)
@@ -201,6 +218,13 @@ internal class MenuService(private val repo: MenuRepository, private val json: O
             db.update("""UPDATE product SET name=:name,description=:description,ingredients=:ingredients,
                 portion_description=:portionDescription,category_id=:category,
                 state=:state,updated_at=now(),version=version+1 WHERE ${MenuRepository.menuFilter} AND id=:id""", args)
+        }
+        if (submittedCategories != null) {
+            db.update("DELETE FROM product_category_link WHERE ${MenuRepository.menuFilter} AND product_id=:id", args)
+            submittedCategories.drop(1).forEach { category ->
+                db.update("""INSERT INTO product_category_link (merchant_id,store_id,menu_id,product_id,category_id)
+                    VALUES (:merchant,:store,:menu,:id,:link)""", args + ("link" to category))
+            }
         }
         val oldRules = jsonRows(current, "sale_rules")
         saveMode(scope, id, input.mode, oldRules)
@@ -220,6 +244,17 @@ internal class MenuService(private val repo: MenuRepository, private val json: O
             if (input.mode == "measured") saveMeasured(scope, id, priceId, measurement, state == "active")
         }
         saveVariants(scope, id, variants - draftSkus.toSet(), oldSkus, oldPrices)
+        if (input.mode == "fixed") {
+            db.update("""
+                INSERT INTO product_sku (id,merchant_id,store_id,product_id,name,billing_unit,implicit_default)
+                VALUES (:id,:merchant,:store,:id,'默认规格',:unit,true)
+                ON CONFLICT (product_id) WHERE implicit_default DO UPDATE SET
+                    billing_unit=EXCLUDED.billing_unit,active=true,updated_at=now(),version=product_sku.version+1
+                WHERE product_sku.billing_unit IS DISTINCT FROM EXCLUDED.billing_unit OR NOT product_sku.active
+            """.trimIndent(), args + ("unit" to unit))
+        } else {
+            db.update("UPDATE product_sku SET active=false WHERE product_id=:id AND implicit_default AND active", args)
+        }
         origin?.portion?.let { portion ->
             db.update("""
                 INSERT INTO sale_rule (id,merchant_id,store_id,product_id,kind,portion_quantity,portion_unit,
@@ -233,11 +268,12 @@ internal class MenuService(private val repo: MenuRepository, private val json: O
         else editorDrafts.set<JsonNode>(id.toString(), json.valueToTree(draftSkus))
         input.structure?.let {
             val key = "sales:$id"
-            if (sales.save(scope, id, it, current, input.saveAsDraft)) editorDrafts.remove(key)
+            if (sales.save(scope, id, it, current, input.saveAsDraft, input.currentOnly)) editorDrafts.remove(key)
             else editorDrafts.set<JsonNode>(key, json.valueToTree(it))
         }
         beforeRevision?.invoke(id)
-        repo.revision(scope, saved = state == "active", editorDrafts = editorDrafts)
+        if (input.currentOnly) repo.updateEditor(scope, editorDrafts)
+        else repo.revision(scope, saved = state == "active", editorDrafts = editorDrafts)
         return repo.detail(scope, id)
     }
 
@@ -247,6 +283,13 @@ internal class MenuService(private val repo: MenuRepository, private val json: O
         val previous = repo.product(scope, id)
         requireVersion(previous["version"].asLong(), input.expectedVersion)
         if (previous["state"].asText() == "archived") return repo.detail(scope, id)
+        val referencing = repo.rows("""
+            SELECT to_jsonb(p.name) FROM product p WHERE p.state<>'archived' AND p.menu_id=:menu
+              AND EXISTS (SELECT 1 FROM combo_item i WHERE i.combo_product_id=p.id AND i.component_product_id=:id)
+            ORDER BY p.name,p.id
+        """.trimIndent(), scope.parameters + ("id" to id)).map { it.asText() }
+        if (referencing.isNotEmpty()) conflict("PRODUCT_USED_IN_COMBO",
+            "该商品被 ${referencing.size} 个套餐引用：${referencing.joinToString("、")}。请先调整套餐。")
         val onSale = repo.platformLinks(scope, id).any { it["observed_state"].asText() == "on_sale" }
         if (onSale && !input.acknowledgeOnSale) {
             conflict("PLATFORM_STILL_ON_SALE", "关联的美团商品仍在售。归档只影响中央菜单，请确认。")
@@ -298,7 +341,7 @@ internal class MenuService(private val repo: MenuRepository, private val json: O
     ) {
         val args = scope.parameters + ("product" to product)
         // Temporarily release active-name keys so exchanging two names is atomic.
-        db.update("""UPDATE product_sku SET active=false WHERE ${MenuRepository.scopeFilter} AND product_id=:product AND active""", args)
+        db.update("""UPDATE product_sku SET active=false WHERE ${MenuRepository.scopeFilter} AND product_id=:product AND active AND NOT implicit_default""", args)
         val submitted = variants.mapNotNull { it.id }.toSet()
         oldSkus.filter { (id, sku) -> id !in submitted && sku["active"].asBoolean() }.keys.forEach { id ->
             db.update("""UPDATE product_sku SET version=version+1,updated_at=now()
@@ -324,7 +367,12 @@ internal class MenuService(private val repo: MenuRepository, private val json: O
             val previousPrice = oldPrices.firstOrNull {
                 it["sku_id"].asText() == id.toString() && it["billing_unit"].asText() == sku.billingUnit
             } ?: oldPrices.firstOrNull { it["sku_id"].asText() == id.toString() }
-            savePrice(scope, product, id, sku.amountMinor, sku.billingUnit, "confirmed", previousPrice)
+            val status = when {
+                sku.amountMinor == null -> "missing"
+                sku.billingUnit == null -> "pending"
+                else -> "confirmed"
+            }
+            savePrice(scope, product, id, sku.amountMinor, sku.billingUnit, status, previousPrice)
         }
     }
 

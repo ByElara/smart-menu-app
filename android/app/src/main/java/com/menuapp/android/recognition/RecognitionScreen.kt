@@ -9,6 +9,7 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import com.menuapp.android.menu.MenuMetric
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
@@ -34,7 +35,7 @@ import kotlinx.coroutines.withContext
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
 internal fun RecognitionScreen(vm: RecognitionViewModel, ui: RecognitionUi,
-    images: List<ImportImage>, file: (String) -> File, openMenu: (String) -> Unit) {
+    images: List<ImportImage>, file: (String) -> File, openMenu: (String) -> Unit, openPhotos: (String) -> Unit) {
     val job = ui.job
     val review = ui.review
     val item = ui.editing
@@ -80,14 +81,14 @@ internal fun RecognitionScreen(vm: RecognitionViewModel, ui: RecognitionUi,
                         Button(onClick = { vm.change("confirm") }, enabled = !ui.busy,
                             modifier = Modifier.weight(1f).testTag("confirm-item")) { Text("确认菜品") }
                     }
-                    review != null && job?.status != "canceled" -> Footer {
+                    review != null && job?.status != "canceled" && filter != "已保存" -> Footer {
                         Button(onClick = {
                             if (job?.createsMenu == true && job.menuId == null) {
                                 newMenuName = job.menuName ?: "菜单 " + java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.getDefault()).format(java.util.Date())
                                 confirmMenu = true
                             } else vm.confirmAndSave()
                         }, enabled = !ui.busy && bulkCount > 0,
-                            modifier = Modifier.weight(1f).testTag("confirm-and-save")) { Text("确认无误并保存（$bulkCount）") }
+                            modifier = Modifier.weight(1f).testTag("confirm-and-save")) { Text("保存选中菜品（$bulkCount）") }
                     }
                     else -> Unit
                 }
@@ -96,20 +97,19 @@ internal fun RecognitionScreen(vm: RecognitionViewModel, ui: RecognitionUi,
     ) { pad ->
         Column(Modifier.fillMaxSize().padding(pad)) {
             if (ui.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-            if (job?.providerKind == "fixture") Text("本地测试夹具 · 人工标注输入", Modifier.fillMaxWidth().padding(12.dp)
-                .testTag("fixture-mode"), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
-            if (job?.providerName == "paddleocr-local") Text("本地 PaddleOCR · CPU", Modifier.fillMaxWidth().padding(12.dp)
-                .testTag("local-paddle-ocr"), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
-            job?.pages.orEmpty().mapNotNull(::semanticSource).distinct().forEach { (tag, label) ->
-                Text(label, Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp).testTag(tag),
-                    style = MaterialTheme.typography.bodySmall)
+            if (job?.pages.orEmpty().any { it.semanticStatus in setOf("partial", "fallback") }) {
+                Text("部分结果需要核对，请对照原图。", Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
             }
             ui.error?.let { Text(it, Modifier.padding(12.dp).testTag("recognition-error"), color = MaterialTheme.colorScheme.error) }
             job?.menuName?.let { Text("所属菜单 · $it", Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) }
             ui.feedback?.let { Text(it, Modifier.padding(12.dp).testTag("recognition-feedback")) }
             ui.savedMenuId?.let { id ->
-                TextButton(onClick = { openMenu(id) }, enabled = !ui.busy,
-                    modifier = Modifier.testTag("view-saved-menu")) { Text("查看中央菜单") }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    TextButton(onClick = { openMenu(id) }, enabled = !ui.busy,
+                        modifier = Modifier.testTag("view-saved-menu")) { Text("查看中央菜单") }
+                    TextButton(onClick = { openPhotos(id) }, enabled = !ui.busy,
+                        modifier = Modifier.testTag("saved-photo-queue")) { Text("立即补图") }
+                }
             }
             when {
                 item?.hint == "add_on" && form != null && review != null -> AddOnEditor(vm, item, form, review, ui.busy) { source = item }
@@ -126,30 +126,25 @@ internal fun RecognitionScreen(vm: RecognitionViewModel, ui: RecognitionUi,
                             else -> rows
                         }
                         item {
-                            Panel {
-                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    listOf("全部" to rows.size, "待确认" to pending.size, "已保存" to saved.size).forEach { (label, count) ->
-                                        FilterChip(selected = filter == label, onClick = { filter = label }, label = { Text("$label $count") })
-                                    }
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                listOf("全部" to rows.size, "待确认" to pending.size, "已保存" to saved.size).forEach { (label, count) ->
+                                    MenuMetric(label, count, Modifier.weight(1f).testTag("review-filter-$label"),
+                                        enabled = true, selected = filter == label) { filter = label }
                                 }
-                                Text("请核对预填的售价、计价单位、原料和分量。原料、分量建议以实际配方和规格为准。")
-                                Text("勾选可只保存所选菜品。缺价条目以待补充草稿保存，仍需检查的条目会留在校对列表。")
-                                if (job?.status != "canceled" && rows.any { it.bulkReady }) {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        TextButton(onClick = { vm.selectAll(true) }, enabled = !ui.busy,
-                                            modifier = Modifier.testTag("select-all-review")) { Text("全选") }
-                                        TextButton(onClick = { vm.selectAll(false) },
-                                            enabled = !ui.busy && (ui.selected.isNotEmpty() || !ui.explicitSelection),
-                                            modifier = Modifier.testTag("clear-all-review")) { Text("取消全选") }
-                                        if (ui.explicitSelection) Text("已选 ${ui.selected.size} 项")
-                                    }
-                                }
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                }
-                                if (job?.status != "canceled" && job?.hasResults == true) {
-                                    TextButton(onClick = { chooseManualPage = true }, enabled = !ui.busy,
-                                        modifier = Modifier.testTag("add-manual-review")) { Text("补充漏识别菜品") }
-                                }
+                            }
+                        }
+                        item {
+                            Text(if (filter == "已保存") "已保存的商品可在中央菜单继续编辑。"
+                                else "请核对名称、售价、单位、规格、原料和分量。缺价可留空，未选菜品继续待确认。",
+                                style = MaterialTheme.typography.bodySmall)
+                        }
+                        if (filter != "已保存" && job?.status != "canceled" && rows.any { it.bulkReady }) item {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text("已选 ${ui.selected.size} 项", Modifier.weight(1f))
+                                TextButton(onClick = { vm.selectAll(true) }, enabled = !ui.busy,
+                                    modifier = Modifier.testTag("select-all-review")) { Text("全选") }
+                                TextButton(onClick = { vm.selectAll(false) }, enabled = !ui.busy && ui.selected.isNotEmpty(),
+                                    modifier = Modifier.testTag("clear-all-review")) { Text("取消全选") }
                             }
                         }
                         if (review.unassigned.isNotEmpty()) item {
@@ -211,6 +206,10 @@ internal fun RecognitionScreen(vm: RecognitionViewModel, ui: RecognitionUi,
                                     }
                                 }
                             }
+                        }
+                        if (filter != "已保存" && job?.status != "canceled" && job?.hasResults == true) item {
+                            TextButton(onClick = { chooseManualPage = true }, enabled = !ui.busy,
+                                modifier = Modifier.testTag("add-manual-review")) { Text("＋ 补充漏识别菜品") }
                         }
                     }
                 }
@@ -275,17 +274,6 @@ internal fun RecognitionScreen(vm: RecognitionViewModel, ui: RecognitionUi,
             },
             confirmButton = { TextButton(onClick = { source = null }) { Text("关闭") } })
     }
-}
-
-private fun semanticSource(page: RecognitionPage): Pair<String, String>? = when (page.semanticStatus) {
-    "succeeded" -> if (page.semanticProvider == "fixture") "semantic-fixture" to "语义测试夹具 · 未调用 Qwen"
-        else "semantic-qwen" to "PaddleOCR + Qwen3.7-Flash"
-    "partial" -> "semantic-partial" to "千问已整理部分菜品，请对照原图检查并补录遗漏"
-    "disabled" -> "semantic-disabled" to "Qwen 未启用 · 使用本地规则"
-    "withheld" -> "semantic-withheld" to "该页文本未授权外发 · 使用本地规则"
-    "fallback" -> "semantic-fallback" to if (page.semanticProvider == "fixture") "语义测试夹具失败，已使用本地规则"
-        else "Qwen 调用失败，已使用本地规则"
-    else -> null
 }
 
 @Composable

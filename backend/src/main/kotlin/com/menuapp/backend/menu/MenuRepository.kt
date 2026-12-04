@@ -14,7 +14,7 @@ internal class MenuRepository(val db: NamedParameterJdbcTemplate, private val js
         db.query(sql, args) { rs, _ -> json.readTree(rs.getString(1)) }
 
     fun menu(scope: MenuScope, lock: Boolean = false) =
-        rows("SELECT to_jsonb(m) FROM master_menu m WHERE $scopeFilter AND id=:menu" +
+        rows("SELECT to_jsonb(m) - 'current_editor_drafts' FROM master_menu m WHERE $scopeFilter AND id=:menu" +
             if (lock) " FOR UPDATE" else "", scope.parameters).singleOrNull() ?: missing()
 
     fun categories(scope: MenuScope, includeArchived: Boolean): List<JsonNode> = rows("""
@@ -37,8 +37,13 @@ internal class MenuRepository(val db: NamedParameterJdbcTemplate, private val js
         return rows("""
             SELECT to_jsonb(p) || jsonb_build_object(
                 'mode', COALESCE(r.kind,'fixed'),
+                'confirmed_portion_price', CASE WHEN r.kind='measured' AND r.confirmed_at IS NOT NULL
+                    AND r.portion_sales_unit IS NOT NULL THEN r.portion_price_minor END,
                 'category_name', c.name,
                 'categories', $productCategories,
+                 'photo_count', (SELECT count(*) FROM product_photo pp WHERE pp.product_id=p.id) + CASE WHEN $legacyPhotoPredicate AND NOT EXISTS (SELECT FROM product_photo pp WHERE pp.product_id=p.id) THEN 1 ELSE 0 END,
+                'main_photo_id', COALESCE((SELECT id FROM product_photo pp WHERE pp.product_id=p.id ORDER BY position LIMIT 1),
+                    CASE WHEN $legacyPhotoPredicate THEN p.id END),
                 'is_combo', EXISTS (SELECT 1 FROM combo cb WHERE cb.product_id=p.id),
                 'sku_count', metrics.sku_count,
                 'amount_minor', metrics.min_price,
@@ -48,7 +53,7 @@ internal class MenuRepository(val db: NamedParameterJdbcTemplate, private val js
             FROM product p
             LEFT JOIN menu_category c ON c.id=p.category_id
             LEFT JOIN LATERAL (
-                SELECT kind,source_price_id FROM sale_rule WHERE product_id=p.id AND sku_id IS NULL
+                SELECT kind,source_price_id,confirmed_at,portion_sales_unit,portion_price_minor FROM sale_rule WHERE product_id=p.id AND sku_id IS NULL
                     AND kind IN ('fixed','variant','measured')
                 ORDER BY (kind='measured') DESC LIMIT 1
             ) r ON true
@@ -81,14 +86,17 @@ internal class MenuRepository(val db: NamedParameterJdbcTemplate, private val js
             FROM product p WHERE $menuFilter AND id=:id
         """.trimIndent(), args).singleOrNull() ?: missing()
         val product = productWithCategories["product"]
-        val skus = rows("SELECT to_jsonb(s) FROM product_sku s WHERE $scopeFilter AND product_id=:id ORDER BY created_at,id", args)
+        val skuRows = rows("SELECT to_jsonb(s) FROM product_sku s WHERE $scopeFilter AND product_id=:id ORDER BY created_at,id", args)
+        val skus = skuRows.filterNot { it.path("implicit_default").asBoolean() }
         val prices = rows("SELECT to_jsonb(p) FROM reference_price p WHERE $scopeFilter AND product_id=:id ORDER BY created_at,id", args)
         val rules = rows("""
             SELECT to_jsonb(r) || jsonb_build_object('portion_quantity',trim_scale(r.portion_quantity)::text)
             FROM sale_rule r WHERE $scopeFilter AND product_id=:id ORDER BY created_at,id
         """.trimIndent(), args)
         val combo = rows("""
-            SELECT to_jsonb(c) || jsonb_build_object('items', COALESCE(
+            SELECT to_jsonb(c) || jsonb_build_object('groups', COALESCE(
+                (SELECT jsonb_agg(to_jsonb(g) ORDER BY g.sort_order,g.id) FROM combo_group g WHERE g.combo_id=c.id),'[]'),
+                'items', COALESCE(
                 (SELECT jsonb_agg(to_jsonb(i) || jsonb_build_object('quantity',trim_scale(i.quantity)::text,
                     'component_name',p.name,'component_sku_name',s.name,
                     'available',p.state='active' AND (i.component_sku_id IS NULL OR s.active)
@@ -125,6 +133,8 @@ internal class MenuRepository(val db: NamedParameterJdbcTemplate, private val js
         return mapOf(
             "product" to product, "categories" to productWithCategories["categories"],
             "mode" to mode, "skus" to skus, "reference_prices" to prices, "sale_rules" to rules,
+            "default_sku" to (if (mode == "variant") live.firstOrNull() else skuRows.firstOrNull { it.path("implicit_default").asBoolean() }),
+            "photos" to photos(scope, id),
             "combo" to combo, "option_groups" to options,
             "draft_skus" to drafts.path(id.toString()).takeUnless { it.isMissingNode },
             "sales_draft" to drafts.path("sales:$id").takeUnless { it.isMissingNode },
@@ -132,6 +142,23 @@ internal class MenuRepository(val db: NamedParameterJdbcTemplate, private val js
             "price_blockers" to CentralPriceRules.publicationIssues(product["state"].asText(), confirmed),
         )
     }
+
+    fun photos(scope: MenuScope, product: UUID) = rows("""
+        SELECT photo FROM (
+            SELECT jsonb_build_object('id',id,'position',position,'content_type',content_type) AS photo,position
+            FROM product_photo WHERE $menuFilter AND product_id=:product
+            UNION ALL
+            SELECT jsonb_build_object('id',p.id,'position',0,'legacy',true),0 FROM product p
+            WHERE $menuFilter AND p.id=:product AND $legacyPhotoPredicate
+              AND NOT EXISTS (SELECT FROM product_photo pp WHERE pp.product_id=p.id)
+        ) entries ORDER BY position
+    """.trimIndent(), scope.parameters + ("product" to product))
+
+    fun legacyPhotoKey(scope: MenuScope, product: UUID): String? = rows("""
+        SELECT to_jsonb(a.object_key) FROM product p JOIN source_asset a ON a.id=p.image_asset_id
+        WHERE p.merchant_id=:merchant AND p.store_id=:store AND p.menu_id=:menu AND p.id=:product
+          AND $legacyPhotoPredicate
+    """.trimIndent(), scope.parameters + ("product" to product)).singleOrNull()?.asText()
 
     fun candidates(scope: MenuScope, id: UUID): List<JsonNode> {
         product(scope, id)
@@ -172,10 +199,18 @@ internal class MenuRepository(val db: NamedParameterJdbcTemplate, private val js
     """.trimIndent(), scope.parameters + ("id" to id))
 
     fun editorDrafts(scope: MenuScope) = rows("""
-        SELECT COALESCE(snapshot->'editor_drafts', '{}'::jsonb) FROM menu_revision
-        WHERE $menuFilter ORDER BY revision_no DESC LIMIT 1
+        SELECT COALESCE(m.current_editor_drafts, (
+            SELECT r.snapshot->'editor_drafts' FROM menu_revision r WHERE r.menu_id=m.id
+            ORDER BY r.revision_no DESC LIMIT 1
+        ), '{}'::jsonb) FROM master_menu m WHERE $scopeFilter AND id=:menu
     """.trimIndent(), scope.parameters).singleOrNull()?.deepCopy<com.fasterxml.jackson.databind.node.ObjectNode>()
         ?: json.createObjectNode()
+
+    fun updateEditor(scope: MenuScope, drafts: JsonNode) {
+        db.update("""UPDATE master_menu SET current_editor_drafts=CAST(:drafts AS jsonb),
+            version=version+1,updated_at=now() WHERE $scopeFilter AND id=:menu""",
+            scope.parameters + ("drafts" to drafts.toString()))
+    }
 
     fun revision(scope: MenuScope, saved: Boolean, editorDrafts: JsonNode = editorDrafts(scope)) {
         val revision = UUID.randomUUID()
@@ -214,13 +249,23 @@ internal class MenuRepository(val db: NamedParameterJdbcTemplate, private val js
             "saved" to saved, "drafts" to editorDrafts.toString()))
         db.update("""
             UPDATE master_menu SET version=version+1, updated_at=now(),
+                current_editor_drafts=CASE WHEN current_editor_drafts IS NOT NULL THEN CAST(:drafts AS jsonb) END,
                 state=CASE WHEN :saved THEN 'saved' ELSE state END,
                 saved_revision_id=CASE WHEN :saved THEN :revision ELSE saved_revision_id END
             WHERE $scopeFilter AND id=:menu
-        """.trimIndent(), scope.parameters + mapOf("saved" to saved, "revision" to revision))
+        """.trimIndent(), scope.parameters + mapOf("saved" to saved, "revision" to revision, "drafts" to editorDrafts.toString()))
     }
 
     companion object {
+        private const val legacyPhotoPredicate = """
+            p.image_asset_id IS NOT NULL
+            AND NOT EXISTS (SELECT 1 FROM recognition_page rp
+                WHERE p.image_asset_id IN (rp.original_asset_id,rp.processed_asset_id))
+            AND NOT EXISTS (SELECT 1 FROM import_page ip WHERE ip.source_asset_id=p.image_asset_id)
+            AND NOT EXISTS (SELECT 1 FROM source_asset a JOIN recognition_page rp
+                ON a.original_asset_id IN (rp.original_asset_id,rp.processed_asset_id)
+                WHERE a.id=p.image_asset_id)
+        """
         private const val productCategories = """
             COALESCE((SELECT jsonb_agg(jsonb_build_object('id',c.id,'name',c.name) ORDER BY c.sort_order,c.name,c.id)
                 FROM product_category_membership m JOIN menu_category c ON c.id=m.category_id

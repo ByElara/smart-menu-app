@@ -81,6 +81,7 @@ internal class MenuIntegrationTest @Autowired constructor(
                 when (entity) {
                     "MasterMenu" -> values.put("state", "draft").putNull("saved_revision_id")
                     "RecognitionTask" -> values.put("creates_menu", false)
+                    "ProductSKU" -> values.put("implicit_default", false)
                     "SourceAsset" -> values.put("object_key", "integration/$merchant/${row["object_key"].asText()}")
                     "PlatformCategoryMapping", "PublishBatch" -> values.put("menu_id", menu)
                     "PlatformProductConfig" -> values.put("menu_id", menu).put("binding_id", binding)
@@ -565,7 +566,7 @@ internal class MenuIntegrationTest @Autowired constructor(
     fun `flyway V8 relationship metadata matches existing entity definitions`() {
         val versions = db.queryForList("SELECT version FROM flyway_schema_history WHERE success ORDER BY installed_rank",
             String::class.java)
-        assertEquals((1..13).map(Int::toString), versions)
+        assertEquals((1..14).map(Int::toString), versions)
         fun metadata(table: String) = db.queryForList("""
             SELECT column_name,data_type,is_nullable,column_default
             FROM information_schema.columns
@@ -649,7 +650,7 @@ internal class MenuIntegrationTest @Autowired constructor(
         val revision = savedRevision()
         val snapshot = revision["snapshot"]
         assertEquals(central["product"], snapshot["products"].single { it["id"].asText() == product })
-        assertEquals(combo.deepCopy<ObjectNode>().apply { remove("items") },
+        assertEquals(combo.deepCopy<ObjectNode>().apply { remove(listOf("items", "groups")) },
             snapshot["combos"].single { it["product_id"].asText() == product })
         val persistedPart = snapshot["combo_items"].single { it["combo_id"] == combo["id"] }
         assertEquals(0, persistedPart["quantity"].decimalValue().compareTo(part["quantity"].asText().toBigDecimal()))
@@ -1411,6 +1412,89 @@ internal class MenuIntegrationTest @Autowired constructor(
         val rejected = call("POST", "/categories/$category/products", CategoryProductsInput(listOf(product)), 403, readerToken)
         assertEquals("MENU_READ_ONLY", rejected.path("code").asText())
         assertEquals(before, categoryWriteState(category, product))
+    }
+
+    @Test
+    fun `central product writes one current record across categories with a blank default SKU price`() {
+        val left = call("POST", "/categories", CategoryInput("中央商品验证一类"), 201).uid("id")
+        val right = call("POST", "/categories", CategoryInput("中央商品验证二类"), 201).uid("id")
+        val start = db.queryForObject("SELECT count(*) FROM menu_revision WHERE menu_id=?", Int::class.java, menu)
+        val input = ProductInput("中央商品待补价", currentOnly = true, categoryIds = listOf(left, right))
+        val first = create(input)
+        val id = first["product"].uid("id")
+        assertEquals(id, first["default_sku"].uid("id"))
+        assertTrue(first["default_sku"]["billing_unit"].isNull)
+        assertTrue(first["reference_prices"].single()["amount_minor"].isNull)
+        val changed = call("PUT", "/products/$id", input.copy(name = "中央商品改名",
+            expectedVersion = first["product"]["version"].asLong()))
+        assertEquals(setOf(left, right), changed["categories"].map { it.uid("id") }.toSet())
+        listOf(left, right).forEach { category ->
+            val row = call("GET", "?categoryId=$category")["products"].single { it.uid("id") == id }
+            assertEquals("中央商品改名", row["name"].asText())
+            assertTrue(row["amount_minor"].isNull)
+        }
+        assertEquals(start, db.queryForObject("SELECT count(*) FROM menu_revision WHERE menu_id=?", Int::class.java, menu))
+    }
+
+    @Test
+    fun `grouped combo and default add on preserve relations and block removal of referenced SKU`() {
+        val ready = create(ProductInput("套餐组成规格", currentOnly = true, mode = "variant",
+            skus = listOf(SkuInput(name = "单份", billingUnit = "份", amountMinor = 800L))))
+        val component = ready["product"].uid("id")
+        val sku = ready["skus"].single().uid("id")
+        val food = create(ProductInput("套餐组成饮料", billingUnit = "杯", amountMinor = 500L))["product"].uid("id")
+        val combo = ComboInput("套餐组验证", listOf(
+            ComboItemInput(productId = component, skuId = sku, quantity = BigDecimal.ONE, extraMinor = 0L,
+                groupKey = "fixed", defaultSelected = true),
+            ComboItemInput(productId = food, quantity = BigDecimal.ONE, extraMinor = 200L, groupKey = "optional"),
+        ), listOf(ComboGroupInput(key = "fixed", name = "主食", kind = "fixed", minSelect = 1, maxSelect = 1),
+            ComboGroupInput(key = "optional", name = "饮料", kind = "optional", minSelect = 0, maxSelect = 1)))
+        val options = listOf(OptionGroupInput(name = "加料", minSelect = 0, maxSelect = 1,
+            items = listOf(OptionInput(name = "加蛋", extraMinor = 250L, defaultSelected = true))))
+        val saved = create(ProductInput("中央套餐组", billingUnit = "份", amountMinor = 1800L, currentOnly = true,
+            structure = SalesStructureInput(combo, options)))
+        val id = saved["product"].uid("id")
+        val persisted = call("GET", "/products/$id")
+        val groupIds = persisted["combo"]["groups"].map { it.uid("id") }.toSet()
+        assertEquals(2, groupIds.size)
+        assertEquals(groupIds, persisted["combo"]["items"].map { it.uid("group_id") }.toSet())
+        assertEquals(sku, persisted["combo"]["items"].single { it["default_selected"].asBoolean() }.uid("component_sku_id"))
+        assertEquals(250L, persisted["option_groups"].single()["items"].single()["extra_minor"].asLong())
+        assertTrue(persisted["option_groups"].single()["items"].single()["default_selected"].asBoolean())
+        call("PUT", "/products/$component", ProductInput("套餐组成规格", currentOnly = true,
+            billingUnit = "份", amountMinor = 800L, expectedVersion = ready["product"]["version"].asLong()), 409)
+        call("POST", "/products/$component/archive", ArchiveInput(ready["product"]["version"].asLong()), 409)
+        val partial = create(ProductInput("可待完善规格", mode = "variant", currentOnly = true,
+            skus = listOf(SkuInput(name = "小份"))))
+        assertTrue(partial["skus"].single()["billing_unit"].isNull)
+        assertTrue(partial["reference_prices"].single()["amount_minor"].isNull)
+    }
+
+    @Test
+    fun `product images are isolated and keep cover order after rereading`() {
+        val product = create(ProductInput("图片归属校验"))["product"].uid("id")
+        val another = create(ProductInput("其他菜品无图"))["product"].uid("id")
+        val path = "/api/v1/menu/products/$product/photos"
+        fun upload(image: ByteArray) = response(request(HttpMethod.POST, path)
+            .contentType("image/png").content(image), 200, token)["photos"]
+        val (_, first) = photo(213)
+        val (_, second) = photo(214)
+        val main = upload(first).single().uid("id")
+        assertEquals(main, upload(first).single().uid("id"))
+        val secondary = upload(second).last().uid("id")
+        response(request(HttpMethod.POST, path).contentType("image/png").content(byteArrayOf(1,2,3)), 400, token)
+        val order = call("PUT", "/products/$product/photos", PhotoOrder(listOf(secondary, main)))
+        assertEquals(secondary, order["photos"].first().uid("id"))
+        assertEquals(secondary, call("GET", "/products/$product")["photos"].first().uid("id"))
+        assertTrue(call("GET", "/products/$another")["photos"].isEmpty)
+        val reply = http.perform(request(HttpMethod.GET, "$path/$secondary")
+            .header("Authorization", "Bearer $token")).andReturn().response
+        assertEquals(200, reply.status)
+        assertTrue(second.contentEquals(reply.contentAsByteArray))
+        response(request(HttpMethod.GET, "$path/$secondary"), 404, otherToken)
+        response(request(HttpMethod.GET, "/api/v1/menu/products/$another/photos/$secondary"), 404, token)
+        val remaining = call("DELETE", "/products/$product/photos/$secondary")
+        assertEquals(main, remaining["photos"].single().uid("id"))
     }
 
     private fun categoryWriteState(category: UUID, vararg products: UUID) = buildList {

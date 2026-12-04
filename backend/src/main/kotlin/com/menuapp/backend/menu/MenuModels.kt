@@ -31,6 +31,8 @@ data class ProductInput(
     val measured: MeasuredInput? = null,
     val structure: SalesStructureInput? = null,
     val details: ProductDetailsInput? = null,
+    val categoryIds: List<UUID>? = null,
+    val currentOnly: Boolean = false,
 )
 
 data class ProductDetailsInput(val ingredients: String? = null, val portion: String? = null)
@@ -50,16 +52,20 @@ data class MeasuredInput(
 )
 
 data class SalesStructureInput(val combo: ComboInput? = null, val optionGroups: List<OptionGroupInput> = emptyList())
-data class ComboInput(val name: String? = null, val items: List<ComboItemInput> = emptyList())
+data class ComboInput(val name: String? = null, val items: List<ComboItemInput> = emptyList(),
+    val groups: List<ComboGroupInput>? = null)
+data class ComboGroupInput(val id: UUID? = null, val key: String, val name: String,
+    val kind: String, val minSelect: Int, val maxSelect: Int)
 data class ComboItemInput(
     val id: UUID? = null, val key: String? = null, val productId: UUID? = null, val skuId: UUID? = null,
     val quantity: BigDecimal? = null, val extraMinor: Long? = null, val replacesKey: String? = null,
+    val groupKey: String? = null, val defaultSelected: Boolean = false,
 )
 data class OptionGroupInput(
     val id: UUID? = null, val name: String? = null, val required: Boolean = false,
     val minSelect: Int? = null, val maxSelect: Int? = null, val items: List<OptionInput> = emptyList(),
 )
-data class OptionInput(val id: UUID? = null, val name: String? = null, val extraMinor: Long? = null, val active: Boolean = true)
+data class OptionInput(val id: UUID? = null, val name: String? = null, val extraMinor: Long? = null, val active: Boolean = true, val defaultSelected: Boolean = false)
 
 internal fun validateQuantity(value: BigDecimal?, label: String) {
     value?.stripTrailingZeros()?.let {

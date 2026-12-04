@@ -33,9 +33,12 @@ private class LocalMenuRepository(private val token: String, private val menuId:
         val menu = data.getJSONObject("menu")
         MenuSummary(menu.getLong("version"), data.array("categories").map(::category),
             data.array("products").map { row ->
+                val mode = row.getString("mode")
+                val measured = mode == "measured"
+                val amount = row.optionalLong(if (measured) "confirmed_portion_price" else "amount_minor")
                 ProductRow(row.getString("id"), row.getString("name"), productCategories(row),
-                    row.getString("mode"), row.getString("state"), row.optionalLong("amount_minor"),
-                    row.optionalLong("max_amount_minor"), row.getInt("sku_count"), row.optBoolean("is_combo"))
+                    if (measured) "fixed" else mode, row.getString("state"), amount,
+                    if (measured) amount else row.optionalLong("max_amount_minor"), row.getInt("sku_count"), row.optBoolean("is_combo"), row.optionalString("main_photo_id"))
             }, menu.getString("id"), menu.getString("name"))
     }
 
@@ -79,6 +82,7 @@ private class LocalMenuRepository(private val token: String, private val menuId:
         }
         val body = json("name" to form.name, "categoryId" to form.categoryId, "description" to form.description,
             "details" to json("ingredients" to form.ingredients, "portion" to form.productPortion),
+            "categoryIds" to JSONArray(form.categoryIds), "currentOnly" to true,
             "mode" to form.mode, "billingUnit" to form.unit.takeIf { flat },
             "amountMinor" to if (flat) minorPrice(form.price) else null, "skus" to JSONArray(specs),
             "measured" to form.measured.takeIf { form.mode == "measured" }?.let {
@@ -96,6 +100,24 @@ private class LocalMenuRepository(private val token: String, private val menuId:
             json("expectedVersion" to detail.form.version, "acknowledgeOnSale" to detail.onSale)) { Unit }
     }
 
+    override suspend fun photos(product: String) = request("GET", "/products/$product/photos", decode = ::readPhotos)
+
+    override suspend fun photoBytes(product: String, photo: String) = send("GET", "/products/$product/photos/$photo", null)
+
+    override suspend fun addPhoto(product: String, jpeg: ByteArray): List<ProductPhoto> =
+        readPhotos(JSONObject(send("POST", "/products/$product/photos",
+            jpeg.toRequestBody("image/jpeg".toMediaType())).decodeToString()))
+
+    override suspend fun reorderPhotos(product: String, ids: List<String>) =
+        request("PUT", "/products/$product/photos", json("ids" to JSONArray(ids)), decode = ::readPhotos)
+
+    override suspend fun removePhoto(product: String, id: String) =
+        request("DELETE", "/products/$product/photos/$id", decode = ::readPhotos)
+
+    private fun readPhotos(data: JSONObject) = data.array("photos").map {
+        ProductPhoto(it.getString("id"), it.getInt("position"))
+    }
+
     private fun category(data: JSONObject) = Category(data.getString("id"), data.getString("name"),
         data.getInt("sort_order"), data.optInt("product_count"), data.getLong("version"))
 
@@ -108,7 +130,7 @@ private class LocalMenuRepository(private val token: String, private val menuId:
             ?: prices.firstOrNull { it.isNull("sku_id") }
         val confirmed = data.array("skus").map { sku ->
             val id = sku.getString("id")
-            val unit = sku.getString("billing_unit")
+            val unit = sku.optionalString("billing_unit").orEmpty()
             val price = prices.firstOrNull { it.optionalString("sku_id") == id && it.optionalString("billing_unit") == unit }
             SkuForm(id, sku.getString("name"), unit, yuanValue(price?.optionalLong("amount_minor")), sku.getBoolean("active"))
         }
@@ -124,30 +146,43 @@ private class LocalMenuRepository(private val token: String, private val menuId:
             price = yuanValue(rule.optionalLong("portion_price_minor")),
             confirmed = rule.optionalString("confirmed_at") != null && rule.optionalString("portion_sales_unit") != null &&
                 fixed?.optionalString("status") == "confirmed" && sourceId != null)
+        val mode = data.getString("mode")
+        val portionUnit = rule?.optionalString("portion_sales_unit")?.takeIf { rule.optionalString("confirmed_at") != null }
         val durable = readSales(data, draft = false)
         val salesDraft = data.optJSONObject("sales_draft")
         return ProductDetail(ProductForm(row.getString("id"), row.getLong("version"), row.getString("name"),
-            row.optionalString("category_id"), row.optionalString("description").orEmpty(), data.getString("mode"),
-            fixed?.optionalString("billing_unit") ?: if (rule == null) "份" else "",
-            yuanValue(fixed?.optionalLong("amount_minor")), confirmed + drafts, measured,
+            row.optionalString("category_id"), row.optionalString("description").orEmpty(), if (mode == "measured") "fixed" else mode,
+            if (mode == "measured") portionUnit.orEmpty() else fixed?.optionalString("billing_unit").orEmpty(),
+            yuanValue(if (mode == "measured") rule?.optionalLong("portion_price_minor")?.takeIf { portionUnit != null }
+                else fixed?.optionalLong("amount_minor")), confirmed + drafts, measured,
             if (salesDraft == null) durable else readSales(salesDraft, draft = true, durable),
-            row.optionalString("ingredients").orEmpty(), row.optionalString("portion_description").orEmpty()),
+            row.optionalString("ingredients").orEmpty(), row.optionalString("portion_description").orEmpty(),
+            productCategories(data).map { it.id }),
             row.getString("state"), links.isNotEmpty(), links.any { it.getString("observed_state") == "on_sale" },
-            fixed?.optionalString("status"), salesDraft != null, productCategories(if (data.has("categories")) data else row))
+            fixed?.optionalString("status"), salesDraft != null, productCategories(if (data.has("categories")) data else row), readPhotos(data))
     }
 
     private fun encodeSales(sales: SalesForm) = json(
         "combo" to sales.combo?.let { combo ->
-            json("name" to combo.name, "items" to JSONArray(combo.items.map {
+            json("name" to combo.name, "groups" to combo.groups.takeIf { it.isNotEmpty() }?.let { groups ->
+                JSONArray(groups.map { group ->
+                    val fixedCount = combo.items.count { it.groupKey == group.key && it.replacesKey == null }
+                    json("id" to group.id, "key" to group.key, "name" to group.name,
+                        "kind" to group.kind,
+                        "minSelect" to if (group.kind == "fixed") fixedCount else choiceCount(group.min),
+                        "maxSelect" to if (group.kind == "fixed") fixedCount else choiceCount(group.max))
+                })
+            }, "items" to JSONArray(combo.items.map {
                 json("id" to it.id, "key" to it.key, "productId" to it.productId, "skuId" to it.skuId,
-                    "quantity" to quantity(it.quantity), "extraMinor" to minorPrice(it.extra), "replacesKey" to it.replacesKey)
+                    "quantity" to quantity(it.quantity), "extraMinor" to minorPrice(it.extra), "replacesKey" to it.replacesKey,
+                    "groupKey" to it.groupKey, "defaultSelected" to it.defaultSelected)
             }))
         },
         "optionGroups" to JSONArray(sales.options.map { group ->
             json("id" to group.id, "name" to group.name, "required" to group.required,
                 "minSelect" to choiceCount(group.min), "maxSelect" to choiceCount(group.max),
                 "items" to JSONArray(group.items.map {
-                    json("id" to it.id, "name" to it.name, "extraMinor" to minorPrice(it.extra), "active" to it.active)
+                    json("id" to it.id, "name" to it.name, "extraMinor" to minorPrice(it.extra), "active" to it.active, "defaultSelected" to it.defaultSelected)
                 }))
         }),
     )
@@ -167,7 +202,15 @@ private class LocalMenuRepository(private val token: String, private val menuId:
                     extra = yuanValue(part.optionalLong(if (draft) "extraMinor" else "extra_minor")),
                     replacesKey = part.optionalString(if (draft) "replacesKey" else "replaces_item_id"),
                     available = part.optBoolean("available", stored?.available ?: true),
+                    groupKey = part.optionalString(if (draft) "groupKey" else "group_id"),
+                    defaultSelected = part.optBoolean(if (draft) "defaultSelected" else "default_selected"),
                 )
+            }, node.array("groups").map { group ->
+                val id = group.optionalString("id")
+                ComboGroupForm(group.optionalString("key") ?: requireNotNull(id), id,
+                    group.getString("name"), group.getString("kind"),
+                    group.optionalString(if (draft) "minSelect" else "min_select").orEmpty(),
+                    group.optionalString(if (draft) "maxSelect" else "max_select").orEmpty())
             })
         }
         return SalesForm(combo, data.array(if (draft) "optionGroups" else "option_groups").map { group ->
@@ -179,7 +222,8 @@ private class LocalMenuRepository(private val token: String, private val menuId:
                     val itemId = item.optionalString("id")
                     OptionForm(itemId, item.optionalString("name").orEmpty(),
                         yuanValue(item.optionalLong(if (draft) "extraMinor" else "extra_minor")), item.getBoolean("active"),
-                        item.optBoolean("used_in_saved_revision", saved?.items?.firstOrNull { it.id == itemId }?.used ?: false))
+                        item.optBoolean("used_in_saved_revision", saved?.items?.firstOrNull { it.id == itemId }?.used ?: false),
+                        item.optBoolean(if (draft) "defaultSelected" else "default_selected"))
                 })
         })
     }
@@ -201,20 +245,28 @@ private class LocalMenuRepository(private val token: String, private val menuId:
 
     private suspend fun <T> request(
         method: String, path: String = "", body: JSONObject? = null, directory: Boolean, decode: (JSONObject) -> T,
-    ): T = withContext(Dispatchers.IO) {
+    ): T = try {
+        decode(JSONObject(send(method, path, body?.toString()?.toRequestBody("application/json; charset=utf-8".toMediaType()),
+            directory).decodeToString()))
+    } catch (_: JSONException) {
+        throw MenuRequestException("中央菜单服务响应异常，请刷新后重试。")
+    }
+
+    private suspend fun send(method: String, path: String, body: okhttp3.RequestBody?, directory: Boolean = false): ByteArray =
+        withContext(Dispatchers.IO) {
         try {
             val url = ("http://127.0.0.1:18080/api/v1" + if (directory) path else "/menu$path").toHttpUrl()
             val scoped = if (!directory && menuId != null) url.newBuilder().addQueryParameter("menuId", menuId).build() else url
             val request = Request.Builder().url(scoped)
                 .header("Authorization", "Bearer $token")
-                .method(method, body?.toString()?.toRequestBody("application/json; charset=utf-8".toMediaType())).build()
+                .method(method, body).build()
             client.newCall(request).execute().use { response ->
-                val payload = response.body?.string().orEmpty()
+                val payload = response.body?.bytes() ?: ByteArray(0)
                 if (!response.isSuccessful) {
-                    val explanation = runCatching { JSONObject(payload).optionalString("message") }.getOrNull()
+                    val explanation = runCatching { JSONObject(payload.decodeToString()).optionalString("message") }.getOrNull()
                     throw MenuRequestException(explanation ?: "中央菜单服务暂不可用，请稍后重试。")
                 }
-                decode(JSONObject(payload))
+                payload
             }
         } catch (_: IOException) {
             throw MenuRequestException("无法连接本地后端，请重试。")

@@ -67,11 +67,38 @@ internal fun SalesEditor(form: ProductForm, components: List<ComponentChoice>, v
                         modifier = Modifier.testTag("remove-combo")) { Text("移除套餐") }
                 }
                 if (bundle == null) {
-                    Button(onClick = { change { it.copy(combo = ComboForm(name = form.name)) } },
+                    Button(onClick = { change { it.copy(combo = ComboForm(name = form.name, groups = listOf(ComboGroupForm(name = "固定组成")))) } },
                         modifier = Modifier.testTag("add-combo")) { Text("设置套餐") }
                 } else {
                     Field("套餐名称", bundle.name, { name -> combo { it.copy(name = name) } }, "combo-name")
-                    if (bundle.items.isEmpty()) Text("正式保存前请添加基础组成。")
+                    if (bundle.items.isEmpty()) Text("保存前请添加套餐组成。")
+                    bundle.groups.forEachIndexed { index, entry ->
+                        fun update(transform: (ComboGroupForm) -> ComboGroupForm) = combo { current ->
+                            current.copy(groups = current.groups.map { if (it.key == entry.key) transform(it) else it })
+                        }
+                        Field("组名称", entry.name, { name -> update { it.copy(name = name) } }, "combo-group-name-$index")
+                        Choice("组类型", if (entry.kind == "fixed") "固定组" else "可选组",
+                            listOf("fixed" to "固定组", "optional" to "可选组"), "combo-group-type-$index") { kind ->
+                            update { it.copy(kind = kind) }
+                        }
+                        if (entry.kind == "optional") {
+                            Field("最少选择", entry.min, { min -> update { it.copy(min = min) } }, "combo-min-$index", KeyboardType.Number)
+                            Field("最多选择", entry.max, { max -> update { it.copy(max = max) } }, "combo-max-$index", KeyboardType.Number)
+                        }
+                        if (bundle.groups.size > 1 && bundle.items.none { it.groupKey == entry.key }) {
+                            TextButton(onClick = { combo { it.copy(groups = it.groups - entry) } }) { Text("删除空组") }
+                        }
+                    }
+                    OutlinedButton(enabled = bundle.groups.size < 10, onClick = {
+                        combo {
+                            if (it.groups.isNotEmpty()) it.copy(groups = it.groups + ComboGroupForm(name = "", kind = "optional"))
+                            else {
+                                val legacy = ComboGroupForm(name = "固定组成")
+                                it.copy(groups = listOf(legacy, ComboGroupForm(kind = "optional")),
+                                    items = it.items.map { part -> part.copy(groupKey = legacy.key) })
+                            }
+                        }
+                    }, modifier = Modifier.testTag("add-combo-group")) { Text("＋添加套餐组") }
                 }
             }
         }
@@ -82,7 +109,7 @@ internal fun SalesEditor(form: ProductForm, components: List<ComponentChoice>, v
                 }
                 val choices = components.filter { it.id != form.id }
                 val selected = choices.firstOrNull { it.id == part.productId }
-                val baseParts = bundle.items.filter { it.key != part.key && it.replacesKey == null }
+                val baseParts = bundle.items.filter { it.key != part.key && it.replacesKey == null && it.groupKey == part.groupKey }
                 val hasReplacements = bundle.items.any { it.replacesKey == part.key }
                 fun name(item: ComboPartForm) = choices.firstOrNull { it.id == item.productId }?.name
                     ?: item.productName.ifBlank { "未选择菜品" }
@@ -108,6 +135,16 @@ internal fun SalesEditor(form: ProductForm, components: List<ComponentChoice>, v
                                 available = selected != null) }
                         }
                     }
+                    if (bundle.groups.isNotEmpty()) {
+                        Choice("所属套餐组", bundle.groups.firstOrNull { it.key == part.groupKey }?.name.orEmpty(),
+                            bundle.groups.map { it.key to it.name }, "part-group-$index") { key ->
+                            if (!hasReplacements) partChange { it.copy(groupKey = key, replacesKey = null) }
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(part.defaultSelected, { selected -> partChange { it.copy(defaultSelected = selected) } })
+                            Text("默认选中")
+                        }
+                    }
                     Field("组成数量", part.quantity, { value -> partChange { it.copy(quantity = value) } },
                         "part-quantity-$index", KeyboardType.Decimal)
                     Field("组成加价（元）", part.extra, { value -> partChange { it.copy(extra = value) } },
@@ -121,7 +158,7 @@ internal fun SalesEditor(form: ProductForm, components: List<ComponentChoice>, v
                 }
             }
             item {
-                OutlinedButton(onClick = { combo { it.copy(items = it.items + ComboPartForm()) } },
+                OutlinedButton(onClick = { combo { it.copy(items = it.items + ComboPartForm(groupKey = it.groups.firstOrNull()?.key)) } },
                     enabled = bundle.items.size < 30, modifier = Modifier.testTag("add-part")) { Text("＋添加组成") }
             }
         }
@@ -147,7 +184,7 @@ private fun OptionGroupEditor(
     Panel {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("选项组", Modifier.weight(1f), fontWeight = FontWeight.Bold)
-            if (group.items.none { it.used }) TextButton(onClick = remove, modifier = Modifier.testTag("remove-group-$index")) { Text("删除组") }
+            TextButton(onClick = remove, modifier = Modifier.testTag("remove-group-$index")) { Text("删除组") }
         }
         Field("选项组名称", group.name, { name -> change { it.copy(name = name) } }, "group-name-$index")
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -169,9 +206,9 @@ private fun OptionGroupEditor(
             Field("选项加价（元）", item.extra, { extra -> itemChange { it.copy(extra = extra) } },
                 "option-extra-$key", KeyboardType.Decimal)
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(if (item.active) "已启用" else "已停用", Modifier.weight(1f))
-                Switch(item.active, { active -> itemChange { it.copy(active = active) } }, modifier = Modifier.testTag("option-active-$key"))
-                if (!item.used) TextButton(onClick = { change {
+                Checkbox(item.defaultSelected, { value -> itemChange { it.copy(defaultSelected = value, active = true) } })
+                Text("默认选中", Modifier.weight(1f))
+                TextButton(onClick = { change {
                     it.copy(items = it.items.filterIndexed { i, _ -> i != position })
                 } }, modifier = Modifier.testTag("remove-option-$key")) { Text("删除") }
             }
