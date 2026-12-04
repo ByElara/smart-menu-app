@@ -148,18 +148,19 @@ private class LocalMenuRepository(private val token: String, private val menuId:
                 fixed?.optionalString("status") == "confirmed" && sourceId != null)
         val mode = data.getString("mode")
         val portionUnit = rule?.optionalString("portion_sales_unit")?.takeIf { rule.optionalString("confirmed_at") != null }
+        val portionPrice = rule?.optionalLong("portion_price_minor")?.takeIf { portionUnit != null }
         val durable = readSales(data, draft = false)
         val salesDraft = data.optJSONObject("sales_draft")
         return ProductDetail(ProductForm(row.getString("id"), row.getLong("version"), row.getString("name"),
             row.optionalString("category_id"), row.optionalString("description").orEmpty(), if (mode == "measured") "fixed" else mode,
             if (mode == "measured") portionUnit.orEmpty() else fixed?.optionalString("billing_unit").orEmpty(),
-            yuanValue(if (mode == "measured") rule?.optionalLong("portion_price_minor")?.takeIf { portionUnit != null }
-                else fixed?.optionalLong("amount_minor")), confirmed + drafts, measured,
+            yuanValue(if (mode == "measured") portionPrice else fixed?.optionalLong("amount_minor")), confirmed + drafts, measured,
             if (salesDraft == null) durable else readSales(salesDraft, draft = true, durable),
             row.optionalString("ingredients").orEmpty(), row.optionalString("portion_description").orEmpty(),
             productCategories(data).map { it.id }),
             row.getString("state"), links.isNotEmpty(), links.any { it.getString("observed_state") == "on_sale" },
-            fixed?.optionalString("status"), salesDraft != null, productCategories(if (data.has("categories")) data else row), readPhotos(data))
+            if (mode == "measured") (if (portionPrice == null) "missing" else "confirmed") else fixed?.optionalString("status"),
+            salesDraft != null, productCategories(if (data.has("categories")) data else row), readPhotos(data))
     }
 
     private fun encodeSales(sales: SalesForm) = json(

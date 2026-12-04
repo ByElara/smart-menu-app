@@ -64,10 +64,6 @@ internal fun MenuApp(vm: MenuViewModel, imports: ImportViewModel, intake: Import
                     if (!main) TextButton(onClick = ::back, modifier = Modifier.testTag("page-back")) { Text("‹ 返回") }
                     Text(if (ui.page == MenuPage.Home) "智能菜单" else ui.page.title, Modifier.weight(1f).testTag("page-title"), style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold)
-                    if (ui.page == MenuPage.Central && !ui.assigningCategory) TextButton(
-                        onClick = { vm.page(MenuPage.Categories) }, enabled = !ui.busy,
-                        modifier = Modifier.testTag("open-categories"),
-                    ) { Text("分类管理") }
                 }
             }
         },
@@ -299,8 +295,8 @@ private fun Home(ui: MenuUiState, imports: ImportViewModel, intake: ImportUi, re
         val latest = intake.sessions.firstOrNull { local ->
             local.state != ImportStatus.CANCELED && recent.none { it.session == local.id }
         }
-        Panel {
-            if (latest == null && recent.isEmpty()) Text("还没有菜单导入任务")
+        if (latest != null || recent.isEmpty()) Panel {
+            if (latest == null) Text("还没有菜单导入任务")
             if (latest != null) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("菜单导入任务", fontWeight = FontWeight.Bold)
@@ -369,7 +365,8 @@ private fun Central(ui: MenuUiState, vm: MenuViewModel, addCategory: () -> Unit)
             Text(if (ui.assigningCategory) "已选 ${ui.selectedProducts.size} 项" else "菜品管理",
                 Modifier.weight(1f), fontWeight = FontWeight.Bold)
             if (!ui.assigningCategory) {
-                TextButton(onClick = { vm.page(MenuPage.Categories) }, enabled = !ui.busy) { Text("分类管理") }
+                TextButton(onClick = { vm.page(MenuPage.Categories) }, enabled = !ui.busy,
+                    modifier = Modifier.testTag("open-categories")) { Text("分类管理") }
                 TextButton(onClick = { vm.startCategoryAssignment() }, enabled = !ui.busy && menu.products.isNotEmpty() &&
                     menu.categories.isNotEmpty(), modifier = Modifier.testTag("batch-categorize")) { Text("批量管理") }
             }
@@ -506,13 +503,13 @@ private fun Detail(detail: ProductDetail, edit: () -> Unit, archive: () -> Unit,
             item {
                 Panel {
                     Text(combo.name.ifBlank { "套餐名称待补充" }, fontWeight = FontWeight.Bold)
-                    combo.items.forEach { part ->
-                        val base = combo.items.firstOrNull { it.key == part.replacesKey }?.productName
-                        Text(listOfNotNull(part.productName.ifBlank { "组成菜品待确认" },
-                            part.skuName.takeIf(String::isNotBlank), "${part.quantity.ifBlank { "待填写" }} 份",
-                            part.extra.takeIf(String::isNotBlank)?.let { "加 ¥$it" },
-                            base?.let { "替换 $it" }, "不可选".takeUnless { part.available }).joinToString(" · "))
+                    val partsByGroup = combo.items.groupBy { it.groupKey }
+                    combo.groups.forEach { group ->
+                        Text(group.name + if (group.kind == "fixed") " · 固定组"
+                            else " · 可选 ${group.min}–${group.max} 项", fontWeight = FontWeight.Bold)
+                        partsByGroup[group.key].orEmpty().forEach { ComboDetailPart(it, combo.items) }
                     }
+                    partsByGroup[null].orEmpty().forEach { ComboDetailPart(it, combo.items) }
                 }
             }
         }
@@ -520,7 +517,10 @@ private fun Detail(detail: ProductDetail, edit: () -> Unit, archive: () -> Unit,
             Panel {
                 Text(group.name.ifBlank { "自选组待补充" }, fontWeight = FontWeight.Bold)
                 Text("${if (group.required) "必选" else "可选"} · 最少 ${group.min} · 最多 ${group.max}")
-                group.items.forEach { Text("${it.name} · ${if (it.extra.isBlank()) "加价待填写" else "加 ¥${it.extra}"}${if (it.active) "" else " · 已停用"}") }
+                group.items.filter { it.active }.forEach { option ->
+                    val price = if (option.extra.isBlank()) "加价待填写" else "加 ¥${option.extra}"
+                    Text("${option.name} · $price" + if (option.defaultSelected) " · 默认选中" else "")
+                }
             }
         }
         if (detail.state != "archived") item {
@@ -530,6 +530,15 @@ private fun Detail(detail: ProductDetail, edit: () -> Unit, archive: () -> Unit,
             }
         }
     }
+}
+
+@Composable
+private fun ComboDetailPart(part: ComboPartForm, allParts: List<ComboPartForm>) {
+    val base = allParts.firstOrNull { it.key == part.replacesKey }?.productName
+    Text(listOfNotNull(part.productName.ifBlank { "组成菜品待确认" },
+        part.skuName.takeIf(String::isNotBlank), "${part.quantity.ifBlank { "待填写" }} 份",
+        part.extra.takeIf(String::isNotBlank)?.let { "加 ¥$it" }, base?.let { "替换 $it" },
+        "默认选中".takeIf { part.defaultSelected }, "不可选".takeUnless { part.available }).joinToString(" · "))
 }
 
 @OptIn(ExperimentalComposeUiApi::class)
