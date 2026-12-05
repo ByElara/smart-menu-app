@@ -190,10 +190,8 @@ internal fun RecognitionScreen(vm: RecognitionViewModel, ui: RecognitionUi,
                                 if (row.form.amount.isNotBlank() || row.form.unit.isNotBlank()) {
                                     Text("价格 ${row.form.amount.ifBlank { "待补" }} · 单位 ${row.form.unit.ifBlank { "待补" }}")
                                 }
-                                if (row.form.skus.isNotEmpty()) {
-                                    Text(row.form.skus.joinToString(" · ") { sku ->
-                                        "${sku.name} ${sku.amount.ifBlank { "待补" }} ${sku.unit.ifBlank { "待补单位" }}"
-                                    })
+                                row.form.skus.forEach { sku ->
+                                    Text(reviewSkuSummary(sku))
                                 }
                                 if (row.form.ingredients.isNotBlank()) Text("原料 · ${row.form.ingredients}")
                                 if (row.form.productPortion.isNotBlank()) Text("分量 · ${row.form.productPortion}")
@@ -588,6 +586,25 @@ private fun DialogMessage(title: String, message: String, action: String, close:
     AlertDialog(onDismissRequest = close, title = { Text(title) }, text = { Text(message) },
         confirmButton = { Button(onClick = submit) { Text(action) } },
         dismissButton = { TextButton(onClick = close) { Text("返回") } })
+}
+
+private val volumeValue = Regex("""(?:约\s*)?\d+(?:\.\d+)?\s*(?:毫升|升|ml|l)""", RegexOption.IGNORE_CASE)
+private val volumeSuffix = Regex("""\s*[(（]?\s*(""" + volumeValue.pattern + """)\s*[)）]?\s*$""", RegexOption.IGNORE_CASE)
+
+private fun formatReviewVolume(value: String) = value.replace(Regex("ml", RegexOption.IGNORE_CASE), "毫升")
+    .replace(Regex("l$", RegexOption.IGNORE_CASE), "升").replace(Regex("""\s+"""), "")
+
+private fun reviewSkuSummary(sku: ReviewSkuForm): String {
+    val name = sku.name.trim()
+    val unit = sku.unit.trim()
+    val embeddedVolume = volumeSuffix.find(name)?.takeIf { it.range.first > 0 }
+    val label = embeddedVolume?.let { name.substring(0, it.range.first).trim() } ?: volumeValue.replace(name) { formatReviewVolume(it.value) }
+    val volume = embeddedVolume?.groupValues?.get(1) ?: unit.takeIf(volumeValue::matches)
+    val readableVolume = volume?.let(::formatReviewVolume)
+    val unitLabel = unit.takeIf { it.isNotEmpty() && it != label && !volumeValue.matches(it) &&
+        !((readableVolume != null || volumeValue.containsMatchIn(name)) && unit.lowercase() in setOf("ml", "l", "毫升", "升")) }
+    val price = sku.amount.trim().takeIf(String::isNotEmpty)?.let { "$it 元" } ?: "未标价"
+    return listOfNotNull(label.ifBlank { "未命名规格" }, readableVolume, unitLabel, price).joinToString(" · ")
 }
 
 private fun statusLabel(status: String) = when (status) {
