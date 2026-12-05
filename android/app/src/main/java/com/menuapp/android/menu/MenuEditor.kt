@@ -15,37 +15,67 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 
 @Composable
-internal fun Editor(form: ProductForm, categories: List<Category>, vm: MenuViewModel, addCategory: () -> Unit) {
+internal fun Editor(form: ProductForm, menu: MenuSummary?, vm: MenuViewModel, photos: List<ProductPhoto>,
+    components: List<ComponentChoice>, addCategory: () -> Unit) {
+    val categories = menu?.categories.orEmpty()
+    val combo = form.sales.combo
     LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item {
             Panel {
-                Field("菜品名称", form.name, { name -> vm.updateEditor { it.copy(name = name) } }, "product-name")
-                val selected = categories.firstOrNull { it.id == form.categoryId }?.name
-                    ?: if (form.categoryId == null) "无主分类" else "原主分类已归档"
-                Choice("主分类", selected, listOf("" to "无主分类") + categories.map { it.id to it.name }, "select-category") { id ->
-                    vm.updateEditor { it.copy(categoryId = id.ifEmpty { null }) }
+                val product = form.id
+                if (menu != null && product != null) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    ProductImage(vm, menu.id, product, photos.firstOrNull()?.id, Modifier.size(56.dp))
+                    TextButton(onClick = { vm.openPhotos(product) }, modifier = Modifier.testTag("editor-photos")) {
+                        Text(if (photos.isEmpty()) "添加商品图片" else "管理主图和附图")
+                    }
+                } else Text("保存商品后可添加图片", style = MaterialTheme.typography.bodySmall)
+                Field(if (combo == null) "菜品名称" else "套餐名称", form.name, { name -> vm.updateEditor {
+                    val current = it.sales.combo
+                    it.copy(name = name, sales = if (current != null && (current.name.isBlank() || current.name == it.name))
+                        it.sales.copy(combo = current.copy(name = name)) else it.sales)
+                } }, "product-name")
+                if (combo != null && form.mode == "fixed") {
+                    Field("套餐参考价（元，可留空）", form.price,
+                        { price -> vm.updateEditor { it.copy(price = price) } }, "fixed-price", KeyboardType.Decimal)
+                }
+            }
+        }
+        if (combo != null) item { IncludedDishes(form, combo, components, vm) }
+        item {
+            Panel {
+                Text(if (combo == null) "菜品分类" else "套餐分类", fontWeight = FontWeight.Bold)
+                if (form.categoryIds.isEmpty()) Text("未分类", style = MaterialTheme.typography.bodySmall)
+                categories.forEach { category ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(category.id in form.categoryIds, onCheckedChange = { selected ->
+                            vm.updateEditor {
+                                it.copy(categoryIds = if (selected) it.categoryIds + category.id else it.categoryIds - category.id)
+                            }
+                        }, modifier = Modifier.testTag("product-category-${category.id}"))
+                        Text(category.name)
+                    }
                 }
                 TextButton(onClick = addCategory) { Text("＋新增分类") }
                 Mode(form.mode, vm::changeMode)
-                if (form.mode == "fixed") Field("中央参考价格（元）", form.price,
-                    { price -> vm.updateEditor { it.copy(price = price) } }, "fixed-price", KeyboardType.Decimal)
+                if (form.mode == "fixed") {
+                    Field("销售单位", form.unit, { unit -> vm.updateEditor { it.copy(unit = unit) } }, "fixed-unit")
+                    if (combo == null) Field("参考价格（元，可留空）", form.price,
+                        { price -> vm.updateEditor { it.copy(price = price) } }, "fixed-price", KeyboardType.Decimal)
+                }
                 HorizontalDivider()
                 Row(Modifier.fillMaxWidth().clickable { vm.page(MenuPage.Rules) }.padding(vertical = 12.dp).testTag("open-rules"),
                     verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("规格、价格与计量规则", fontWeight = FontWeight.Bold)
+                        Text("规格与参考价格", fontWeight = FontWeight.Bold)
                         Text(saleMode(form.mode), style = MaterialTheme.typography.bodySmall)
                     }
                     Text("›", style = MaterialTheme.typography.titleLarge)
                 }
-                HorizontalDivider()
-                Row(Modifier.fillMaxWidth().clickable { vm.page(MenuPage.Sales) }.padding(vertical = 12.dp).testTag("open-sales"),
+                if (combo == null) HorizontalDivider()
+                if (combo == null) Row(Modifier.fillMaxWidth().clickable { vm.page(MenuPage.Sales) }.padding(vertical = 12.dp).testTag("open-sales"),
                     verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("套餐、自选与加料", fontWeight = FontWeight.Bold)
-                        val parts = form.sales.combo?.items?.size ?: 0
-                        Text(if (parts == 0 && form.sales.options.isEmpty()) "可与基础计价方式组合"
-                            else "套餐组成 ${parts} 项 · 自选 ${form.sales.options.size} 组", style = MaterialTheme.typography.bodySmall)
+                        Text("自选与加料", fontWeight = FontWeight.Bold)
                     }
                     Text("›", style = MaterialTheme.typography.titleLarge)
                 }
@@ -88,7 +118,7 @@ internal fun Rules(form: ProductForm, vm: MenuViewModel) {
                 Panel {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Text("规格 ${index + 1}", Modifier.weight(1f), fontWeight = FontWeight.Bold)
-                        if (sku.id == null) TextButton(onClick = { vm.removeSku(index) }) { Text("删除") }
+                        TextButton(onClick = { vm.removeSku(index) }) { Text("删除") }
                     }
                     Field("规格名称", sku.name, { value -> vm.changeSku(index) { it.copy(name = value) } }, "sku-name-$index")
                     Field("参考价格（元）", sku.price, { value -> vm.changeSku(index) { it.copy(price = value) } },
@@ -96,11 +126,7 @@ internal fun Rules(form: ProductForm, vm: MenuViewModel) {
                     Choice("售卖单位", sku.unit, units.map { it to it }, "sku-unit-$index") { value ->
                         vm.changeSku(index) { it.copy(unit = value) }
                     }
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text(if (sku.active) "已启用" else "已停用", Modifier.weight(1f))
-                        Switch(sku.active, { value -> vm.changeSku(index) { it.copy(active = value) } },
-                            modifier = Modifier.testTag("sku-enabled-$index"))
-                    }
+
                 }
             }
             item {
@@ -115,7 +141,7 @@ internal fun Rules(form: ProductForm, vm: MenuViewModel) {
 
 @Composable
 private fun Mode(mode: String, change: (String) -> Unit) =
-    Choice("基础计价方式", saleMode(mode), listOf("fixed" to "固定价", "variant" to "多规格", "measured" to "称重/计量"), "sale-mode", change)
+    Choice("基础计价方式", saleMode(mode), listOf("fixed" to "固定价", "variant" to "多规格"), "sale-mode", change)
 
 @Composable
 internal fun Choice(label: String, selected: String, options: List<Pair<String, String>>, tag: String, change: (String) -> Unit) {

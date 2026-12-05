@@ -55,11 +55,16 @@ class MainActivity : ComponentActivity() {
                     val images by produceState(emptyList<com.menuapp.android.imageimport.ImportImage>(), session) {
                         value = imports.taskImages(session)
                     }
-                    RecognitionScreen(recognition, review, images.filter { it.sessionId == session }, imports::file) { target ->
-                        menu.openMenu(target)
-                        imports.open(null)
-                        recognition.close()
-                    }
+                    RecognitionScreen(recognition, review, images.filter { it.sessionId == session }, imports::file,
+                        openMenu = { target ->
+                            menu.openMenu(target)
+                            imports.open(null)
+                            recognition.close()
+                        }, openPhotos = { target ->
+                            menu.openPhotoQueue(target)
+                            imports.open(null)
+                            recognition.close()
+                        })
                 } else {
                     if (intake.page == null) MenuApp(menu, imports, intake, recent, recognition::openRecent) { HealthPanel() }
                     ImportScreen(imports, intake, if (recognition.available) recognition::open else null)

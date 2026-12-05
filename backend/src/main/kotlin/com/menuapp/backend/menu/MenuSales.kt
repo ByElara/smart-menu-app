@@ -11,7 +11,7 @@ internal class MenuSales(private val repo: MenuRepository) {
     fun components(scope: MenuScope) = repo.rows("""
         SELECT jsonb_build_object('id', p.id, 'name', p.name, 'skus', COALESCE((
             SELECT jsonb_agg(jsonb_build_object('id', s.id, 'name', s.name) ORDER BY s.name, s.id)
-            FROM product_sku s WHERE s.product_id=p.id AND s.active
+            FROM product_sku s WHERE s.product_id=p.id AND s.active AND NOT s.implicit_default
         ), '[]'::jsonb))
         FROM product p WHERE p.merchant_id=:merchant AND p.store_id=:store AND p.menu_id=:menu AND p.state='active'
           AND NOT EXISTS (SELECT 1 FROM combo c WHERE c.product_id=p.id)
@@ -19,7 +19,7 @@ internal class MenuSales(private val repo: MenuRepository) {
     """.trimIndent(), scope.parameters)
 
     /** Returns false when incomplete relationships must remain in the editor draft. */
-    fun save(scope: MenuScope, product: UUID, input: SalesStructureInput, current: Map<String, Any?>, draft: Boolean): Boolean {
+    fun save(scope: MenuScope, product: UUID, input: SalesStructureInput, current: Map<String, Any?>, draft: Boolean, currentOnly: Boolean = false): Boolean {
         val combo = input.combo
         val groups = input.optionGroups
         val parts = combo?.items.orEmpty()
@@ -31,6 +31,24 @@ internal class MenuSales(private val repo: MenuRepository) {
         @Suppress("UNCHECKED_CAST")
         val oldGroups = (current["option_groups"] as? List<JsonNode>).orEmpty().associateBy { it.uuid("id") }
         val args = scope.parameters + ("product" to product)
+
+        val submittedGroups = combo?.groups
+        val oldComboGroups = oldCombo?.path("groups").rows().associateBy { it.uuid("id") }
+        if (submittedGroups != null) {
+            if (submittedGroups.size > 10 || submittedGroups.map { it.key }.distinct().size != submittedGroups.size ||
+                submittedGroups.mapNotNull { it.id }.distinct().size != submittedGroups.count { it.id != null } ||
+                submittedGroups.any { it.id != null && it.id !in oldComboGroups }) invalid("套餐组无效或重复。")
+            uniqueNames(submittedGroups.map { it.name }, "套餐组")
+            val byKey = submittedGroups.associateBy { it.key }
+            if (parts.any { it.groupKey !in byKey }) invalid("请为每个套餐子项选择组。")
+            submittedGroups.forEach { group ->
+                val members = parts.filter { it.groupKey == group.key && it.replacesKey == null }
+                if (!validName(group.name) || group.key.isBlank() || group.kind !in setOf("fixed","optional") ||
+                    group.minSelect < 0 || group.maxSelect < group.minSelect || group.maxSelect > members.size ||
+                    members.isEmpty() || group.kind == "fixed" && (group.minSelect != members.size || group.maxSelect != members.size) ||
+                    members.count { it.defaultSelected } > group.maxSelect) invalid("套餐组的选择数量或默认项无效。")
+            }
+        }
 
         val partIds = parts.map { it.id ?: UUID.randomUUID() }
         val keys = parts.mapIndexed { index, item -> item.key?.takeIf(String::isNotBlank) ?: partIds[index].toString() }
@@ -51,7 +69,7 @@ internal class MenuSales(private val repo: MenuRepository) {
             CentralPriceRules.validate(part.extraMinor)
             part.replacesKey?.let { key ->
                 val target = partsByKey[key]
-                if (key == keys[index] || target == null || target.replacesKey != null) {
+                if (key == keys[index] || target == null || target.replacesKey != null || submittedGroups != null && target.groupKey != part.groupKey) {
                     invalid("替换项必须指向同一套餐中的基础组成项。")
                 }
             }
@@ -90,12 +108,12 @@ internal class MenuSales(private val repo: MenuRepository) {
                 invalid("最少选择数量须介于零和最多选择数量之间。")
             }
             if (!validName(group.name) || min == null || max == null || group.required && min == 0 ||
-                max > group.items.count { it.active } ||
+                max > group.items.count { it.active } || group.items.count { it.defaultSelected && it.active } > max ||
                 group.items.any { !validName(it.name) || it.extraMinor == null }) complete = false
             ids
         }.toSet()
         val removed = oldGroups.values.flatMap { it.path("items").rows() }.mapNotNull { it.uuid("id") }.filterNot { it in retained }
-        removed.forEach { option ->
+        if (!currentOnly) removed.forEach { option ->
             if (exists("""
                 SELECT EXISTS (SELECT FROM menu_revision r WHERE $menu AND r.state='saved'
                     AND (r.snapshot->'option_items') @> CAST(:item AS jsonb))
@@ -126,6 +144,7 @@ internal class MenuSales(private val repo: MenuRepository) {
             db.update("DELETE FROM combo_item WHERE $menu AND combo_id=:combo AND id IN (:removed)", removeArgs)
         }
         if (combo == null) {
+            db.update("DELETE FROM combo_group WHERE $menu AND combo_id=:combo", parent)
             db.update("DELETE FROM combo WHERE $menu AND id=:combo", parent)
             return
         }
@@ -135,17 +154,39 @@ internal class MenuSales(private val repo: MenuRepository) {
             ON CONFLICT (id) DO UPDATE SET name=EXCLUDED.name,updated_at=now(),version=combo.version+1
             WHERE combo.name IS DISTINCT FROM EXCLUDED.name
         """.trimIndent(), parent + ("name" to combo.name?.trim()))
+        val submittedGroups = combo.groups
+        val idsByGroupKey = submittedGroups.orEmpty().mapIndexed { index, group ->
+            val groupId = group.id ?: UUID.randomUUID()
+            db.update("""
+                INSERT INTO combo_group(id,merchant_id,store_id,menu_id,combo_id,combo_product_id,
+                    name,kind,min_select,max_select,sort_order)
+                VALUES (:group,:merchant,:store,:menu,:combo,:product,:name,:kind,:min,:max,:orderIndex)
+                ON CONFLICT(id) DO UPDATE SET name=EXCLUDED.name,kind=EXCLUDED.kind,
+                    min_select=EXCLUDED.min_select,max_select=EXCLUDED.max_select,sort_order=EXCLUDED.sort_order
+            """.trimIndent(), parent + mapOf("group" to groupId, "name" to group.name.trim(), "kind" to group.kind,
+                "min" to group.minSelect, "max" to group.maxSelect, "orderIndex" to index))
+            group.key to groupId
+        }.toMap()
+        val oldItems = old?.path("items").rows().associateBy { it.uuid("id") }
         combo.items.indices.sortedBy { combo.items[it].replacesKey != null }.forEach { index ->
             val item = combo.items[index]
             db.update("""
                 INSERT INTO combo_item (id,merchant_id,store_id,menu_id,combo_id,combo_product_id,
-                    component_product_id,component_sku_id,quantity,extra_minor,replaces_item_id)
-                VALUES (:id,:merchant,:store,:menu,:combo,:product,:part,:sku,:quantity,:extra,:replaces)
+                    component_product_id,component_sku_id,quantity,extra_minor,replaces_item_id,group_id,default_selected)
+                VALUES (:id,:merchant,:store,:menu,:combo,:product,:part,:sku,:quantity,:extra,:replaces,:group,:selected)
                 ON CONFLICT (id) DO UPDATE SET component_product_id=EXCLUDED.component_product_id,
                     component_sku_id=EXCLUDED.component_sku_id,quantity=EXCLUDED.quantity,extra_minor=EXCLUDED.extra_minor,
-                    replaces_item_id=EXCLUDED.replaces_item_id,updated_at=now(),version=combo_item.version+1
+                    replaces_item_id=EXCLUDED.replaces_item_id,group_id=EXCLUDED.group_id,
+                    default_selected=EXCLUDED.default_selected,updated_at=now(),version=combo_item.version+1
             """.trimIndent(), parent + mapOf("id" to ids[index], "part" to item.productId, "sku" to item.skuId,
-                "quantity" to item.quantity, "extra" to item.extraMinor, "replaces" to item.replacesKey?.let(keys::get)))
+                "quantity" to item.quantity, "extra" to item.extraMinor, "replaces" to item.replacesKey?.let(keys::get),
+                "group" to if (submittedGroups == null) oldItems[item.id]?.uuid("group_id") else idsByGroupKey[item.groupKey],
+                "selected" to (item.defaultSelected || submittedGroups == null && oldItems[item.id]?.path("default_selected")?.asBoolean() == true)))
+        }
+        if (submittedGroups != null) {
+            val obsolete = old?.path("groups").rows().mapNotNull { it.uuid("id") }.filterNot { it in idsByGroupKey.values }
+            if (obsolete.isNotEmpty()) db.update("DELETE FROM combo_group WHERE $menu AND combo_id=:combo AND id IN (:ids)",
+                parent + ("ids" to obsolete))
         }
     }
 
@@ -179,12 +220,12 @@ internal class MenuSales(private val repo: MenuRepository) {
             }
             group.items.forEach { item ->
                 db.update("""
-                    INSERT INTO option_item (id,merchant_id,store_id,group_id,name,extra_minor,active)
-                    VALUES (:id,:merchant,:store,:group,:name,:extra,:active)
+                    INSERT INTO option_item (id,merchant_id,store_id,group_id,name,extra_minor,active,default_selected)
+                    VALUES (:id,:merchant,:store,:group,:name,:extra,:active,:selected)
                     ON CONFLICT (id) DO UPDATE SET name=EXCLUDED.name,extra_minor=EXCLUDED.extra_minor,
-                        active=EXCLUDED.active,updated_at=now(),version=option_item.version+1
+                        active=EXCLUDED.active,default_selected=EXCLUDED.default_selected,updated_at=now(),version=option_item.version+1
                 """.trimIndent(), values + mapOf("id" to (item.id ?: UUID.randomUUID()), "name" to item.name?.trim(),
-                    "extra" to item.extraMinor, "active" to item.active))
+                    "extra" to item.extraMinor, "active" to item.active, "selected" to item.defaultSelected))
             }
         }
     }

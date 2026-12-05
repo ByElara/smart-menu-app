@@ -8,10 +8,13 @@ internal data class MenuSummary(val version: Long, val categories: List<Category
 internal data class MenuListItem(val id: String, val name: String, val productCount: Int, val categoryCount: Int)
 internal data class ProductCategory(val id: String, val name: String)
 internal data class CategoryAssignment(val added: Int, val alreadyAssigned: Int)
+internal const val UNCATEGORIZED = "uncategorized"
+internal data class ProductPhoto(val id: String, val position: Int)
+
 internal data class ProductRow(
     val id: String, val name: String, val categories: List<ProductCategory>,
     val mode: String, val state: String, val amount: Long?, val maximum: Long?, val skuCount: Int,
-    val isCombo: Boolean = false,
+    val isCombo: Boolean = false, val mainPhotoId: String? = null,
 )
 
 internal data class SkuForm(val id: String? = null, val name: String = "", val unit: String = "份",
@@ -31,6 +34,7 @@ internal data class ProductForm(
     val sales: SalesForm = SalesForm(),
     val ingredients: String = "",
     val productPortion: String = "",
+    val categoryIds: List<String> = emptyList(),
 )
 
 internal data class MeasuredForm(
@@ -39,12 +43,15 @@ internal data class MeasuredForm(
 )
 
 internal data class SalesForm(val combo: ComboForm? = null, val options: List<OptionGroupForm> = emptyList())
-internal data class ComboForm(val name: String = "", val items: List<ComboPartForm> = emptyList())
+internal data class ComboForm(val name: String = "", val items: List<ComboPartForm> = emptyList(),
+    val groups: List<ComboGroupForm> = emptyList())
+internal data class ComboGroupForm(val key: String = java.util.UUID.randomUUID().toString(), val id: String? = null,
+    val name: String = "", val kind: String = "fixed", val min: String = "0", val max: String = "1")
 internal data class ComboPartForm(
     val key: String = java.util.UUID.randomUUID().toString(), val id: String? = null,
     val productId: String? = null, val productName: String = "", val skuId: String? = null,
     val skuName: String = "", val quantity: String = "1", val extra: String = "0", val replacesKey: String? = null,
-    val available: Boolean = true,
+    val available: Boolean = true, val groupKey: String? = null, val defaultSelected: Boolean = false,
 )
 internal data class OptionGroupForm(
     val id: String? = null, val name: String = "", val required: Boolean = false,
@@ -52,7 +59,7 @@ internal data class OptionGroupForm(
 )
 internal data class OptionForm(
     val id: String? = null, val name: String = "", val extra: String = "0", val active: Boolean = true,
-    val used: Boolean = false,
+    val used: Boolean = false, val defaultSelected: Boolean = false,
 )
 internal data class ComponentChoice(val id: String, val name: String, val skus: List<Pair<String, String>>)
 
@@ -64,6 +71,7 @@ internal data class ProductDetail(
     val priceStatus: String?,
     val hasSalesDraft: Boolean = false,
     val categories: List<ProductCategory> = emptyList(),
+    val photos: List<ProductPhoto> = emptyList(),
 )
 
 internal interface MenuRepository {
@@ -77,6 +85,11 @@ internal interface MenuRepository {
     suspend fun addProductsToCategory(categoryId: String, productIds: Set<String>): CategoryAssignment
     suspend fun saveProduct(form: ProductForm, draft: Boolean): ProductDetail
     suspend fun archiveProduct(detail: ProductDetail)
+    suspend fun photos(product: String): List<ProductPhoto>
+    suspend fun photoBytes(product: String, photo: String): ByteArray
+    suspend fun addPhoto(product: String, jpeg: ByteArray): List<ProductPhoto>
+    suspend fun reorderPhotos(product: String, ids: List<String>): List<ProductPhoto>
+    suspend fun removePhoto(product: String, id: String): List<ProductPhoto>
 }
 
 internal class MenuRequestException(message: String) : Exception(message)

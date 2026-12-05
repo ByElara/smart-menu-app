@@ -8,8 +8,8 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 internal enum class MenuPage(val title: String) {
-    Home("识别菜单"), Central("中央菜单"), Categories("分类管理"), Detail("菜品详情"),
-    Edit("编辑菜品"), Rules("销售规则"), Sales("套餐与自选"), Platforms("平台适配"), Profile("我的"),
+    Home("首页"), Central("中央菜单"), Categories("分类管理"), Detail("菜品详情"),
+    Photos("集中补图"), ProductPhotos("商品图片"), Edit("编辑菜品"), Rules("销售规则"), Sales("套餐与自选"), Platforms("平台适配"), Profile("我的"),
 }
 
 internal data class MenuUiState(
@@ -30,8 +30,13 @@ internal data class MenuUiState(
     val assigningCategory: Boolean = false,
     val selectedProducts: Set<String> = emptySet(),
     val targetCategory: Category? = null,
+    val photoProduct: String? = null,
+    val photos: List<ProductPhoto> = emptyList(),
+    val photosReturn: MenuPage = MenuPage.Central,
+    val photoEditorReturn: MenuPage = MenuPage.Photos,
 ) {
     val dirty get() = editor != original
+    val photoTarget: ProductRow? get() = menu?.products?.firstOrNull { it.id == photoProduct }
 }
 
 internal class MenuViewModel(private val repository: MenuRepository?, private val preferences: android.content.SharedPreferences) : ViewModel() {
@@ -47,10 +52,12 @@ internal class MenuViewModel(private val repository: MenuRepository?, private va
             current.copy(page = page, error = null, notice = null)
         }
         if (page == MenuPage.Central || page == MenuPage.Categories) refresh()
-        if (page == MenuPage.Sales) request { api ->
-            val components = api.components()
-            mutable.update { it.copy(components = components) }
-        }
+        if (page == MenuPage.Sales) loadComponents()
+    }
+
+    private fun loadComponents() = request { api ->
+        val components = api.components()
+        mutable.update { it.copy(components = components) }
     }
 
     fun refresh() = request { loadDirectory(state.value.menu?.id ?: preferences.getString("recent-menu", null)) }
@@ -64,6 +71,81 @@ internal class MenuViewModel(private val repository: MenuRepository?, private va
         loadDirectory(id, openCentral = true)
     }
 
+    fun openPhotoQueue(menuId: String? = null) = request {
+        val previous = state.value.page
+        if (menuId != null) loadDirectory(menuId, openCentral = true)
+        if (state.value.menu != null) mutable.update {
+            it.copy(page = MenuPage.Photos, photosReturn = if (menuId != null) MenuPage.Central else previous,
+                photoProduct = null, notice = null)
+        }
+    }
+
+    fun openPhotos(product: String) = request { api ->
+        val photos = api.photos(product)
+        mutable.update { it.copy(page = MenuPage.ProductPhotos, photoProduct = product, photos = photos,
+            photoEditorReturn = it.page, notice = null) }
+    }
+
+    fun uploadPhotos(files: List<suspend () -> ByteArray>) = request { api ->
+        val product = state.value.photoProduct ?: return@request
+        var failed = 0
+        files.forEach { load ->
+            try {
+                val photos = api.addPhoto(product, load())
+                mutable.update { it.copy(photos = photos, detail = it.detail?.let { detail -> if (detail.form.id == product) detail.copy(photos = photos) else detail }) }
+            } catch (_: MenuRequestException) {
+                failed++
+            }
+        }
+        load(api)
+        if (failed > 0) throw MenuRequestException("$failed 张图片未上传，请重新选择失败的图片。")
+    }
+
+    fun closePhotos() {
+        if (state.value.busy) return
+        mutable.update { if (it.page == MenuPage.ProductPhotos) {
+            it.copy(page = it.photoEditorReturn, photoProduct = null, photos = emptyList(), error = null)
+        } else it.copy(page = it.photosReturn, error = null) }
+    }
+
+    suspend fun photoBytes(menu: String, product: String, photo: String) =
+        repository?.forMenu(menu)?.photoBytes(product, photo)
+
+    fun uploadPhotos(read: suspend () -> List<ByteArray>) = request { api ->
+        val product = state.value.photoProduct ?: return@request
+        try {
+            read().forEach { jpeg ->
+                val photos = api.addPhoto(product, jpeg)
+                mutable.update { it.copy(photos = photos) }
+            }
+        } finally {
+            load(api)
+        }
+    }
+
+    fun removePhoto(photo: String) = changePhotos { api, product -> api.removePhoto(product, photo) }
+
+    fun movePhoto(photo: String, offset: Int) = changePhotos { api, product ->
+        val ids = state.value.photos.map { it.id }.toMutableList()
+        val position = ids.indexOf(photo)
+        if (position < 0 || position + offset !in ids.indices) return@changePhotos state.value.photos
+        ids.add(position + offset, ids.removeAt(position))
+        api.reorderPhotos(product, ids)
+    }
+
+    fun makeCover(photo: String) = changePhotos { api, product ->
+        val ids = state.value.photos.map { it.id }
+        if (photo !in ids) return@changePhotos state.value.photos
+        api.reorderPhotos(product, listOf(photo) + ids.filterNot { it == photo })
+    }
+
+    private fun changePhotos(change: suspend (MenuRepository, String) -> List<ProductPhoto>) = request { api ->
+        val product = state.value.photoProduct ?: return@request
+        val photos = change(api, product)
+        mutable.update { it.copy(photos = photos, detail = it.detail?.let { detail -> if (detail.form.id == product) detail.copy(photos = photos) else detail }) }
+        load(api)
+    }
+
     private suspend fun loadDirectory(preferred: String?, openCentral: Boolean = false) {
         val api = requireNotNull(repository)
         val menus = api.menus()
@@ -73,7 +155,7 @@ internal class MenuViewModel(private val repository: MenuRepository?, private va
         mutable.update {
             val changed = it.menu?.id != menu?.id
             it.copy(menus = menus, menu = menu, page = if (openCentral) MenuPage.Central else it.page,
-                category = it.category?.takeIf { id -> !changed && menu?.categories?.any { cat -> cat.id == id } == true },
+                category = it.category?.takeIf { id -> !changed && (id == UNCATEGORIZED || menu?.categories?.any { cat -> cat.id == id } == true) },
                 query = if (changed) "" else it.query,
                 assigningCategory = !changed && it.assigningCategory,
                 targetCategory = it.targetCategory?.takeUnless { changed },
@@ -120,11 +202,17 @@ internal class MenuViewModel(private val repository: MenuRepository?, private va
         if (editNow) edit(detail.form, MenuPage.Central)
     }
 
-    fun createProduct() = edit(ProductForm(categoryId = state.value.category), MenuPage.Central)
+    fun createProduct(asCombo: Boolean = false) {
+        val category = state.value.category?.takeUnless { it == UNCATEGORIZED }
+        val form = ProductForm(categoryId = category, categoryIds = listOfNotNull(category))
+        edit(if (asCombo) form.copy(unit = "套", sales = SalesForm(combo = ComboForm())) else form, MenuPage.Central)
+    }
     fun editProduct() = state.value.detail?.form?.let { edit(it, MenuPage.Detail) }
 
     private fun edit(form: ProductForm, from: MenuPage) {
-        mutable.update { it.copy(page = MenuPage.Edit, editor = form, original = form, editorReturn = from, error = null, notice = null) }
+        mutable.update { it.copy(page = MenuPage.Edit, editor = form, original = form, editorReturn = from,
+            components = emptyList(), error = null, notice = null) }
+        if (form.sales.combo != null) loadComponents()
     }
 
     fun discardEditor() {
@@ -153,9 +241,17 @@ internal class MenuViewModel(private val repository: MenuRepository?, private va
     fun saveProduct(draft: Boolean) {
         val form = state.value.editor ?: return
         request { api ->
-            val detail = api.saveProduct(form, draft)
+            val combo = form.sales.combo
+            val prepared = if (combo != null && combo.name.isBlank())
+                form.copy(sales = form.sales.copy(combo = combo.copy(name = form.name)))
+            else form
+            val detail = api.saveProduct(prepared, draft)
             mutable.update { it.copy(page = MenuPage.Central, detail = detail, editor = null, original = null,
-                notice = if (detail.state == "active") "已保存菜品" else "已保存为待补充") }
+                notice = when {
+                    detail.state != "active" -> "已保存为待补充"
+                    combo != null -> "已保存套餐"
+                    else -> "已保存菜品"
+                }) }
             load(api)
         }
     }
@@ -180,7 +276,7 @@ internal class MenuViewModel(private val repository: MenuRepository?, private va
     fun saveCategory(category: Category?, name: String, rank: Int?) = request { api ->
         val saved = api.saveCategory(category, name, rank)
         mutable.update { current ->
-            val form = current.editor?.let { if (current.page == MenuPage.Edit) it.copy(categoryId = saved.id) else it }
+            val form = current.editor?.let { if (current.page == MenuPage.Edit) it.copy(categoryIds = (it.categoryIds + saved.id).distinct()) else it }
             current.copy(editor = form, notice = if (category == null) "已添加分类" else "已保存分类")
         }
         load(api)
@@ -195,7 +291,7 @@ internal class MenuViewModel(private val repository: MenuRepository?, private va
     private suspend fun load(api: MenuRepository) {
         val results = api.overview()
         val available = results.products.map { it.id }.toSet()
-        mutable.update { it.copy(menu = results, category = it.category?.takeIf { id -> results.categories.any { cat -> cat.id == id } },
+        mutable.update { it.copy(menu = results, category = it.category?.takeIf { id -> id == UNCATEGORIZED || results.categories.any { cat -> cat.id == id } },
             selectedProducts = it.selectedProducts.intersect(available)) }
     }
 
