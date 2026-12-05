@@ -68,3 +68,9 @@
 - 校对页在设备已有原图时支持预览和按页手工补录。远端补图、坐标叠加和同名合并待完善。
 - 美团外卖正式接口申请和发布验收按产品计划单独推进。
 - [审计报告](docs/engineering/14-github-repository-integrity-audit.md)记录分支保护、自动化与历史证据缺口。[变更日志](CHANGELOG.md)和[阶段追溯表](交付资料库/项目交付版本总索引.md#阶段版本追溯)提供版本入口。
+
+## 2026-12-04 V1.1 资料归档
+
+2026-12-04，V1.1 增量设计资料已获准提交 PR。继承主线核心工程和 V1.0 HTML，可点击原型与业务增量均待各自验收。真机识别闭环待复验。见 [V1.1 资料索引](docs/product/v1.1-reviewed/README.md)。
+
+V1.1 原型已完成浏览器走查，负责人认可当前稿并同意归档。HTML 与走查说明已归档至 PR #23，资料 PR 仍待合并。下一阶段为 Android、后端与数据库的字段和接口差异核对。[V1.1 可点击原型](docs/product/v1.1-reviewed/prototype/智能菜单APP_交互原型_V1.1.html) · [走查与审阅说明](docs/product/v1.1-reviewed/prototype/原型走查与审阅说明.md)。各阶段状态、验收条件和证据统一查看 [V1.1 研发计划与进度](docs/product/v1.1-reviewed/10_研发计划与进度.md)。
