@@ -30,6 +30,11 @@ import com.menuapp.android.recognition.RecentRecognition
 internal fun MenuApp(vm: MenuViewModel, imports: ImportViewModel, intake: ImportUi,
     recent: List<RecentRecognition>, onResumeTask: (RecentRecognition) -> Unit, localDiagnostics: @Composable () -> Unit) {
     val ui by vm.state.collectAsState()
+    var leaveTarget by remember { mutableStateOf<MenuPage?>(null) }
+    fun navigate(page: MenuPage) {
+        if (page == ui.page && ui.adaptation == null) return
+        if (ui.adaptation?.dirty == true) leaveTarget = page else vm.leaveAdaptation(page)
+    }
     var categoryDialog by remember { mutableStateOf(false) }
     var categoryToEdit by remember { mutableStateOf<Category?>(null) }
     var categoryToArchive by remember { mutableStateOf<Category?>(null) }
@@ -41,6 +46,15 @@ internal fun MenuApp(vm: MenuViewModel, imports: ImportViewModel, intake: Import
 
     fun back() {
         if (ui.busy) return
+        if (ui.page == MenuPage.Platforms) {
+            when {
+                ui.adaptation?.problemId != null -> vm.adaptationProblem(null)
+                ui.adaptation?.checking == true -> vm.checkAdaptation(false)
+                ui.adaptation != null -> navigate(MenuPage.Platforms)
+                else -> navigate(MenuPage.Home)
+            }
+            return
+        }
         if (ui.assigningCategory) {
             vm.cancelCategoryAssignment()
             return
@@ -61,7 +75,7 @@ internal fun MenuApp(vm: MenuViewModel, imports: ImportViewModel, intake: Import
             Surface(color = MaterialTheme.colorScheme.surface) {
                 Row(Modifier.fillMaxWidth().heightIn(min = 58.dp).padding(horizontal = 16.dp),
                     verticalAlignment = Alignment.CenterVertically) {
-                    if (!main) TextButton(onClick = ::back, modifier = Modifier.testTag("page-back")) { Text("‹ 返回") }
+                    if (!main || ui.adaptation != null) TextButton(onClick = ::back, modifier = Modifier.testTag("page-back")) { Text("‹ 返回") }
                     val title = when {
                         ui.page == MenuPage.Home -> "智能菜单"
                         ui.page == MenuPage.Edit && ui.editor?.sales?.combo != null ->
@@ -118,7 +132,7 @@ internal fun MenuApp(vm: MenuViewModel, imports: ImportViewModel, intake: Import
                     }
                     if (main) Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
                         listOf(MenuPage.Home, MenuPage.Central, MenuPage.Platforms, MenuPage.Profile).forEach { page ->
-                            TextButton(onClick = { vm.page(page) }, enabled = !ui.busy,
+                            TextButton(onClick = { navigate(page) }, enabled = !ui.busy,
                                 modifier = Modifier.weight(1f).testTag("nav-${page.name.lowercase()}")) {
                                 Text(page.title, color = if (ui.page == page) MaterialTheme.colorScheme.primary else
                                     MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = if (ui.page == page) FontWeight.Bold else FontWeight.Normal)
@@ -160,16 +174,18 @@ internal fun MenuApp(vm: MenuViewModel, imports: ImportViewModel, intake: Import
                 }
                 MenuPage.Rules -> ui.editor?.let { Rules(it, vm) }
                 MenuPage.Sales -> ui.editor?.let { SalesEditor(it, ui.components, vm) }
-                MenuPage.Platforms -> Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Panel { Text("美团外卖", fontWeight = FontWeight.Bold); Text("待授权") }
-                    Panel { Text("京东秒送", fontWeight = FontWeight.Bold); Text("暂未接入") }
-                    Panel { Text("淘宝闪购", fontWeight = FontWeight.Bold); Text("暂未接入") }
-                }
+                MenuPage.Platforms -> AdaptationScreen(vm, ui)
                 MenuPage.Profile -> Column(Modifier.padding(16.dp)) {
                     if (vm.isLocalPreview) localDiagnostics() else Text("账号与门店服务尚未开放。")
                 }
             }
         }
+    }
+    leaveTarget?.let { target ->
+        AlertDialog(onDismissRequest = { leaveTarget = null }, title = { Text("退出本次适配？") },
+            text = { Text("退出后，本次适配的修改将不会保存，确定退出吗？") },
+            confirmButton = { TextButton(onClick = { leaveTarget = null; vm.leaveAdaptation(target) }) { Text("放弃并退出") } },
+            dismissButton = { TextButton(onClick = { leaveTarget = null }) { Text("继续适配") } })
     }
     confirmEdit?.let { draft ->
         AlertDialog(onDismissRequest = { confirmEdit = null }, title = { Text("确认修改商品") },

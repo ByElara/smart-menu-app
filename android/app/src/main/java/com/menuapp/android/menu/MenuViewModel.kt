@@ -14,6 +14,7 @@ internal enum class MenuPage(val title: String) {
 
 internal data class MenuUiState(
     val page: MenuPage = MenuPage.Home,
+    val adaptation: AdaptationState? = null,
     val menu: MenuSummary? = null,
     val menus: List<MenuListItem> = emptyList(),
     val detail: ProductDetail? = null,
@@ -43,6 +44,53 @@ internal class MenuViewModel(private val repository: MenuRepository?, private va
     private val mutable = MutableStateFlow(MenuUiState())
     val state = mutable.asStateFlow()
     val isLocalPreview get() = repository != null
+
+    fun startAdaptation(platform: String) = request { api ->
+        val menu = api.overview()
+        val items = menu.products.distinctBy { it.id }.map { row ->
+            val item = AdaptationItem(api.detail(row.id), emptyList())
+            item.restore()
+        }
+        val after = api.overview()
+        if (after != menu) {
+            throw MenuRequestException("菜单已发生变化，请重新开始适配。")
+        }
+        mutable.update { it.copy(adaptation = AdaptationState(menu.id, menu.name, platform, items,
+            items.filter { item -> item.problems().isEmpty() }.map { item -> item.id }.toSet())) }
+    }
+
+    fun selectAdaptation(ids: Set<String>) = updateAdaptation { it.selectAll(ids) }
+
+    fun selectAdaptationProduct(id: String, checked: Boolean) = updateAdaptation { it.selectProduct(id, checked) }
+
+    fun selectAdaptationCategory(id: String, checked: Boolean) = updateAdaptation { it.selectCategory(id, checked) }
+
+    fun adaptationPrice(id: String, index: Int, price: String) {
+        val normalized = yuanValue(minorPrice(price))
+        updateAdaptation { session ->
+            session.copy(items = session.items.map { item ->
+                if (item.id != id) item else item.copy(prices = item.prices.mapIndexed { i, old ->
+                    if (i == index) normalized else old
+                })
+            })
+        }
+    }
+
+    fun applyAdaptation(items: List<AdaptationItem>) = updateAdaptation { it.copy(items = items) }
+
+    fun restoreAdaptation() = updateAdaptation { it.copy(items = it.items.map(AdaptationItem::restore)) }
+
+    fun checkAdaptation(checking: Boolean) = updateAdaptation { it.copy(checking = checking, problemId = null) }
+
+    fun adaptationProblem(id: String?) = updateAdaptation { it.copy(problemId = id) }
+
+    private fun updateAdaptation(action: (AdaptationState) -> AdaptationState) = mutable.update { state ->
+        state.copy(adaptation = state.adaptation?.let(action))
+    }
+    fun leaveAdaptation(page: MenuPage) {
+        mutable.update { it.copy(adaptation = null) }
+        page(page)
+    }
 
     fun page(page: MenuPage) {
         if (state.value.busy) return
