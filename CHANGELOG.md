@@ -4,6 +4,7 @@
 
 | 日期 | 阶段与里程碑 | Commit / PR | 主要变更 | 测试与验收 | 报告 |
 |---|---|---|---|---|---|
+| 2026-12-05 | V1.1 阶段四 A08 | 基线 120a03c，待归档 | 三平台选品去重、临时调价、导出前检查和退出 | Debug 与未签名 Release 构建通过，工程自测及负责人验收通过 | [报告 31](docs/engineering/31-v11-a08-platform-adaptation.md) |
 | 2026-12-04 | V1.1 菜单生命周期 | [PR #26](https://github.com/ByElara/smart-menu-app/pull/26) · `643eded` | 菜单复制、删除、识别历史和图片清理，Flyway V15–V16 | 65 项后端通过，Android 构建及隔离模拟器走查通过。负责人于 2026-12-05 确认验收通过，已合入 main | [报告 29](docs/engineering/29-v11-menu-lifecycle.md) |
 | 2026-12-04 | V1.1 中央商品与 Android 走查 | [PR #25](https://github.com/ByElara/smart-menu-app/pull/25) · 85e70e3 | Flyway V14、默认 SKU、缺价兼容、套餐加料、集中补图、中央菜单双栏及首页和校对入口 | 后端 63 项、Android Debug/Release、合成库升级和模拟器重启回读通过，2026-12-05 模拟器负责人验收通过，已合入 main。验收源码 `387ec73` | [报告 28](docs/engineering/28-v11-central-products.md) |
 | 2026-12-04 | V1.1 首批多菜单与任务归属 | [PR #24](https://github.com/ByElara/smart-menu-app/pull/24) · d053c68 | Flyway V13、固定任务归属、首批建菜单、后续分批入库及重启回读 | 60 项后端、Android 构建及模拟器合成闭环通过。负责人两次保存、菜单隔离及重启回读通过，已合入 main | [报告 27](docs/engineering/27-v11-menu-task-ownership.md) |

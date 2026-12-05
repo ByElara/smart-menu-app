@@ -1,5 +1,7 @@
 # 智能识别菜单 APP 项目状态
 
+2026-12-05（北京时间），V1.1 阶段四 A08 三平台选品、临时调价和导出前检查已完成。工程自测通过、负责人验收通过、待归档。隔离菜单的价格、分类关系和空价 SKU 前后一致。见[工程报告 31](docs/engineering/31-v11-a08-platform-adaptation.md)。
+
 最近更新于 2026-12-05（北京时间）。GitHub 的 [`main`](https://github.com/ByElara/smart-menu-app/tree/main) 和对应 Releases 是正式主档案。状态文件随每轮交付更新。
 
 ## 项目和版本
