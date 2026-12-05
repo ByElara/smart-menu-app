@@ -43,6 +43,8 @@ class MainActivity : ComponentActivity() {
                 val intake by imports.ui.collectAsState()
                 val review by recognition.ui.collectAsState()
                 val recent by recognition.recent.collectAsState()
+                val menuState by menu.state.collectAsState()
+                LaunchedEffect(menuState.menus.map { it.id }) { recognition.refreshRecent() }
                 LaunchedEffect(Unit) { menu.refresh() }
                 LaunchedEffect(review.session, intake.page) {
                     if (review.session == null && intake.page == null) {

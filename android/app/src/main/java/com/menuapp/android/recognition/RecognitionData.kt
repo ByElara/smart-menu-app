@@ -9,10 +9,10 @@ internal data class RecognitionPage(
 internal data class RecognitionJob(
     val id: String, val status: String, val providerKind: String?, val pages: List<RecognitionPage>,
     val providerName: String? = null, val menuId: String? = null, val menuName: String? = null,
-    val createsMenu: Boolean = false,
+    val createsMenu: Boolean = false, val menuDeleted: Boolean = false,
 ) {
     val waiting get() = status == "waiting_provider"
-    val running get() = status in setOf("queued","processing")
+    val running get() = !menuDeleted && status in setOf("queued","processing")
     val hasResults get() = pages.any { it.state == "succeeded" }
     val canRetry get() = waiting || pages.any { it.state == "failed" && it.retryable }
 }
@@ -58,7 +58,7 @@ internal data class RecognitionReview(val task: RecognitionJob, val items: List<
     val unassigned: List<UnassignedSpan> = emptyList())
 
 internal data class RecentRecognition(val id: String, val session: String, val menuName: String?, val status: String,
-    val candidates: Int, val createdAt: String)
+    val candidates: Int, val createdAt: String, val menuDeleted: Boolean = false)
 internal data class RecognitionSave(val menuId: String, val productIds: List<String>)
 
 internal interface RecognitionApi {

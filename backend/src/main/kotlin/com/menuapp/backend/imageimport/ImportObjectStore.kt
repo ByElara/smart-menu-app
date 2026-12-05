@@ -21,6 +21,7 @@ internal interface ImportObjectStore {
     fun available(key: String, size: Long): Boolean
     fun store(key: String, expected: ImportPageInput, stream: InputStream)
     fun open(key: String): Resource
+    fun deleteRetainedImport(key: String)
 }
 
 @Component
@@ -96,6 +97,14 @@ internal class LocalImportObjectStore(environment: Environment) : ImportObjectSt
     }
 
     override fun open(key: String): Resource = FileSystemResource(resolve(key))
+
+    override fun deleteRetainedImport(key: String) {
+        val path = resolve(key)
+        if (Files.exists(path) && !path.toRealPath().startsWith(root.toRealPath())) {
+            throw IOException("Import image path is outside the storage root")
+        }
+        Files.deleteIfExists(path)
+    }
 
     private fun resolve(key: String): Path = root.resolve(key).normalize().also { require(it.startsWith(root)) }
 

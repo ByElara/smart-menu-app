@@ -21,7 +21,7 @@ internal class MenuService(private val repo: MenuRepository, private val json: O
                 WHERE p.menu_id=m.id AND p.state<>'archived'),
             'category_count', (SELECT count(*) FROM menu_category c
                 WHERE c.menu_id=m.id AND c.archived_at IS NULL))
-        FROM master_menu m WHERE m.merchant_id=:merchant AND m.store_id=:store
+        FROM master_menu m WHERE m.merchant_id=:merchant AND m.store_id=:store AND m.deleted_at IS NULL
         ORDER BY m.updated_at DESC, m.id
     """.trimIndent(), scope.parameters)
 
@@ -32,6 +32,24 @@ internal class MenuService(private val repo: MenuRepository, private val json: O
             INSERT INTO master_menu(id,merchant_id,store_id,name) VALUES (:id,:merchant,:store,:name)
         """.trimIndent(), scope.parameters + mapOf("id" to id, "name" to name(proposedName, "菜单名称")))
         return id
+    }
+
+    @Transactional
+    fun copyMenu(scope: MenuScope, source: UUID, requestedName: String?): UUID {
+        val origin = scope.copy(menuId = source)
+        val menu = repo.menu(origin, lock = true)
+        val target = createMenu(scope, requestedName ?: menu.path("name").asText().take(116) + "（副本）")
+        MenuCopy(repo).copy(origin, target, menu.path("state").asText() == "saved")
+        return target
+    }
+
+    @Transactional
+    fun deleteMenu(scope: MenuScope, id: UUID) {
+        val updated = db.update("""
+            UPDATE master_menu SET deleted_at=COALESCE(deleted_at, now())
+            WHERE merchant_id=:merchant AND store_id=:store AND id=:id
+        """.trimIndent(), scope.parameters + ("id" to id))
+        if (updated != 1) missing()
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)

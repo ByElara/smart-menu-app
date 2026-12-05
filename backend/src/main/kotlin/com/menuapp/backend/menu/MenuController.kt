@@ -15,6 +15,18 @@ internal class MenuController(private val service: MenuService, private val acce
     @GetMapping("/menus")
     fun menus(request: HttpServletRequest) = mapOf("menus" to service.menus(access.identity(request)))
 
+    data class CopyInput(val name: String? = null)
+
+    @PostMapping("/menus/{id}/copy")
+    @ResponseStatus(HttpStatus.CREATED)
+    fun copyMenu(request: HttpServletRequest, @PathVariable id: UUID, @RequestBody(required = false) body: CopyInput?) =
+        mapOf("id" to service.copyMenu(access.identity(request, write = true), id, body?.name))
+
+    @DeleteMapping("/menus/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    fun deleteMenu(request: HttpServletRequest, @PathVariable id: UUID) =
+        service.deleteMenu(access.identity(request, write = true), id)
+
     @GetMapping("/menu")
     fun overview(
         request: HttpServletRequest,

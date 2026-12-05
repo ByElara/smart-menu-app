@@ -55,7 +55,7 @@ internal class RecognitionTasks(
             "APPEND" -> source.uid("target_menu_id")
             else -> scope.menuId ?: invalid("旧导入缺少原菜单，请重新发起导入。")
         }
-        if (target != null) repo.menu(scope.copy(menuId = target))
+        if (target != null) repo.menu(scope.copy(menuId = target), lock = true)
         val params = scope.parameters + mapOf("id" to id, "source" to sourceId, "target" to target,
             "createsMenu" to createsMenu,
             "provider" to provider?.name, "engine" to provider?.version, "kind" to provider?.kind,
@@ -102,7 +102,7 @@ internal class RecognitionTasks(
     fun recent(scope: MenuScope): List<JsonNode> = repo.rows("""
         SELECT jsonb_build_object('id',t.id,'status',t.status,'created_at',t.created_at,
             'target_menu_id',t.target_menu_id,'client_session_id',i.client_session_id,'menu_name',
-            COALESCE(m.name,i.proposed_menu_name), 'candidate_count',
+            COALESCE(m.name,i.proposed_menu_name), 'menu_deleted',m.deleted_at IS NOT NULL, 'candidate_count',
             (SELECT count(*) FROM recognition_review_item r WHERE r.task_id=t.id AND r.state<>'deleted'))
         FROM recognition_task t JOIN import_session i ON i.id=t.import_session_id
         LEFT JOIN master_menu m ON m.id=t.target_menu_id
@@ -112,11 +112,16 @@ internal class RecognitionTasks(
 
     fun entry(scope: MenuScope, id: UUID, lock: Boolean = false): JsonNode = repo.rows("""
         SELECT to_jsonb(t) || jsonb_build_object(
-            'menu_name', COALESCE(m.name,i.proposed_menu_name), 'client_session_id',i.client_session_id)
+            'menu_name', COALESCE(m.name,i.proposed_menu_name), 'menu_deleted',m.deleted_at IS NOT NULL,
+            'client_session_id',i.client_session_id)
         FROM recognition_task t LEFT JOIN import_session i ON i.id=t.import_session_id
         LEFT JOIN master_menu m ON m.id=t.target_menu_id
         WHERE t.merchant_id=:merchant AND t.store_id=:store AND t.id=:id
     """.trimIndent() + if (lock) " FOR UPDATE OF t" else "", scope.parameters + ("id" to id)).singleOrNull() ?: missing()
+
+    fun lockWritableTarget(scope: MenuScope, task: JsonNode) {
+        task.optionalUid("target_menu_id")?.let { repo.menu(scope.copy(menuId = it), lock = true) }
+    }
 
     fun bindNewMenu(scope: MenuScope, task: UUID, menu: UUID) {
         val changed = db.update("""
@@ -129,6 +134,7 @@ internal class RecognitionTasks(
     @Transactional
     fun retry(scope: MenuScope, id: UUID): Map<String, Any> {
         val old = entry(scope, id, lock = true)
+        lockWritableTarget(scope, old)
         if (old.path("status").asText() !in setOf("waiting_provider", "failed", "partial")) return task(scope, id)
         val current = providers.ifAvailable?.identity ?: return task(scope, id)
         if (old.path("provider_name").asText(current.name) != current.name ||
@@ -155,6 +161,7 @@ internal class RecognitionTasks(
     @Transactional
     fun cancel(scope: MenuScope, id: UUID): Map<String, Any> {
         val old = entry(scope, id, lock = true)
+        lockWritableTarget(scope, old)
         if (old.path("status").asText() in setOf("waiting_provider", "queued", "processing", "partial", "failed")) {
             db.update("""
                 UPDATE recognition_task SET status='canceled',finished_at=now(),updated_at=now(),version=version+1
@@ -179,7 +186,9 @@ internal class RecognitionTasks(
         val selected = repo.rows("""
             SELECT to_jsonb(t) FROM recognition_task t
             WHERE t.status IN ('queued','processing') AND t.provider_name=:provider AND t.engine_version=:engine
-              AND t.provider_kind=:kind AND EXISTS (
+              AND t.provider_kind=:kind AND NOT EXISTS (
+                SELECT 1 FROM master_menu m WHERE m.id=t.target_menu_id AND m.deleted_at IS NOT NULL)
+              AND EXISTS (
                 SELECT 1 FROM recognition_page p WHERE p.task_id=t.id
                   AND (p.status='queued' OR (p.status='processing' AND p.lease_until<now())))
             ORDER BY t.created_at,t.id LIMIT 1 FOR UPDATE SKIP LOCKED
@@ -297,6 +306,7 @@ internal class RecognitionTasks(
                 SELECT 1 FROM recognition_task t JOIN recognition_page p ON p.task_id=t.id
                 WHERE t.id=:task AND t.merchant_id=:merchant AND t.store_id=:store AND t.status='processing'
                   AND p.id=:page AND p.status='processing' AND p.lease_id=:claim AND p.lease_until>now()
+                  AND NOT EXISTS (SELECT 1 FROM master_menu m WHERE m.id=t.target_menu_id AND m.deleted_at IS NOT NULL)
             )
         """.trimIndent(), work.parameters(), Boolean::class.java) == true
     }
@@ -331,7 +341,7 @@ internal class RecognitionTasks(
 
     private fun ownsPage(work: RecognitionPageWork): Boolean {
         val parent = entry(work.scope, work.task, lock = true)
-        if (parent.path("status").asText() == "canceled") return false
+        if (parent.path("status").asText() == "canceled" || parent.path("menu_deleted").asBoolean()) return false
         return db.queryForObject("""
             SELECT EXISTS (SELECT 1 FROM recognition_page WHERE id=:page AND lease_id=:claim AND status='processing')
         """.trimIndent(), work.parameters(), Boolean::class.java) == true

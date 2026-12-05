@@ -4,6 +4,8 @@
 
 ## 项目和版本
 
+2026-12-04，V1.1 生命周期批次完成菜单复制、删除与最近八次识别记录清理。Flyway V15–V16、后端 65 项、Android Debug 和 Release、合成库升级与模拟器走查通过。负责人于 2026-12-05 确认验收通过，待合并。PR #26 依赖 PR #25、#24。[工程报告 29](docs/engineering/29-v11-menu-lifecycle.md) · [PR #26](https://github.com/ByElara/smart-menu-app/pull/26)
+
 2026-12-04，V1.1 阶段二中央商品批次在 PR #25 实现，依赖已验收且待合并的 PR #24。复用 V12 多分类，新增 Flyway V14 以补齐默认 SKU、商品主附图和套餐加料。后端 63 项、Android Debug 与 Release、Android 36 逐屏及合成旧库升级、重启回读通过。2026-12-05 模拟器负责人验收通过，待合并。验收源码 `387ec73`。[工程报告 28](docs/engineering/28-v11-central-products.md) · [研发 PR #25](https://github.com/ByElara/smart-menu-app/pull/25) · [预发行](https://github.com/ByElara/smart-menu-app/releases/tag/delivery/2026-12-04-v11-central-products)
 
 2026-12-04，V1.1 首批多菜单、识别归属与回读已在研发分支实现，Flyway V13、后端 60 项、合成 V12 数据升级和 Android 36 模拟器回读通过，Android Debug 与 Release 已构建。负责人已反馈页面可打开、流程顺畅，手动新增输入问题已记录。负责人两次单项保存及重启回读已通过，工程 PR 待审阅与合并。A12 真机实拍仍待复验。[工程报告 27](docs/engineering/27-v11-menu-task-ownership.md) · [研发 PR #24](https://github.com/ByElara/smart-menu-app/pull/24) · [预发行](https://github.com/ByElara/smart-menu-app/releases/tag/delivery/2026-12-04-v11-menu-task-ownership)

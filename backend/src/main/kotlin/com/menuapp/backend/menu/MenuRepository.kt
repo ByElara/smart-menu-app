@@ -14,7 +14,7 @@ internal class MenuRepository(val db: NamedParameterJdbcTemplate, private val js
         db.query(sql, args) { rs, _ -> json.readTree(rs.getString(1)) }
 
     fun menu(scope: MenuScope, lock: Boolean = false) =
-        rows("SELECT to_jsonb(m) - 'current_editor_drafts' FROM master_menu m WHERE $scopeFilter AND id=:menu" +
+        rows("SELECT to_jsonb(m) - 'current_editor_drafts' FROM master_menu m WHERE $scopeFilter AND id=:menu AND deleted_at IS NULL" +
             if (lock) " FOR UPDATE" else "", scope.parameters).singleOrNull() ?: missing()
 
     fun categories(scope: MenuScope, includeArchived: Boolean): List<JsonNode> = rows("""
@@ -257,8 +257,9 @@ internal class MenuRepository(val db: NamedParameterJdbcTemplate, private val js
     }
 
     companion object {
-        private const val legacyPhotoPredicate = """
+        internal const val legacyPhotoPredicate = """
             p.image_asset_id IS NOT NULL
+            AND NOT EXISTS (SELECT 1 FROM source_asset a WHERE a.id=p.image_asset_id AND a.retained_recognition_evidence)
             AND NOT EXISTS (SELECT 1 FROM recognition_page rp
                 WHERE p.image_asset_id IN (rp.original_asset_id,rp.processed_asset_id))
             AND NOT EXISTS (SELECT 1 FROM import_page ip WHERE ip.source_asset_id=p.image_asset_id)

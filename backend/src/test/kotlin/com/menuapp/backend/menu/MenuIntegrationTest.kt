@@ -50,6 +50,7 @@ internal class MenuIntegrationTest @Autowired constructor(
     private val http: MockMvc, private val db: JdbcTemplate, private val json: ObjectMapper,
     private val repo: MenuRepository,
     private val recognition: RecognitionTasks,
+    private val retention: RecognitionRetention,
 ) {
     private lateinit var fixture: JsonNode
     private val cases get() = fixture["cases"]
@@ -82,7 +83,7 @@ internal class MenuIntegrationTest @Autowired constructor(
                     "MasterMenu" -> values.put("state", "draft").putNull("saved_revision_id")
                     "RecognitionTask" -> values.put("creates_menu", false)
                     "ProductSKU" -> values.put("implicit_default", false)
-                    "SourceAsset" -> values.put("object_key", "integration/$merchant/${row["object_key"].asText()}")
+                    "SourceAsset" -> values.put("object_key", "integration/$merchant/${row["object_key"].asText()}").put("retained_recognition_evidence", false)
                     "PlatformCategoryMapping", "PublishBatch" -> values.put("menu_id", menu)
                     "PlatformProductConfig" -> values.put("menu_id", menu).put("binding_id", binding)
                     "PlatformSKUConfig" -> values.put("product_id", record("PlatformProductConfig", row["platform_product_id"].asText())["product_id"].asText())
@@ -418,6 +419,83 @@ internal class MenuIntegrationTest @Autowired constructor(
     }
 
     @Test
+    fun `recognition history keeps eight completed tasks per menu and protects shared image files`() {
+        val destination = UUID.randomUUID()
+        val separate = UUID.randomUUID()
+        db.update("INSERT INTO master_menu(id,merchant_id,store_id,name) VALUES (?,?,?,'历史清理甲'),(?,?,?,'历史清理乙')",
+            destination, merchant, store, separate, merchant, store)
+        val completed = (181..190).mapIndexed { index, seed ->
+            val (_, page) = ownershipFixture(seed, ImportIntent("APPEND", destination))
+            db.update("UPDATE recognition_task SET status='succeeded',updated_at=now()-(? * interval '1 hour') WHERE id=?",
+                12 - index, page.task)
+            db.update("UPDATE recognition_review_item SET state='deleted',updated_at=now()-(? * interval '1 hour') WHERE task_id=?",
+                12 - index, page.task)
+            page
+        }
+        val otherTask = ownershipFixture(191, ImportIntent("APPEND", separate)).second
+        db.update("UPDATE recognition_task SET status='succeeded' WHERE id=?", otherTask.task)
+        val pending = ownershipFixture(192, ImportIntent("APPEND", destination)).second
+        db.update("UPDATE recognition_task SET status='waiting_provider' WHERE id=?", pending.task)
+        val expired = ownershipFixture(193, ImportIntent("APPEND", destination)).second
+        db.update("UPDATE recognition_task SET status='failed',updated_at=now()-interval '31 days' WHERE id=?", expired.task)
+        db.update("UPDATE recognition_review_item SET updated_at=now()-interval '31 days' WHERE task_id=?", expired.task)
+        db.update("UPDATE recognition_page SET lease_until=NULL WHERE task_id=? AND status<>'processing'", expired.task)
+        db.update("UPDATE recognition_page SET lease_until=now()-interval '1 hour' WHERE task_id=? AND status='processing'", expired.task)
+
+        val shared = completed.first()
+        val unshared = completed[1]
+        val spare = call("POST", "/products?menuId=$destination", ProductInput("需保留的商品"), 201)["product"].uid("id")
+        val asset = db.queryForObject("SELECT original_asset_id FROM recognition_page WHERE id=?", UUID::class.java, shared.page)
+        db.update("UPDATE product SET image_asset_id=?,recognition_task_id=? WHERE id=?", asset, shared.task, spare)
+        fun file(page: RecognitionPageWork): Path {
+            val key = db.queryForObject("""
+                SELECT a.object_key FROM recognition_page p JOIN source_asset a ON a.id=p.original_asset_id WHERE p.id=?
+            """.trimIndent(), String::class.java, page.page)
+            return importRoot.resolve(requireNotNull(key))
+        }
+        val sharedFile = file(shared)
+        val unsharedFile = file(unshared)
+        assertTrue(Files.isRegularFile(sharedFile) && Files.isRegularFile(unsharedFile))
+
+        retention.sweep()
+        retention.sweep()
+
+        val historyIds = db.queryForList("SELECT id FROM recognition_task WHERE target_menu_id=?", UUID::class.java, destination).toSet()
+        assertEquals(completed.drop(2).map { it.task }.toSet() + pending.task, historyIds)
+        assertEquals(otherTask.task, recognitionCall("GET", "/${otherTask.task}")["task"].uid("id"))
+        val product = call("GET", "/products/$spare?menuId=$destination")
+        assertEquals(asset, product["product"].uid("image_asset_id"))
+        assertTrue(product["product"]["recognition_task_id"].isNull)
+        assertTrue(product["reference_prices"].single()["amount_minor"].isNull)
+        assertTrue(Files.isRegularFile(sharedFile))
+        assertFalse(Files.exists(unsharedFile))
+    }
+
+    @Test
+    fun `deleted menu disappears and its recognition records are read only`() {
+        val directory = "/api/v1/menus"
+        val deleted = UUID.randomUUID()
+        val fixtureName = "菜单删除合成样本"
+        db.update("INSERT INTO master_menu(id,merchant_id,store_id,name) VALUES (?,?,?,?)", deleted, merchant, store, fixtureName)
+        val (_, work) = ownershipFixture(224, ImportIntent("APPEND", menuId = deleted))
+        val task = work.task
+        assertTrue(menuDirectory().any { it.uid("id") == deleted })
+        response(request(HttpMethod.DELETE, "$directory/$deleted"), 403, readerToken)
+        response(request(HttpMethod.DELETE, "$directory/$deleted"), 404, otherToken)
+        response(request(HttpMethod.DELETE, "$directory/$deleted"), 204, token)
+        response(request(HttpMethod.DELETE, "$directory/$deleted"), 204, token)
+        assertFalse(menuDirectory().any { it.uid("id") == deleted })
+        assertTrue(menuDirectory().any { it.uid("id") == menu })
+        call("GET", "?menuId=$deleted", status = 404)
+        val history = recognitionCall("GET", "/tasks")["tasks"].first { it.uid("id") == task }
+        assertTrue(history["menu_deleted"].asBoolean())
+        assertEquals(fixtureName, history["menu_name"].asText())
+        assertTrue(recognitionCall("GET", "/$task/review")["task"]["menu_deleted"].asBoolean())
+        recognitionCall("POST", "/$task/cancel", status = 404)
+        recognitionCall("POST", "/$task/retry", status = 404)
+    }
+
+    @Test
     fun `append uses the import target instead of the current menu and refuses rebinding`() {
         val target = UUID.randomUUID()
         db.update("INSERT INTO master_menu(id,merchant_id,store_id,name) VALUES (?,?,?,?)",
@@ -566,7 +644,7 @@ internal class MenuIntegrationTest @Autowired constructor(
     fun `flyway V8 relationship metadata matches existing entity definitions`() {
         val versions = db.queryForList("SELECT version FROM flyway_schema_history WHERE success ORDER BY installed_rank",
             String::class.java)
-        assertEquals((1..14).map(Int::toString), versions)
+        assertEquals((1..16).map(Int::toString), versions)
         fun metadata(table: String) = db.queryForList("""
             SELECT column_name,data_type,is_nullable,column_default
             FROM information_schema.columns
@@ -1468,6 +1546,41 @@ internal class MenuIntegrationTest @Autowired constructor(
             skus = listOf(SkuInput(name = "小份"))))
         assertTrue(partial["skus"].single()["billing_unit"].isNull)
         assertTrue(partial["reference_prices"].single()["amount_minor"].isNull)
+
+        val left = call("POST", "/categories", mapOf("name" to "菜单复制分类甲"), 201).uid("id")
+        val right = call("POST", "/categories", mapOf("name" to "菜单复制分类乙"), 201).uid("id")
+        for (category in listOf(left, right)) {
+            call("POST", "/categories/$category/products", CategoryProductsInput(listOf(id)))
+        }
+        val image = photo(226).second
+        val photo = response(request(HttpMethod.POST, "/api/v1/menu/products/$id/photos")
+            .contentType("image/png").content(image), 200, token)["photos"].single().uid("id")
+        val copyPath = "/api/v1/menus/$menu/copy"
+        response(request(HttpMethod.POST, copyPath), 403, readerToken)
+        response(request(HttpMethod.POST, copyPath), 404, otherToken)
+        val copiedMenu = response(request(HttpMethod.POST, copyPath), 201, token).uid("id")
+        assertNotEquals(menu, copiedMenu)
+        val copied = call("GET", "?menuId=$copiedMenu")["products"].associateBy { it["name"].asText() }
+        val copyId = copied.getValue("中央套餐组").uid("id")
+        assertNotEquals(id, copyId)
+        val copiedMeal = call("GET", "/products/$copyId?menuId=$copiedMenu")
+        assertEquals(setOf("菜单复制分类甲", "菜单复制分类乙"), copiedMeal["categories"].map { it["name"].asText() }.toSet())
+        assertTrue(copiedMeal["categories"].none { it.uid("id") in listOf(left, right) })
+        val copiedPart = copiedMeal["combo"]["items"].single { it["default_selected"].asBoolean() }
+        val copiedComponent = copied.getValue("套餐组成规格").uid("id")
+        assertEquals(copiedComponent, copiedPart.uid("component_product_id"))
+        assertNotEquals(sku, copiedPart.uid("component_sku_id"))
+        assertEquals(call("GET", "/products/$copiedComponent?menuId=$copiedMenu")["skus"].single().uid("id"),
+            copiedPart.uid("component_sku_id"))
+        assertTrue(copiedMeal["option_groups"].single()["items"].single()["default_selected"].asBoolean())
+        val copiedPhoto = copiedMeal["photos"].single().uid("id")
+        assertNotEquals(photo, copiedPhoto)
+        val reply = http.perform(request(HttpMethod.GET, "/api/v1/menu/products/$copyId/photos/$copiedPhoto")
+            .param("menuId", copiedMenu.toString()).header("Authorization", "Bearer $token")).andReturn().response
+        assertEquals(200, reply.status)
+        assertArrayEquals(image, reply.contentAsByteArray)
+        val copiedPending = copied.getValue("可待完善规格").uid("id")
+        assertTrue(call("GET", "/products/$copiedPending?menuId=$copiedMenu")["reference_prices"].single()["amount_minor"].isNull)
     }
 
     @Test
