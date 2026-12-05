@@ -22,7 +22,7 @@ internal data class RemoteImport(val state: String, val pages: List<RemoteImage>
 
 internal interface ImportApi {
     suspend fun status(session: String): RemoteImport?
-    suspend fun register(session: String, pages: List<ImportImage>): RemoteImport
+    suspend fun register(session: String, pages: List<ImportImage>, intent: ImportIntent?): RemoteImport
     suspend fun upload(image: ImportImage, file: File, progress: (Long) -> Unit): RemoteImage
     suspend fun cancel(session: String)
 }
@@ -55,7 +55,7 @@ class ImportUploadWorker(context: Context, parameters: WorkerParameters) : Corou
         var retry = false
         var warning: String? = null
         try {
-            val snapshot = api.status(id) ?: api.register(id, uploads)
+            val snapshot = api.status(id) ?: api.register(id, uploads, session.intent)
             applyImportSnapshot(store, id, uploads, snapshot)
             for (image in store.images(id)) {
                 if (image.state == "UPLOADED") continue

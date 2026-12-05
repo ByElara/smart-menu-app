@@ -3,6 +3,7 @@ package com.menuapp.android
 import com.menuapp.android.menu.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -16,17 +17,26 @@ import java.util.concurrent.TimeUnit
 internal fun createMenuRepository(): MenuRepository? =
     BuildConfig.LOCAL_MENU_TOKEN.takeIf { it.isNotBlank() }?.let(::LocalMenuRepository)
 
-private class LocalMenuRepository(private val token: String) : MenuRepository {
-    private val client = OkHttpClient.Builder().callTimeout(7, TimeUnit.SECONDS).followRedirects(false)
-        .retryOnConnectionFailure(false).build()
+private class LocalMenuRepository(private val token: String, private val menuId: String? = null,
+    private val client: OkHttpClient = OkHttpClient.Builder().callTimeout(7, TimeUnit.SECONDS).followRedirects(false)
+        .retryOnConnectionFailure(false).build(),
+) : MenuRepository {
+    override fun forMenu(id: String?) = LocalMenuRepository(token, id, client)
+
+    override suspend fun menus(): List<MenuListItem> = request("GET", "/menus", directory = true) { data ->
+        data.array("menus").map { row ->
+            MenuListItem(row.getString("id"), row.getString("name"), row.getInt("product_count"), row.getInt("category_count"))
+        }
+    }
 
     override suspend fun overview(): MenuSummary = request("GET") { data ->
-        MenuSummary(data.getJSONObject("menu").getLong("version"), data.array("categories").map(::category),
+        val menu = data.getJSONObject("menu")
+        MenuSummary(menu.getLong("version"), data.array("categories").map(::category),
             data.array("products").map { row ->
                 ProductRow(row.getString("id"), row.getString("name"), productCategories(row),
                     row.getString("mode"), row.getString("state"), row.optionalLong("amount_minor"),
                     row.optionalLong("max_amount_minor"), row.getInt("sku_count"), row.optBoolean("is_combo"))
-            })
+            }, menu.getString("id"), menu.getString("name"))
     }
 
     override suspend fun detail(id: String): ProductDetail = request("GET", "/products/$id", decode = ::detail)
@@ -186,11 +196,16 @@ private class LocalMenuRepository(private val token: String) : MenuRepository {
     private fun choiceCount(value: String): Int? =
         value.trim().takeIf(String::isNotEmpty)?.let { it.toIntOrNull() ?: throw MenuRequestException("选择数量须为整数。") }
 
+    private suspend fun <T> request(method: String, path: String = "", body: JSONObject? = null,
+        decode: (JSONObject) -> T): T = request(method, path, body, directory = false, decode = decode)
+
     private suspend fun <T> request(
-        method: String, path: String = "", body: JSONObject? = null, decode: (JSONObject) -> T,
+        method: String, path: String = "", body: JSONObject? = null, directory: Boolean, decode: (JSONObject) -> T,
     ): T = withContext(Dispatchers.IO) {
         try {
-            val request = Request.Builder().url("http://127.0.0.1:18080/api/v1/menu$path")
+            val url = ("http://127.0.0.1:18080/api/v1" + if (directory) path else "/menu$path").toHttpUrl()
+            val scoped = if (!directory && menuId != null) url.newBuilder().addQueryParameter("menuId", menuId).build() else url
+            val request = Request.Builder().url(scoped)
                 .header("Authorization", "Bearer $token")
                 .method(method, body?.toString()?.toRequestBody("application/json; charset=utf-8".toMediaType())).build()
             client.newCall(request).execute().use { response ->

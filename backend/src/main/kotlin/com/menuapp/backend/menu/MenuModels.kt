@@ -4,7 +4,7 @@ import org.springframework.http.HttpStatus
 import java.math.BigDecimal
 import java.util.UUID
 
-internal data class MenuScope(val merchantId: UUID, val storeId: UUID, val menuId: UUID, val actorId: UUID) {
+internal data class MenuScope(val merchantId: UUID, val storeId: UUID, val menuId: UUID?, val actorId: UUID) {
     val parameters get() = mapOf("merchant" to merchantId, "store" to storeId, "menu" to menuId, "actor" to actorId)
 }
 

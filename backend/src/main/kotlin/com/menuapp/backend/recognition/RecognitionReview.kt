@@ -28,7 +28,7 @@ data class ReviewAction(val version: Long, val action: String, val edit: ReviewE
 data class ManualReviewDraft(val id: UUID, val pageNumber: Int)
 data class ReviewSelection(val id: UUID, val version: Long)
 data class ReviewBatch(val items: List<ReviewSelection>, val keepDuplicates: Boolean = false,
-    val confirmAndSave: Boolean = false)
+    val confirmAndSave: Boolean = false, val menuName: String? = null)
 data class ReviewAddOn(val version: Long, val targetId: UUID, val targetKind: String, val name: String, val extraMinor: Long?)
 
 @Service
@@ -39,8 +39,10 @@ internal class RecognitionReview(private val tasks: RecognitionTasks, private va
     private val db get() = repo.db
     private val relations = ReviewRelations(repo)
 
-    fun list(scope: MenuScope, task: UUID): Map<String, Any> {
-        val status = tasks.task(scope, task)
+    fun list(identity: MenuScope, task: UUID): Map<String, Any> {
+        val status = tasks.task(identity, task)
+        val entry = status.getValue("task") as JsonNode
+        val scope = identity.copy(menuId = entry.optionalUid("target_menu_id"))
         val args = scope.parameters + ("task" to task)
         val items = repo.rows("""
             SELECT to_jsonb(i) || jsonb_build_object('page_no',p.page_no,'import_resource_id',p.import_resource_id,
@@ -88,14 +90,15 @@ internal class RecognitionReview(private val tasks: RecognitionTasks, private va
                 put("bulk_ready", row.path("sales_hint").asText() != "add_on" &&
                     (state == "confirmed" || canBulkConfirm(row, data)))
             }
-        }, "categories" to repo.categories(scope, false),
-            "component_products" to central.components(scope), "attachment_products" to relations.attachmentProducts(scope),
+        }, "categories" to if (scope.menuId == null) emptyList() else repo.categories(scope, false),
+            "component_products" to if (scope.menuId == null) emptyList() else central.components(scope),
+            "attachment_products" to if (scope.menuId == null) emptyList() else relations.attachmentProducts(scope),
             "unassigned_spans" to unassigned)
     }
 
     @Transactional
-    fun addManual(scope: MenuScope, task: UUID, input: ManualReviewDraft): Map<String, Any> {
-        requireOpen(scope, task)
+    fun addManual(identity: MenuScope, task: UUID, input: ManualReviewDraft): Map<String, Any> {
+        val scope = identity.copy(menuId = requireOpen(identity, task).optionalUid("target_menu_id"))
         val args = scope.parameters + mapOf("task" to task, "id" to input.id, "number" to input.pageNumber,
             "edit" to json.writeValueAsString(ReviewEdit("")))
         val existing = repo.rows("""
@@ -121,8 +124,8 @@ internal class RecognitionReview(private val tasks: RecognitionTasks, private va
     }
 
     @Transactional
-    fun change(scope: MenuScope, task: UUID, id: UUID, input: ReviewAction): Map<String, Any> {
-        requireOpen(scope, task)
+    fun change(identity: MenuScope, task: UUID, id: UUID, input: ReviewAction): Map<String, Any> {
+        val scope = identity.copy(menuId = requireOpen(identity, task).optionalUid("target_menu_id"))
         val row = item(scope, task, id)
         requireVersion(row.path("version").asLong(), input.version)
         if (row.path("state").asText() in setOf("saved", "deleted")) invalid("该条目已归档或进入中央菜单。")
@@ -150,8 +153,8 @@ internal class RecognitionReview(private val tasks: RecognitionTasks, private va
     }
 
     @Transactional
-    fun attachAddOn(scope: MenuScope, task: UUID, id: UUID, input: ReviewAddOn): Map<String, Any> {
-        requireOpen(scope, task)
+    fun attachAddOn(identity: MenuScope, task: UUID, id: UUID, input: ReviewAddOn): Map<String, Any> {
+        val scope = identity.copy(menuId = requireOpen(identity, task).optionalUid("target_menu_id"))
         val source = item(scope, task, id)
         requireVersion(source.path("version").asLong(), input.version)
         if (source.path("sales_hint").asText() != "add_on" || source.path("state").asText() in setOf("saved", "deleted")) {
@@ -285,9 +288,16 @@ internal class RecognitionReview(private val tasks: RecognitionTasks, private va
         })
 
     @Transactional
-    fun save(scope: MenuScope, task: UUID, request: ReviewBatch): Map<String, Any> {
-        requireOpen(scope, task)
+    fun save(identity: MenuScope, task: UUID, request: ReviewBatch): Map<String, Any> {
+        val entry = requireOpen(identity, task)
         selections(request.items, if (request.confirmAndSave) 500 else 100)
+        val target = entry.optionalUid("target_menu_id")
+        val menu = target ?: run {
+            if (!entry.path("creates_menu").asBoolean()) invalid("该历史任务没有可写入的菜单。")
+            val name = request.menuName ?: entry.path("menu_name").textValue() ?: invalid("请确认新菜单名称。")
+            central.createMenu(identity, name).also { tasks.bindNewMenu(identity, task, it) }
+        }
+        val scope = identity.copy(menuId = menu)
         repo.menu(scope, lock = true)
         val rows = request.items.map { selection ->
             val row = item(scope, task, selection.id)
@@ -342,12 +352,12 @@ internal class RecognitionReview(private val tasks: RecognitionTasks, private va
             write(scope, task, row, "saved", data, "save_central", id)
             id
         }
-        return mapOf("productIds" to productIds)
+        return mapOf("menuId" to menu, "productIds" to productIds)
     }
 
     @Transactional
-    fun confirm(scope: MenuScope, task: UUID, request: ReviewBatch): Map<String, Any> {
-        requireOpen(scope, task)
+    fun confirm(identity: MenuScope, task: UUID, request: ReviewBatch): Map<String, Any> {
+        val scope = identity.copy(menuId = requireOpen(identity, task).optionalUid("target_menu_id"))
         selections(request.items)
         request.items.forEach { selection ->
             val row = item(scope, task, selection.id)
@@ -446,10 +456,12 @@ internal class RecognitionReview(private val tasks: RecognitionTasks, private va
         WHERE merchant_id=:merchant AND store_id=:store AND task_id=:task AND id=:id
     """.trimIndent(), scope.parameters + mapOf("task" to task, "id" to id)).singleOrNull()
 
-    private fun requireOpen(scope: MenuScope, task: UUID) {
-        if (tasks.entry(scope, task, lock = true).path("status").asText() == "canceled") {
+    private fun requireOpen(scope: MenuScope, task: UUID): JsonNode {
+        val entry = tasks.entry(scope, task, lock = true)
+        if (entry.path("status").asText() == "canceled") {
             conflict("RECOGNITION_CANCELED", "识别任务已取消，已有校对证据仍可查看。")
         }
+        return entry
     }
 
     private fun edit(row: JsonNode) = json.treeToValue(row.path("edit"), ReviewEdit::class.java)

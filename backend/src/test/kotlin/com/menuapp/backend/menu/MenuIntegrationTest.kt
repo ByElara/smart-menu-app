@@ -1,5 +1,6 @@
 package com.menuapp.backend.menu
 
+import com.menuapp.backend.imageimport.ImportIntent
 import com.menuapp.backend.imageimport.ImportManifest
 import com.menuapp.backend.imageimport.ImportPageInput
 import com.menuapp.backend.recognition.*
@@ -44,7 +45,7 @@ import javax.imageio.ImageIO
 @ActiveProfiles("local-menu")
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 @EnabledIfEnvironmentVariable(named = "MENU_CENTRAL_TEST_DB_URL",
-    matches = """jdbc:postgresql://127\.0\.0\.1:55432/menu_central_it_[a-z0-9_]+""")
+    matches = """jdbc:postgresql://127\.0\.0\.1:(?:55432|55441)/menu_central_it_[a-z0-9_]+""")
 internal class MenuIntegrationTest @Autowired constructor(
     private val http: MockMvc, private val db: JdbcTemplate, private val json: ObjectMapper,
     private val repo: MenuRepository,
@@ -79,6 +80,7 @@ internal class MenuIntegrationTest @Autowired constructor(
                 val values = row.deepCopy<ObjectNode>()
                 when (entity) {
                     "MasterMenu" -> values.put("state", "draft").putNull("saved_revision_id")
+                    "RecognitionTask" -> values.put("creates_menu", false)
                     "SourceAsset" -> values.put("object_key", "integration/$merchant/${row["object_key"].asText()}")
                     "PlatformCategoryMapping", "PublishBatch" -> values.put("menu_id", menu)
                     "PlatformProductConfig" -> values.put("menu_id", menu).put("binding_id", binding)
@@ -349,6 +351,111 @@ internal class MenuIntegrationTest @Autowired constructor(
     }
 
     @Test
+    fun `new menu binds once across parallel first saves and retains both batches`() {
+        val (session, work) = ownershipFixture(211, ImportIntent("NEW_MENU", menuName = "合成菜单待保存"))
+        val task = work.task
+        assertEquals(null, work.scope.menuId)
+        assertTrue(recognitionCall("GET", "/$task/review")["categories"].isEmpty)
+        val rows = (1..86).map { index ->
+            val item = UUID.randomUUID()
+            val edit = ReviewEdit("归属夹具菜品 $index", unit = "份", amount = if (index == 1) null else 1800L,
+                draftOnly = index == 1)
+            db.update("""
+                INSERT INTO recognition_review_item
+                    (id,merchant_id,store_id,task_id,page_id,source_regions,raw_name,normalized_name,sales_hint,reasons,state,edit)
+                VALUES (?,?,?,?,?,'[]',?,?,'fixed','[]','confirmed',CAST(? AS jsonb))
+            """.trimIndent(), item, merchant, store, task, work.page, edit.name, edit.name, json.writeValueAsString(edit))
+            ReviewSelection(item, 1)
+        }
+        val oldMenuBefore = call("GET", "?menuId=$menu")["products"].map { it.uid("id") }
+        val receiptPath = "/$task/save"
+        val first = ReviewBatch(rows.take(21), menuName = "归属测试新菜单")
+        recognitionCall("POST", receiptPath, first.copy(items = listOf(rows.first().copy(version = 2))), 409)
+        assertTrue(recognitionCall("GET", "/$task")["task"]["target_menu_id"].isNull)
+        assertFalse(menuDirectory().any { it["name"].asText() == first.menuName })
+        recognitionCall("POST", receiptPath, first, 404, otherToken)
+        recognitionCall("POST", receiptPath, first, 403, readerToken)
+
+        val executor = java.util.concurrent.Executors.newFixedThreadPool(2)
+        val results = try {
+            val start = java.util.concurrent.CountDownLatch(1)
+            val calls = List(2) { executor.submit<JsonNode> {
+                start.await()
+                recognitionCall("POST", receiptPath, first)
+            } }
+            start.countDown()
+            calls.map { it.get(30, java.util.concurrent.TimeUnit.SECONDS) }
+        } finally {
+            executor.shutdownNow()
+        }
+        val initial = results.first()
+        assertEquals(initial, results.last())
+        val created = initial.uid("menuId")
+        assertEquals(21, initial["productIds"].size())
+        assertEquals(1, menuDirectory().count { it["name"].asText() == first.menuName })
+        assertEquals(21, call("GET", "?menuId=$created")["products"].size())
+        assertEquals(task, recognitionCall("GET", "/imports/$session")["task"].uid("id"))
+        assertEquals(created, recognitionCall("GET", "/$task/review")["task"].uid("target_menu_id"))
+
+        val next = recognitionCall("POST", receiptPath, ReviewBatch(rows.drop(21), menuName = "忽略后续批次名称"))
+        assertEquals(created, next.uid("menuId"))
+        assertEquals(65, next["productIds"].size())
+        assertEquals(initial, recognitionCall("POST", receiptPath, first))
+        val central = call("GET", "?menuId=$created")
+        assertEquals(first.menuName, central["menu"]["name"].asText())
+        assertEquals(86, central["products"].size())
+        val missingId = initial["productIds"][0].asText()
+        val missing = call("GET", "/products/$missingId?menuId=$created")
+        assertTrue(missing["reference_prices"].single()["amount_minor"].isNull)
+        assertEquals(oldMenuBefore, call("GET", "?menuId=$menu")["products"].map { it.uid("id") })
+        assertEquals(86, recognitionCall("GET", "/$task/review")["items"].count { it["state"].asText() == "saved" })
+        recognitionCall("GET", "/$task", status = 404, bearer = secondToken)
+        call("GET", "?menuId=$created", status = 404, token = otherToken)
+        val recent = recognitionCall("GET", "/tasks")["tasks"].first { it.uid("id") == task }
+        assertEquals(session, recent.uid("client_session_id"))
+        assertEquals(created, recent.uid("target_menu_id"))
+    }
+
+    @Test
+    fun `append uses the import target instead of the current menu and refuses rebinding`() {
+        val target = UUID.randomUUID()
+        db.update("INSERT INTO master_menu(id,merchant_id,store_id,name) VALUES (?,?,?,?)",
+            target, merchant, store, "独立追加目标")
+        val (session, work) = ownershipFixture(212, ImportIntent("APPEND", target))
+        assertEquals(target, work.scope.menuId)
+        assertEquals(menu, call("GET", "?menuId=$menu")["menu"].uid("id"))
+        val (image, _) = photo(212)
+        importCall("PUT", "/$session", ImportManifest(listOf(image), ImportIntent("APPEND", menu)), status = 409)
+        val task = work.task
+        val item = UUID.randomUUID()
+        val review = recognitionCall("POST", "/$task/review/manual", ManualReviewDraft(item, 1))
+        val added = review["items"].first { it.uid("id") == item }
+        val decision = ReviewEdit("追加目标测试菜", unit = "份", amount = 1500)
+        recognitionCall("PUT", "/$task/review/$item", ReviewAction(added["version"].asLong(), "confirm", decision))
+        val batch = ReviewBatch(listOf(ReviewSelection(item, added["version"].asLong() + 1)))
+        val receipt = recognitionCall("POST", "/$task/save", batch)
+        assertEquals(target, receipt.uid("menuId"))
+        assertTrue(call("GET", "?menuId=$target")["products"].any { it["name"].asText() == decision.name })
+        assertFalse(call("GET", "?menuId=$menu")["products"].any { it["name"].asText() == decision.name })
+    }
+
+    private fun menuDirectory() = response(request(HttpMethod.GET, "/api/v1/menus"), 200, token)["menus"]
+
+    private fun ownershipFixture(seed: Int, intent: ImportIntent): Pair<UUID, RecognitionPageWork> {
+        val session = UUID.randomUUID()
+        val (page, bytes) = photo(seed)
+        importCall("PUT", "/$session", ImportManifest(listOf(page), intent))
+        putPhoto(session, page, bytes)
+        val task = recognitionCall("PUT", "/imports/$session")["task"].uid("id")
+        val provider = OcrIdentity("ownership-$seed", "1", "fixture")
+        db.update("UPDATE recognition_task SET status='queued',provider_name=?,engine_version=?,provider_kind=? WHERE id=?",
+            provider.name, provider.version, provider.kind, task)
+        val work = requireNotNull(recognition.claim(provider))
+        recognition.complete(work, OcrReply(null, "{}", listOf(word("归属识别", .1, .2), word("18元", .5, .2))), null)
+        return session to work
+    }
+
+    @Test
     fun `recognition waits when no approved provider and resumes page order with auditable review`() {
         val session = UUID.randomUUID()
         val fileA = photo(34)
@@ -458,7 +565,7 @@ internal class MenuIntegrationTest @Autowired constructor(
     fun `flyway V8 relationship metadata matches existing entity definitions`() {
         val versions = db.queryForList("SELECT version FROM flyway_schema_history WHERE success ORDER BY installed_rank",
             String::class.java)
-        assertEquals((1..12).map(Int::toString), versions)
+        assertEquals((1..13).map(Int::toString), versions)
         fun metadata(table: String) = db.queryForList("""
             SELECT column_name,data_type,is_nullable,column_default
             FROM information_schema.columns

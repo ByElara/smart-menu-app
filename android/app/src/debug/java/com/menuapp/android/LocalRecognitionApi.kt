@@ -24,6 +24,11 @@ private class LocalRecognitionApi(private val token: String) : RecognitionApi {
         .retryOnConnectionFailure(false).build()
     private val saveHttp = http.newBuilder().callTimeout(60, TimeUnit.SECONDS).build()
 
+    override suspend fun recent(): List<RecentRecognition> = result("GET", "/tasks").rows("tasks").map {
+        RecentRecognition(it.getString("id"), it.getString("client_session_id"), it.text("menu_name"),
+            it.getString("status"), it.getInt("candidate_count"), it.getString("created_at"))
+    }
+
     override suspend fun find(session: String) = send("GET", "/imports/$session", missing = true)?.let(::job)
     override suspend fun start(session: String) = job(result("PUT", "/imports/$session"))
     override suspend fun status(id: String) = job(result("GET", "/$id"))
@@ -44,10 +49,12 @@ private class LocalRecognitionApi(private val token: String) : RecognitionApi {
         reviewData(result("POST", "/$task/review/${item.id}/add-on", obj("version" to item.version, "targetId" to target,
             "targetKind" to kind, "name" to name, "extraMinor" to minorPrice(extra))))
 
-    override suspend fun save(task: String, items: List<ReviewItem>, keepDuplicates: Boolean, confirmAndSave: Boolean) =
-        result("POST", "/$task/save", obj("items" to selection(items), "keepDuplicates" to keepDuplicates,
-            "confirmAndSave" to confirmAndSave))
-            .getJSONArray("productIds").length()
+    override suspend fun save(task: String, items: List<ReviewItem>, keepDuplicates: Boolean, confirmAndSave: Boolean,
+        menuName: String?): RecognitionSave {
+        val data = result("POST", "/$task/save", obj("items" to selection(items), "keepDuplicates" to keepDuplicates,
+            "confirmAndSave" to confirmAndSave, "menuName" to menuName))
+        return RecognitionSave(data.getString("menuId"), data.strings("productIds"))
+    }
 
     private fun selection(items: List<ReviewItem>) = JSONArray(items.map { obj("id" to it.id, "version" to it.version) })
 
@@ -82,7 +89,7 @@ private class LocalRecognitionApi(private val token: String) : RecognitionApi {
         return RecognitionJob(task.getString("id"), task.getString("status"), task.text("provider_kind"), data.rows("pages").map {
             RecognitionPage(it.getInt("page_no"), it.getString("status"), it.optBoolean("retryable"), it.text("error_code"),
                 it.text("semantic_provider"), it.text("semantic_status"))
-        }, task.text("provider_name"))
+        }, task.text("provider_name"), task.text("target_menu_id"), task.text("menu_name"), task.optBoolean("creates_menu"))
     }
 
     private fun reviewData(data: JSONObject) = RecognitionReview(job(data), data.rows("items").map { row ->

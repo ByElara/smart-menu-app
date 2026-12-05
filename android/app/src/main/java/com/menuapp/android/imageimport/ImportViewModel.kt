@@ -46,9 +46,10 @@ internal class ImportViewModel(private val app: Application) : AndroidViewModel(
 
     fun open(page: ImportPage?) = mutable.update { it.copy(page = page, message = null) }
 
-    fun begin(gallery: Boolean = false) {
+    fun begin(gallery: Boolean = false, menuId: String? = null, menuName: String? = null) {
         execute {
-            val id = withContext(Dispatchers.IO) { store.create() }
+            val intent = if (menuId == null) ImportIntent("NEW_MENU", menuName = menuName) else ImportIntent("APPEND", menuId)
+            val id = withContext(Dispatchers.IO) { store.create(intent) }
             select(id, ImportPage.Import)
             if (gallery) mutable.update { it.copy(openGallery = true) }
         }
@@ -142,6 +143,8 @@ internal class ImportViewModel(private val app: Application) : AndroidViewModel(
         queueImport(app, id)
         mutable.update { it.copy(page = ImportPage.Progress) }
     }
+
+    suspend fun taskImages(session: String) = withContext(Dispatchers.IO) { store.images(session) }
 
     fun file(id: String) = store.imageFile(id)
 

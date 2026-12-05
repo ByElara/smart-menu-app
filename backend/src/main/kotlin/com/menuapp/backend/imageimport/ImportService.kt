@@ -23,7 +23,7 @@ import java.util.UUID
 @Profile("local-menu & !prod & !production")
 @ConditionalOnProperty(name = ["menu.import.enabled", "menu.database.enabled"], havingValue = "true")
 internal class ImportService(private val db: NamedParameterJdbcTemplate, private val objects: ImportObjectStore) {
-    private data class Session(val id: UUID, val canceled: Boolean)
+    private data class Session(val id: UUID, val canceled: Boolean, val intent: ImportIntent?)
 
     @Transactional
     fun register(scope: MenuScope, client: UUID, manifest: ImportManifest): ImportSessionState {
@@ -33,11 +33,30 @@ internal class ImportService(private val db: NamedParameterJdbcTemplate, private
             invalid("同一次导入不能包含重复图片。")
         }
         pages.forEach(::validate)
+        val intent = manifest.intent?.let {
+            val name = it.menuName?.trim()?.takeIf(String::isNotEmpty)
+            if (name != null && name.length > 120) invalid("菜单名称最多 120 个字符。")
+            when (it.mode) {
+                "NEW_MENU" -> if (it.menuId != null) invalid("新菜单不能指定已有菜单。")
+                "APPEND" -> {
+                    if (it.menuId == null || name != null) invalid("追加识别必须指定目标菜单。")
+                    val found = db.queryForObject("""
+                        SELECT EXISTS (SELECT 1 FROM master_menu
+                            WHERE merchant_id=:merchant AND store_id=:store AND id=:target)
+                    """.trimIndent(), scope.parameters + ("target" to it.menuId), Boolean::class.java)
+                    if (found != true) missing()
+                }
+                else -> invalid("导入的菜单归属无效。")
+            }
+            it.copy(menuName = name)
+        }
         val generated = UUID.randomUUID()
         val inserted = db.update("""
-            INSERT INTO import_session (id,merchant_id,store_id,client_session_id,created_by)
-            VALUES (:id,:merchant,:store,:client,:actor) ON CONFLICT (merchant_id,store_id,client_session_id) DO NOTHING
-        """.trimIndent(), scope.parameters + mapOf("id" to generated, "client" to client))
+            INSERT INTO import_session (id,merchant_id,store_id,client_session_id,created_by,menu_intent,target_menu_id,proposed_menu_name)
+            VALUES (:id,:merchant,:store,:client,:actor,:intent,:target,:name)
+            ON CONFLICT (merchant_id,store_id,client_session_id) DO NOTHING
+        """.trimIndent(), scope.parameters + mapOf("id" to generated, "client" to client,
+            "intent" to intent?.mode, "target" to intent?.menuId, "name" to intent?.menuName))
         val session = requireSession(scope, client, lock = true)
         val stored = pages(scope, session.id)
         if (session.canceled) conflict("IMPORT_CANCELED", "该导入任务已取消。")
@@ -52,7 +71,8 @@ internal class ImportService(private val db: NamedParameterJdbcTemplate, private
                     "bytes" to page.sizeBytes, "width" to page.width, "height" to page.height, "orientation" to page.orientation,
                     "sha" to page.sha256, "added" to page.addedAt.atOffset(ZoneOffset.UTC)))
             }
-        } else if (stored.map { it.input } != pages) {
+        } else if (stored.map { it.input } != pages || (intent != null && session.intent != intent) ||
+            (intent == null && session.intent != null)) {
             conflict("IMPORT_MANIFEST_CHANGED", "上传清单已锁定，请恢复该任务或新建导入。")
         }
         return toState(client, session, pages(scope, session.id))
@@ -128,9 +148,11 @@ internal class ImportService(private val db: NamedParameterJdbcTemplate, private
         findSession(scope, client, lock) ?: missing()
 
     private fun findSession(scope: MenuScope, client: UUID, lock: Boolean) = db.query("""
-        SELECT id,canceled_at FROM import_session WHERE merchant_id=:merchant AND store_id=:store AND client_session_id=:client
+        SELECT id,canceled_at,menu_intent,target_menu_id,proposed_menu_name FROM import_session WHERE merchant_id=:merchant AND store_id=:store AND client_session_id=:client
     """.trimIndent() + if (lock) " FOR UPDATE" else "", scope.parameters + ("client" to client)) { rs, _ ->
-        Session(rs.getObject("id", UUID::class.java), rs.getObject("canceled_at") != null)
+        Session(rs.getObject("id", UUID::class.java), rs.getObject("canceled_at") != null,
+            rs.getString("menu_intent")?.let { ImportIntent(it, rs.getObject("target_menu_id", UUID::class.java),
+                rs.getString("proposed_menu_name")) })
     }.singleOrNull()
 
     private fun pages(scope: MenuScope, sid: UUID) = db.query("""

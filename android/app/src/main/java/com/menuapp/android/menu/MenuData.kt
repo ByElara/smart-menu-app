@@ -3,7 +3,9 @@ package com.menuapp.android.menu
 import java.math.BigDecimal
 
 internal data class Category(val id: String, val name: String, val sortOrder: Int, val count: Int, val version: Long)
-internal data class MenuSummary(val version: Long, val categories: List<Category>, val products: List<ProductRow>)
+internal data class MenuSummary(val version: Long, val categories: List<Category>, val products: List<ProductRow>,
+    val id: String, val name: String)
+internal data class MenuListItem(val id: String, val name: String, val productCount: Int, val categoryCount: Int)
 internal data class ProductCategory(val id: String, val name: String)
 internal data class CategoryAssignment(val added: Int, val alreadyAssigned: Int)
 internal data class ProductRow(
@@ -65,6 +67,8 @@ internal data class ProductDetail(
 )
 
 internal interface MenuRepository {
+    fun forMenu(id: String?): MenuRepository
+    suspend fun menus(): List<MenuListItem>
     suspend fun overview(): MenuSummary
     suspend fun detail(id: String): ProductDetail
     suspend fun components(): List<ComponentChoice>

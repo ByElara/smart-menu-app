@@ -23,13 +23,16 @@ private class LocalImportApi(private val token: String) : ImportApi {
 
     override suspend fun status(session: String): RemoteImport? = send("GET", "/$session", allowMissing = true)?.let(::snapshot)
 
-    override suspend fun register(session: String, pages: List<ImportImage>): RemoteImport {
+    override suspend fun register(session: String, pages: List<ImportImage>, intent: com.menuapp.android.imageimport.ImportIntent?): RemoteImport {
         val manifest = JSONObject().put("pages", JSONArray(pages.map { image ->
             JSONObject().put("resourceId", image.id).put("source", image.source).put("mimeType", image.mime)
                 .put("sizeBytes", image.size).put("width", image.width).put("height", image.height)
                 .put("orientation", image.orientation).put("sha256", image.sha256)
                 .put("addedAt", utcTimestamp(image.addedAt))
         }))
+        intent?.let {
+            manifest.put("intent", JSONObject().put("mode", it.mode).put("menuId", it.menuId).put("menuName", it.menuName))
+        }
         return snapshot(requireNotNull(send("PUT", "/$session", manifest.toString().toRequestBody(JSON))))
     }
 

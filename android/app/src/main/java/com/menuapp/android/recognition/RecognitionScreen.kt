@@ -34,13 +34,15 @@ import kotlinx.coroutines.withContext
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
 internal fun RecognitionScreen(vm: RecognitionViewModel, ui: RecognitionUi,
-    images: List<ImportImage>, file: (String) -> File) {
+    images: List<ImportImage>, file: (String) -> File, openMenu: (String) -> Unit) {
     val job = ui.job
     val review = ui.review
     val item = ui.editing
     val form = ui.form
     val bulkCount = ui.bulkItems.size
-    var pendingOnly by remember { mutableStateOf(false) }
+    var filter by remember { mutableStateOf("待确认") }
+    var confirmMenu by remember { mutableStateOf(false) }
+    var newMenuName by remember { mutableStateOf("") }
     var discard by remember { mutableStateOf(false) }
     var cancel by remember { mutableStateOf(false) }
     var source by remember { mutableStateOf<ReviewItem?>(null) }
@@ -79,7 +81,12 @@ internal fun RecognitionScreen(vm: RecognitionViewModel, ui: RecognitionUi,
                             modifier = Modifier.weight(1f).testTag("confirm-item")) { Text("确认菜品") }
                     }
                     review != null && job?.status != "canceled" -> Footer {
-                        Button(onClick = vm::confirmAndSave, enabled = !ui.busy && bulkCount > 0,
+                        Button(onClick = {
+                            if (job?.createsMenu == true && job.menuId == null) {
+                                newMenuName = job.menuName ?: "菜单 " + java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.getDefault()).format(java.util.Date())
+                                confirmMenu = true
+                            } else vm.confirmAndSave()
+                        }, enabled = !ui.busy && bulkCount > 0,
                             modifier = Modifier.weight(1f).testTag("confirm-and-save")) { Text("确认无误并保存（$bulkCount）") }
                     }
                     else -> Unit
@@ -98,7 +105,12 @@ internal fun RecognitionScreen(vm: RecognitionViewModel, ui: RecognitionUi,
                     style = MaterialTheme.typography.bodySmall)
             }
             ui.error?.let { Text(it, Modifier.padding(12.dp).testTag("recognition-error"), color = MaterialTheme.colorScheme.error) }
+            job?.menuName?.let { Text("所属菜单 · $it", Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) }
             ui.feedback?.let { Text(it, Modifier.padding(12.dp).testTag("recognition-feedback")) }
+            ui.savedMenuId?.let { id ->
+                TextButton(onClick = { openMenu(id) }, enabled = !ui.busy,
+                    modifier = Modifier.testTag("view-saved-menu")) { Text("查看中央菜单") }
+            }
             when {
                 item?.hint == "add_on" && form != null && review != null -> AddOnEditor(vm, item, form, review, ui.busy) { source = item }
                 item != null && form != null -> Editor(vm, item, form, review?.categories.orEmpty(),
@@ -106,10 +118,20 @@ internal fun RecognitionScreen(vm: RecognitionViewModel, ui: RecognitionUi,
                 review != null -> {
                     LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         val rows = review.items.filter { it.state != "deleted" }
-                        val shown = if (pendingOnly) rows.filter { it.state in setOf("draft","deferred","unreadable") } else rows
+                        val pending = rows.filter { it.state != "saved" }
+                        val saved = rows.filter { it.state == "saved" }
+                        val shown = when (filter) {
+                            "待确认" -> pending
+                            "已保存" -> saved
+                            else -> rows
+                        }
                         item {
                             Panel {
-                                Text("本次候选 ${rows.size} 道 · ${rows.count { it.state == "draft" }} 道待确认")
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    listOf("全部" to rows.size, "待确认" to pending.size, "已保存" to saved.size).forEach { (label, count) ->
+                                        FilterChip(selected = filter == label, onClick = { filter = label }, label = { Text("$label $count") })
+                                    }
+                                }
                                 Text("请核对预填的售价、计价单位、原料和分量。原料、分量建议以实际配方和规格为准。")
                                 Text("勾选可只保存所选菜品。缺价条目以待补充草稿保存，仍需检查的条目会留在校对列表。")
                                 if (job?.status != "canceled" && rows.any { it.bulkReady }) {
@@ -123,8 +145,6 @@ internal fun RecognitionScreen(vm: RecognitionViewModel, ui: RecognitionUi,
                                     }
                                 }
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    FilterChip(!pendingOnly, { pendingOnly = false }, { Text("全部") })
-                                    FilterChip(pendingOnly, { pendingOnly = true }, { Text("待处理") })
                                 }
                                 if (job?.status != "canceled" && job?.hasResults == true) {
                                     TextButton(onClick = { chooseManualPage = true }, enabled = !ui.busy,
@@ -198,6 +218,17 @@ internal fun RecognitionScreen(vm: RecognitionViewModel, ui: RecognitionUi,
             }
         }
     }
+    if (confirmMenu) AlertDialog(
+        onDismissRequest = { confirmMenu = false },
+        title = { Text("确认新菜单名称") },
+        text = { OutlinedTextField(newMenuName, { newMenuName = it.take(120) }, singleLine = true,
+            label = { Text("菜单名称") }, modifier = Modifier.testTag("first-save-menu-name")) },
+        confirmButton = { TextButton(enabled = newMenuName.isNotBlank(), onClick = {
+            confirmMenu = false
+            vm.confirmAndSave(newMenuName.trim())
+        }) { Text("确认并保存") } },
+        dismissButton = { TextButton(onClick = { confirmMenu = false }) { Text("返回校对") } },
+    )
     if (discard) DialogMessage("放弃本次未保存的修改？", "已保存的校对草稿会保留。", "放弃", { discard = false }) {
         discard = false
         vm.back()

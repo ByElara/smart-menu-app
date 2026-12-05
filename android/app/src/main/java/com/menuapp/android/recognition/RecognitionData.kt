@@ -8,7 +8,8 @@ internal data class RecognitionPage(
 )
 internal data class RecognitionJob(
     val id: String, val status: String, val providerKind: String?, val pages: List<RecognitionPage>,
-    val providerName: String? = null,
+    val providerName: String? = null, val menuId: String? = null, val menuName: String? = null,
+    val createsMenu: Boolean = false,
 ) {
     val waiting get() = status == "waiting_provider"
     val running get() = status in setOf("queued","processing")
@@ -56,7 +57,12 @@ internal data class RecognitionReview(val task: RecognitionJob, val items: List<
     val componentProducts: List<ComponentChoice> = emptyList(), val attachmentProducts: Map<String, String> = emptyMap(),
     val unassigned: List<UnassignedSpan> = emptyList())
 
+internal data class RecentRecognition(val id: String, val session: String, val menuName: String?, val status: String,
+    val candidates: Int, val createdAt: String)
+internal data class RecognitionSave(val menuId: String, val productIds: List<String>)
+
 internal interface RecognitionApi {
+    suspend fun recent(): List<RecentRecognition>
     suspend fun find(session: String): RecognitionJob?
     suspend fun start(session: String): RecognitionJob
     suspend fun status(id: String): RecognitionJob
@@ -67,7 +73,7 @@ internal interface RecognitionApi {
     suspend fun edit(task: String, item: ReviewItem, action: String, form: ReviewForm?): RecognitionReview
     suspend fun attach(task: String, item: ReviewItem, target: String, kind: String, name: String, extra: String): RecognitionReview
     suspend fun confirm(task: String, items: List<ReviewItem>): RecognitionReview
-    suspend fun save(task: String, items: List<ReviewItem>, keepDuplicates: Boolean, confirmAndSave: Boolean = false): Int
+    suspend fun save(task: String, items: List<ReviewItem>, keepDuplicates: Boolean, confirmAndSave: Boolean = false, menuName: String? = null): RecognitionSave
 }
 
 internal class RecognitionIssue(message: String, val code: String? = null) : Exception(message)

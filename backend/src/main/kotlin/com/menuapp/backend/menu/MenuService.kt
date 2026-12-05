@@ -14,6 +14,26 @@ internal class MenuService(private val repo: MenuRepository, private val json: O
     private val db get() = repo.db
     private val sales = MenuSales(repo)
 
+    @Transactional(readOnly = true)
+    fun menus(scope: MenuScope) = repo.rows("""
+        SELECT to_jsonb(m) || jsonb_build_object(
+            'product_count', (SELECT count(*) FROM product p
+                WHERE p.menu_id=m.id AND p.state<>'archived'),
+            'category_count', (SELECT count(*) FROM menu_category c
+                WHERE c.menu_id=m.id AND c.archived_at IS NULL))
+        FROM master_menu m WHERE m.merchant_id=:merchant AND m.store_id=:store
+        ORDER BY m.updated_at DESC, m.id
+    """.trimIndent(), scope.parameters)
+
+    @Transactional
+    fun createMenu(scope: MenuScope, proposedName: String): UUID {
+        val id = UUID.randomUUID()
+        db.update("""
+            INSERT INTO master_menu(id,merchant_id,store_id,name) VALUES (:id,:merchant,:store,:name)
+        """.trimIndent(), scope.parameters + mapOf("id" to id, "name" to name(proposedName, "菜单名称")))
+        return id
+    }
+
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     fun overview(scope: MenuScope, category: UUID?, query: String, includeArchived: Boolean): Map<String, Any> {
         if (query.length > 120) invalid("搜索关键词最多 120 个字符。")

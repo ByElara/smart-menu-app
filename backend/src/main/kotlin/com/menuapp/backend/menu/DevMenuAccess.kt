@@ -16,7 +16,7 @@ import java.util.UUID
 @Profile("local-menu & !prod & !production")
 @ConditionalOnProperty(name = ["menu.database.enabled"], havingValue = "true")
 internal class DevMenuAccess(environment: Environment, json: ObjectMapper, private val repo: MenuRepository) {
-    private data class Session(val token: String, val actorId: UUID, val storeId: UUID, val menuId: UUID)
+    private data class Session(val token: String, val actorId: UUID, val storeId: UUID, val menuId: UUID? = null)
 
     private val sessions: List<Session>
 
@@ -35,21 +35,31 @@ internal class DevMenuAccess(environment: Environment, json: ObjectMapper, priva
     }
 
     fun scope(request: HttpServletRequest, write: Boolean = false): MenuScope {
+        val identity = identity(request, write)
+        val raw = request.getParameter("menuId")
+        val id = if (raw == null) identity.menuId ?: missing() else try {
+            UUID.fromString(raw)
+        } catch (_: IllegalArgumentException) {
+            invalid("菜单 ID 无效。")
+        }
+        return identity.copy(menuId = id).also { repo.menu(it) }
+    }
+
+    fun identity(request: HttpServletRequest, write: Boolean = false): MenuScope {
         val token = request.getHeader("Authorization")?.takeIf { it.startsWith("Bearer ") }?.substring(7)
         if (!isLoopback(request.remoteAddr) || token.isNullOrBlank()) unauthorized()
         val session = sessions.firstOrNull { MessageDigest.isEqual(it.token.toByteArray(), token.toByteArray()) }
             ?: unauthorized()
         return repo.db.query("""
-            SELECT t.merchant_id, t.id AS actor_id, t.role, s.id AS store_id, m.id AS menu_id
+            SELECT t.merchant_id, t.id AS actor_id, t.role, s.id AS store_id
             FROM tenant_user t JOIN store s ON s.merchant_id=t.merchant_id
-            JOIN master_menu m ON m.merchant_id=s.merchant_id AND m.store_id=s.id
-            WHERE t.id=:actor AND t.active AND s.id=:store AND m.id=:menu
-        """.trimIndent(), mapOf("actor" to session.actorId, "store" to session.storeId, "menu" to session.menuId)) { rs, _ ->
+            WHERE t.id=:actor AND t.active AND s.id=:store
+        """.trimIndent(), mapOf("actor" to session.actorId, "store" to session.storeId)) { rs, _ ->
             if (write && rs.getString("role") == "reader") {
                 throw MenuProblem(HttpStatus.FORBIDDEN, "MENU_READ_ONLY", "当前身份没有编辑权限。")
             }
             MenuScope(rs.getObject("merchant_id", UUID::class.java), rs.getObject("store_id", UUID::class.java),
-                rs.getObject("menu_id", UUID::class.java), rs.getObject("actor_id", UUID::class.java))
+                session.menuId, rs.getObject("actor_id", UUID::class.java))
         }.singleOrNull() ?: unauthorized()
     }
 
