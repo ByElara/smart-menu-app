@@ -43,7 +43,7 @@ internal data class AdaptationState(
     val menuId: String, val menuName: String, val platform: String,
     val items: List<AdaptationItem>, val defaultSelected: Set<String>,
     val baseSelected: Set<String> = defaultSelected,
-    val selectedCategories: Set<String> = emptySet(),
+    val selectedCategories: Set<String> = fullySelectedCategories(items, defaultSelected),
     val included: Set<String> = emptySet(),
     val excluded: Set<String> = emptySet(),
     val checking: Boolean = false,
@@ -73,11 +73,18 @@ internal data class AdaptationState(
         }
     }
 
-    fun selectAll(ids: Set<String>) = copy(baseSelected = ids, selectedCategories = emptySet(),
+    fun selectAll(ids: Set<String>) = copy(baseSelected = ids, selectedCategories = fullySelectedCategories(items, ids),
         included = emptySet(), excluded = emptySet())
 
     val checkItems: List<AdaptationItem> get() {
         val selectedIds = selected
         return items.filter { it.id in selectedIds || it.problems().isNotEmpty() }
     }
+}
+
+private fun fullySelectedCategories(items: List<AdaptationItem>, selected: Set<String>): Set<String> {
+    val categories = items.flatMap { item -> item.detail.categories.map { it.id } }.toSet()
+    val incompleteCategories = items.filterNot { it.id in selected }
+        .flatMap { item -> item.detail.categories.map { it.id } }.toSet()
+    return categories - incompleteCategories
 }

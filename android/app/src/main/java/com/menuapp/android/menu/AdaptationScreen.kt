@@ -16,13 +16,15 @@ private sealed interface PriceScope {
     data class Category(val id: String, override val label: String) : PriceScope
 }
 
+private data class PricePreview(val items: List<AdaptationItem>, val restoring: Boolean)
+
 @Composable
 internal fun AdaptationScreen(vm: MenuViewModel, ui: MenuUiState) {
     val session = ui.adaptation
     var delta by remember(session?.platform) { mutableStateOf("") }
     var percent by remember(session?.platform) { mutableStateOf(false) }
     var scope by remember(session?.platform) { mutableStateOf<PriceScope>(PriceScope.Selected) }
-    var preview by remember(session?.platform) { mutableStateOf<List<AdaptationItem>?>(null) }
+    var preview by remember(session?.platform) { mutableStateOf<PricePreview?>(null) }
     var error by remember(session?.platform) { mutableStateOf<String?>(null) }
     var manual by remember(session?.platform) { mutableStateOf<Pair<AdaptationItem, Int>?>(null) }
     val workspaceScroll = rememberScrollState()
@@ -76,8 +78,8 @@ internal fun AdaptationScreen(vm: MenuViewModel, ui: MenuUiState) {
                 val categories = session.items.flatMap { it.detail.categories }.distinctBy { it.id }
                 categories.forEach { category ->
                     val members = session.items.filter { item -> item.detail.categories.any { it.id == category.id } }
-                    val checkedCategory = category.id in session.selectedCategories ||
-                        members.all { it.id in session.baseSelected && it.id in selected }
+                    val checkedCategory = category.id in session.selectedCategories &&
+                        members.all { it.id in selected }
                     Row {
                         Checkbox(checkedCategory, onCheckedChange = { vm.selectAdaptationCategory(category.id, it) },
                             modifier = Modifier.testTag("adapt-category-${category.id}"))
@@ -102,20 +104,24 @@ internal fun AdaptationScreen(vm: MenuViewModel, ui: MenuUiState) {
                 Row { Switch(percent, onCheckedChange = { percent = it }, modifier = Modifier.testTag("adapt-percent")); Text(if (percent) "百分比" else "固定金额（元）") }
                 OutlinedTextField(delta, onValueChange = { delta = it }, modifier = Modifier.testTag("adapt-delta"), label = { Text("调整值，负数表示下调") })
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-                Button(onClick = {
+                fun previewPrices(restoring: Boolean) {
                     try {
-                        preview = session.items.map { item ->
+                        val proposed = session.items.map { item ->
                             val applies = when (val target = scope) {
                                 PriceScope.Menu -> true
-                                PriceScope.Selected -> item.id in session.selected
+                                PriceScope.Selected -> item.id in selected
                                 is PriceScope.Category -> item.detail.categories.any { it.id == target.id }
                             }
-                            if (applies) item.adjusted(delta, percent) else item
+                            if (!applies) item else if (restoring) item.restore() else item.adjusted(delta, percent)
                         }
+                        preview = PricePreview(proposed, restoring)
                         error = null
-                    } catch (e: MenuRequestException) { error = e.message ?: "调整失败" }
-                }) { Text("预览调价") }
-                TextButton(onClick = vm::restoreAdaptation) { Text("恢复全部中央参考价") }
+                    } catch (e: MenuRequestException) {
+                        error = e.message ?: "调整失败"
+                    }
+                }
+                Button(onClick = { previewPrices(restoring = false) }) { Text("预览调价") }
+                TextButton(onClick = { previewPrices(restoring = true) }) { Text("预览恢复中央参考价") }
                 session.items.forEach { item ->
                     HorizontalDivider()
                     Row {
@@ -135,22 +141,23 @@ internal fun AdaptationScreen(vm: MenuViewModel, ui: MenuUiState) {
             }
         }
     }
-    preview?.let { proposed ->
-        AlertDialog(onDismissRequest = { preview = null }, title = { Text("确认本次调价") }, text = {
+    preview?.let { proposal ->
+        AlertDialog(onDismissRequest = { preview = null }, title = { Text(if (proposal.restoring) "确认恢复中央参考价" else "确认本次调价") }, text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 val previous = session?.items.orEmpty().associateBy { it.id }
-                val changed = proposed.filter { item ->
+                val changed = proposal.items.filter { item ->
                     previous[item.id]?.prices?.map(::minorPrice) != item.prices.map(::minorPrice)
                 }
                 if (changed.isEmpty()) Text("本次规则未改变售价。")
                 changed.forEach { item ->
                     Text(item.detail.form.name)
                     item.skus.forEachIndexed { index, sku ->
-                        Text("${sku.name} · ${sku.price.ifBlank { "未标价" }} → ${item.prices[index].ifBlank { "未标价" }}")
+                        val from = if (proposal.restoring) previous.getValue(item.id).prices[index] else sku.price
+                        Text("${sku.name} · ${from.ifBlank { "未标价" }} → ${item.prices[index].ifBlank { "未标价" }}")
                     }
                 }
             }
-        }, confirmButton = { TextButton(onClick = { vm.applyAdaptation(proposed); preview = null }) { Text("应用") } },
+        }, confirmButton = { TextButton(onClick = { vm.applyAdaptation(proposal.items); preview = null }) { Text("应用") } },
             dismissButton = { TextButton(onClick = { preview = null }) { Text("取消") } })
     }
     manual?.let { (item, index) ->

@@ -78,8 +78,6 @@ internal class MenuViewModel(private val repository: MenuRepository?, private va
 
     fun applyAdaptation(items: List<AdaptationItem>) = updateAdaptation { it.copy(items = items) }
 
-    fun restoreAdaptation() = updateAdaptation { it.copy(items = it.items.map(AdaptationItem::restore)) }
-
     fun checkAdaptation(checking: Boolean) = updateAdaptation { it.copy(checking = checking, problemId = null) }
 
     fun adaptationProblem(id: String?) = updateAdaptation { it.copy(problemId = id) }
