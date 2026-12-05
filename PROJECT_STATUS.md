@@ -4,7 +4,7 @@
 
 ## 项目和版本
 
-2026-12-04，V1.1 生命周期批次完成菜单复制、删除与最近八次识别记录清理。Flyway V15–V16、后端 65 项、Android Debug 和 Release、合成库升级与模拟器走查通过。负责人验收待完成。PR #26 依赖 PR #25、#24。[工程报告 29](docs/engineering/29-v11-menu-lifecycle.md) · [PR #26](https://github.com/ByElara/smart-menu-app/pull/26)
+2026-12-04，V1.1 生命周期批次完成菜单复制、删除与最近八次识别记录清理。Flyway V15–V16、后端 65 项、Android Debug 和 Release、合成库升级与模拟器走查通过。负责人于 2026-12-05 确认验收通过，待合并。PR #26 依赖 PR #25、#24。[工程报告 29](docs/engineering/29-v11-menu-lifecycle.md) · [PR #26](https://github.com/ByElara/smart-menu-app/pull/26)
 
 2026-12-04，V1.1 阶段二中央商品批次在 PR #25 实现，依赖已验收且待合并的 PR #24。复用 V12 多分类，新增 Flyway V14 以补齐默认 SKU、商品主附图和套餐加料。后端 63 项、Android Debug 与 Release、Android 36 逐屏及合成旧库升级、重启回读通过。负责人验收待完成。[工程报告 28](docs/engineering/28-v11-central-products.md) · [研发 PR #25](https://github.com/ByElara/smart-menu-app/pull/25) · [预发行](https://github.com/ByElara/smart-menu-app/releases/tag/delivery/2026-12-04-v11-central-products)
 
