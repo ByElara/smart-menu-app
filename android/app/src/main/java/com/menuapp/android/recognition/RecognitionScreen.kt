@@ -187,16 +187,11 @@ internal fun RecognitionScreen(vm: RecognitionViewModel, ui: RecognitionUi,
                                     row.hint == "add_on" && row.state != "saved" -> "待关联主菜"
                                     else -> statusLabel(row.state)
                                 })
-                                Text(if (row.prices.isEmpty()) "暂无候选价格" else row.prices.joinToString("　") {
-                                    "${it.spec?.let { spec -> "$spec " }.orEmpty()}${it.raw}（${roleLabel(it.role)}）"
-                                })
                                 if (row.form.amount.isNotBlank() || row.form.unit.isNotBlank()) {
-                                    Text("线上售价 ${row.form.amount.ifBlank { "待补" }} · 单位 ${row.form.unit.ifBlank { "待补" }}")
+                                    Text("价格 ${row.form.amount.ifBlank { "待补" }} · 单位 ${row.form.unit.ifBlank { "待补" }}")
                                 }
-                                if (row.form.skus.isNotEmpty()) {
-                                    Text(row.form.skus.joinToString(" · ") { sku ->
-                                        "${sku.name} ${sku.amount.ifBlank { "待补" }} ${sku.unit.ifBlank { "待补单位" }}"
-                                    })
+                                row.form.skus.forEach { sku ->
+                                    Text(reviewSkuSummary(sku))
                                 }
                                 if (row.form.ingredients.isNotBlank()) Text("原料 · ${row.form.ingredients}")
                                 if (row.form.productPortion.isNotBlank()) Text("分量 · ${row.form.productPortion}")
@@ -364,31 +359,6 @@ private fun Editor(vm: RecognitionViewModel, item: ReviewItem, form: ReviewForm,
                 }
             }
         }
-        if (item.prices.isNotEmpty()) {
-            item { Text("价格候选", fontWeight = FontWeight.Bold) }
-            items(item.prices, key = { it.id }) { price ->
-                Panel {
-                    Text(itemPrice(price), fontWeight = FontWeight.Bold)
-                    Text(reasonLabel(price.reason))
-                    price.confidence?.let { Text("文字置信度 ${(it * 100).toInt()}%") }
-                    if (!measured && price.role !in setOf("weight","add_on") && price.amount != null && !form.draftOnly) {
-                        TextButton(onClick = {
-                            change { old ->
-                                if (old.mode == "fixed") old.copy(amount = yuanValue(price.amount), unit = price.unit ?: old.unit,
-                                    candidateId = price.id)
-                                else if (old.skus.none { it.candidateId == price.id }) old.copy(skus = old.skus + ReviewSkuForm(
-                                    price.spec.orEmpty(), price.unit ?: if ("SEMANTIC_EVIDENCE" in item.reasons) "" else "份",
-                                    yuanValue(price.amount), price.id))
-                                else old
-                            }
-                        }, enabled = !busy && form.skus.none { it.candidateId == price.id },
-                            modifier = Modifier.testTag("choose-price-${price.amount}")) {
-                            Text(if (form.mode == "variant") "加入待确认规格" else "选用候选价格")
-                        }
-                    }
-                }
-            }
-        }
         item {
             Panel {
                 Text("核对预填价格、单位和商品资料后再确认。原料和分量建议请按实际情况修改。")
@@ -402,7 +372,7 @@ private fun Editor(vm: RecognitionViewModel, item: ReviewItem, form: ReviewForm,
         }
         if (measured) item {
             Panel {
-                Text("称重参考价保留在原始候选。请手动填写线上每份内容、份量和价格。")
+                Text("请对照原图，手动填写线上每份内容、份量和价格。")
                 Field("每份内容", form.portionContent, { value -> change { it.copy(portionContent = value) } }, "portion-content")
                 Field("每份份量", form.portionQuantity, { value -> change { it.copy(portionQuantity = value) } }, "portion-quantity", KeyboardType.Decimal)
                 Field("份量单位", form.portionUnit, { value -> change { it.copy(portionUnit = value) } }, "portion-unit")
@@ -410,7 +380,7 @@ private fun Editor(vm: RecognitionViewModel, item: ReviewItem, form: ReviewForm,
         }
         if (form.mode == "fixed" && !form.draftOnly) item {
             Panel {
-                Field("线上确认价格（元）", form.amount, { value -> change { it.copy(amount = value) } }, "review-price", KeyboardType.Decimal)
+                Field("价格（元）", form.amount, { value -> change { it.copy(amount = value) } }, "review-price", KeyboardType.Decimal)
                 Field("计价单位", form.unit, { value -> change { it.copy(unit = value) } }, "review-unit")
             }
         }
@@ -422,7 +392,7 @@ private fun Editor(vm: RecognitionViewModel, item: ReviewItem, form: ReviewForm,
                     Field("规格名称", sku.name, { text -> edit { it.copy(name = text, confirmed = false) } }, "review-sku-name-$i")
                     Field("规格单位", sku.unit, { text -> edit { it.copy(unit = text, confirmed = false) } }, "review-sku-unit-$i")
                     if (!form.draftOnly) {
-                        Field("规格价格（元）", sku.amount, { text -> edit { it.copy(amount = text, confirmed = false) } },
+                        Field("规格价格（元，缺价留空）", sku.amount, { text -> edit { it.copy(amount = text, confirmed = false) } },
                             "review-sku-price-$i", KeyboardType.Decimal)
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Checkbox(sku.confirmed, { value -> edit { it.copy(confirmed = value) } },
@@ -618,19 +588,28 @@ private fun DialogMessage(title: String, message: String, action: String, close:
         dismissButton = { TextButton(onClick = close) { Text("返回") } })
 }
 
-private fun itemPrice(p: CandidatePrice) = listOfNotNull(p.spec, p.raw, p.unit, roleLabel(p.role)).joinToString(" · ")
+private val volumeValue = Regex("""(?:约\s*)?\d+(?:\.\d+)?\s*(?:毫升|升|ml|l)""", RegexOption.IGNORE_CASE)
+private val volumeSuffix = Regex("""\s*[(（]?\s*(""" + volumeValue.pattern + """)\s*[)）]?\s*$""", RegexOption.IGNORE_CASE)
+
+private fun formatReviewVolume(value: String) = value.replace(Regex("ml", RegexOption.IGNORE_CASE), "毫升")
+    .replace(Regex("l$", RegexOption.IGNORE_CASE), "升").replace(Regex("""\s+"""), "")
+
+private fun reviewSkuSummary(sku: ReviewSkuForm): String {
+    val name = sku.name.trim()
+    val unit = sku.unit.trim()
+    val embeddedVolume = volumeSuffix.find(name)?.takeIf { it.range.first > 0 }
+    val label = embeddedVolume?.let { name.substring(0, it.range.first).trim() } ?: volumeValue.replace(name) { formatReviewVolume(it.value) }
+    val volume = embeddedVolume?.groupValues?.get(1) ?: unit.takeIf(volumeValue::matches)
+    val readableVolume = volume?.let(::formatReviewVolume)
+    val unitLabel = unit.takeIf { it.isNotEmpty() && it != label && !volumeValue.matches(it) &&
+        !((readableVolume != null || volumeValue.containsMatchIn(name)) && unit.lowercase() in setOf("ml", "l", "毫升", "升")) }
+    val price = sku.amount.trim().takeIf(String::isNotEmpty)?.let { "$it 元" } ?: "未标价"
+    return listOfNotNull(label.ifBlank { "未命名规格" }, readableVolume, unitLabel, price).joinToString(" · ")
+}
+
 private fun statusLabel(status: String) = when (status) {
     "confirmed" -> "已确认"; "deferred" -> "暂不处理"; "unreadable" -> "无法识别"; "saved" -> "已进入中央菜单"; else -> "待确认"
 }
 private fun hintLabel(hint: String) = when (hint) {
-    "variant" -> "多规格"; "measured" -> "线下称重"; "combo" -> "套餐"; "add_on" -> "加料"; else -> "固定价候选"
-}
-private fun roleLabel(role: String) = when (role) {
-    "weight" -> "称重参考"; "promotion" -> "优惠价"; "original" -> "原价"; "add_on" -> "附加价"; else -> "售价候选"
-}
-private fun reasonLabel(reason: String) = when (reason) {
-    "SEMANTIC_EVIDENCE" -> "语义配对候选，金额按原文解析"
-    "PRICE_ANCHORED_ROW" -> "按原图同列同行匹配"
-    "SPEC_ROW" -> "同栏规格行"; "BELOW_SAME_COLUMN" -> "同栏下方价格，待核对"
-    "AMBIGUOUS_SAME_ROW" -> "同排多个菜价，归属待核对"; else -> "同排价格候选"
+    "variant" -> "多规格"; "measured" -> "线下称重"; "combo" -> "套餐"; "add_on" -> "加料"; else -> "固定价"
 }

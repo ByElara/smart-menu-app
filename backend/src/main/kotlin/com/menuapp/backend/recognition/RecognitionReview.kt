@@ -337,7 +337,7 @@ internal class RecognitionReview(private val tasks: RecognitionTasks, private va
                 "${portion.quantity} ${portion.unit}")
             val input = ProductInput(data.name, data.categoryId, description, data.mode, data.unit, data.amount,
                 data.skus.map { SkuInput(name = it.name, billingUnit = it.unit, amountMinor = it.amount) }, data.draftOnly,
-                details = details)
+                details = details, currentOnly = !data.draftOnly && data.skus.any { it.amount == null })
             val origin = RecognizedOrigin(task, row.path("source_region_id").takeUnless(JsonNode::isNull)?.asText()?.let(UUID::fromString), portion?.let {
                 ConfirmedPortion(requireNotNull(it.quantity), it.unit)
             })
@@ -384,7 +384,9 @@ internal class RecognitionReview(private val tasks: RecognitionTasks, private va
         val args = scope.parameters + ("id" to row.uid("id"))
         return row.deepCopy<ObjectNode>().apply {
             set<JsonNode>("candidates", json.valueToTree(repo.rows("""
-                SELECT to_jsonb(c) FROM recognition_price_candidate c WHERE merchant_id=:merchant AND store_id=:store AND review_item_id=:id
+                SELECT to_jsonb(c) || jsonb_build_object('ocr_text',r.raw_text)
+                FROM recognition_price_candidate c JOIN recognition_region r ON r.id=c.price_region_id
+                WHERE c.merchant_id=:merchant AND c.store_id=:store AND c.review_item_id=:id
             """.trimIndent(), args)))
             put("review_touched", db.queryForObject("""
                 SELECT EXISTS (SELECT 1 FROM recognition_review_audit WHERE merchant_id=:merchant AND store_id=:store AND item_id=:id)
@@ -414,7 +416,9 @@ internal class RecognitionReview(private val tasks: RecognitionTasks, private va
         CentralPriceRules.validate(edit.amount)
         edit.skus.forEach { CentralPriceRules.validate(it.amount) }
         val candidates = repo.rows("""
-            SELECT to_jsonb(c) FROM recognition_price_candidate c WHERE merchant_id=:merchant AND store_id=:store AND review_item_id=:id
+            SELECT to_jsonb(c) || jsonb_build_object('ocr_text',r.raw_text)
+                FROM recognition_price_candidate c JOIN recognition_region r ON r.id=c.price_region_id
+                WHERE c.merchant_id=:merchant AND c.store_id=:store AND c.review_item_id=:id
         """.trimIndent(), scope.parameters + ("id" to row.uid("id"))).associateBy { it.uid("id") }
         val choices = listOfNotNull(edit.candidateId) + edit.skus.mapNotNull { it.candidateId }
         if (choices.distinct().size != choices.size || choices.any { it !in candidates }) invalid("请选用本菜品不同的候选价格。")
@@ -443,9 +447,9 @@ internal class RecognitionReview(private val tasks: RecognitionTasks, private va
         }
         if (edit.mode == "fixed" && !CentralPriceRules.known(edit.amount, edit.unit)) invalid("请确认线上价格和计价单位，或保存为待补充。")
         if (edit.mode == "variant" && (edit.skus.isEmpty() || edit.skus.any {
-                !it.confirmed || it.name.isBlank() || !CentralPriceRules.known(it.amount, it.unit)
+                !it.confirmed || it.name.isBlank() || it.unit.isBlank() || (hint == "measured" && it.amount == null)
             } || edit.skus.map { nameKey(it.name) }.distinct().size != edit.skus.size)) {
-            invalid("每个规格请分别确认名称、单位和价格，规格名称不得重复。")
+            invalid("请分别确认规格名称和单位，规格名称不得重复。未知价格可留空。")
         }
     }
 

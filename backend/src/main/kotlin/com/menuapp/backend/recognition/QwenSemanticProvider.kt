@@ -7,7 +7,9 @@ import org.springframework.context.annotation.Profile
 import org.springframework.core.env.Environment
 import org.springframework.core.env.Profiles
 import org.springframework.stereotype.Component
+import java.net.ConnectException
 import java.net.URI
+import java.net.UnknownHostException
 import java.net.http.HttpClient
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse
@@ -15,8 +17,10 @@ import java.nio.file.Files
 import java.nio.file.Path
 import java.time.Duration
 import java.util.UUID
+import java.util.concurrent.ExecutionException
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
+import javax.net.ssl.SSLException
 
 internal data class SemanticHttpResponse(val status: Int, val body: String, val requestId: String? = null)
 
@@ -43,15 +47,18 @@ internal class QwenSemanticProvider(
             .POST(HttpRequest.BodyPublishers.ofString(body)).build()
         val response = try {
             exchange(request)
-        } catch (_: TimeoutException) {
-            return SemanticCall(error = "SEMANTIC_TIMEOUT")
-        } catch (_: java.net.http.HttpTimeoutException) {
-            return SemanticCall(error = "SEMANTIC_TIMEOUT")
         } catch (_: InterruptedException) {
             Thread.currentThread().interrupt()
             return SemanticCall(error = "SEMANTIC_INTERRUPTED")
-        } catch (_: Exception) {
-            return SemanticCall(error = "SEMANTIC_HTTP_ERROR")
+        } catch (error: Exception) {
+            val cause = if (error is ExecutionException) error.cause else error
+            return SemanticCall(error = when (cause) {
+                is TimeoutException, is java.net.http.HttpTimeoutException -> "SEMANTIC_TIMEOUT"
+                is SSLException -> "SEMANTIC_TLS_ERROR"
+                is UnknownHostException -> "SEMANTIC_DNS_ERROR"
+                is ConnectException -> "SEMANTIC_CONNECT_ERROR"
+                else -> "SEMANTIC_HTTP_ERROR"
+            })
         }
         if (response.status !in 200..299) return SemanticCall(requestId = safeId(response.requestId),
             error = "SEMANTIC_HTTP_" + response.status.takeIf { it in 400..599 }.let { it ?: "ERROR" })

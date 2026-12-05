@@ -1380,6 +1380,42 @@ internal class MenuIntegrationTest @Autowired constructor(
     }
 
     @Test
+    fun partialCupPriceStaysAttachedToItsOwnSku() {
+        val (work) = semanticPageWork(177)
+        val page = requireNotNull(recognition.prepareSemantic(work, OcrReply("cup-ocr", "{}", listOf(
+            word("测试奶茶", .04, .20), word("小杯(约450ml)9元.大杯(约850ml)", .35, .20),
+        )), SemanticRoute("fixture", QWEN_MENU_MODEL)))
+        val ids = page.regions.map { it.id.toString() }
+        val wire = json.writeValueAsString(mapOf("contract_version" to SEMANTIC_CONTRACT,
+            "items" to listOf(mapOf("name_region_ids" to listOf(ids[0]), "category_region_id" to null,
+                "sales_hint" to "variant", "price_candidates" to listOf(mapOf("region_id" to ids[1],
+                    "role" to "sale", "spec_region_ids" to emptyList<String>())),
+                "combo_components" to emptyList<String>(), "option_groups" to emptyList<String>(),
+                "uncertainties" to emptyList<String>())), "unassigned_region_ids" to emptyList<String>()))
+        val validated = SemanticContract(json).validate(wire, page, page.regions.map { it.id }.toSet())
+        recognition.finishSemantic(work, page, SemanticResult("succeeded", SemanticCall(wire), 23, validated))
+        val row = recognitionCall("GET", "/${work.task}/review")["items"].single()
+        val skus = row["edit"]["skus"]
+        assertEquals(listOf("小杯(约450ml)", "大杯(约850ml)"), skus.map { it["name"].asText() })
+        assertEquals(listOf("小杯", "大杯"), skus.map { it["unit"].asText() })
+        assertEquals(900L, skus[0]["amount"].asLong())
+        assertTrue(skus[1]["amount"].isNull)
+        assertTrue(skus[1]["candidateId"].isNull)
+        assertFalse(row["bulk_ready"].asBoolean())
+        val edit = json.treeToValue(row["edit"], ReviewEdit::class.java)
+        val confirmed = recognitionCall("PUT", "/${work.task}/review/${row.uid("id")}",
+            ReviewAction(row["version"].asLong(), "confirm", edit.copy(skus = edit.skus.map { it.copy(confirmed = true) })))
+        val item = confirmed["items"].single()
+        val receipt = recognitionCall("POST", "/${work.task}/save",
+            ReviewBatch(listOf(ReviewSelection(item.uid("id"), item["version"].asLong()))))
+        val product = call("GET", "/products/${receipt["productIds"][0].asText()}")
+        assertEquals(2, product["skus"].size())
+        val prices = product["reference_prices"].associateBy { it["billing_unit"].asText() }
+        assertEquals(900L, prices.getValue("小杯")["amount_minor"].asLong())
+        assertTrue(prices.getValue("大杯")["amount_minor"].isNull)
+    }
+
+    @Test
     fun `prefills recognized product details and confirms a batch with one replay-safe save`() {
         val (work) = semanticPageWork(77)
         recognition.complete(work, OcrReply("bulk-fixture", "{}", listOf(
