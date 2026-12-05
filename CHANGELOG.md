@@ -4,7 +4,7 @@
 
 | 日期 | 阶段与里程碑 | Commit / PR | 主要变更 | 测试与验收 | 报告 |
 |---|---|---|---|---|---|
-| 2026-12-04 | V1.1 中央商品与 Android 走查 | [PR #25](https://github.com/ByElara/smart-menu-app/pull/25) · 85e70e3 | Flyway V14、默认 SKU、缺价兼容、套餐加料、集中补图、中央菜单双栏及首页和校对入口 | 后端 63 项、Android Debug/Release、合成库升级和模拟器重启回读通过，负责人待验收 | [报告 28](docs/engineering/28-v11-central-products.md) |
+| 2026-12-04 | V1.1 中央商品与 Android 走查 | [PR #25](https://github.com/ByElara/smart-menu-app/pull/25) · 85e70e3 | Flyway V14、默认 SKU、缺价兼容、套餐加料、集中补图、中央菜单双栏及首页和校对入口 | 后端 63 项、Android Debug/Release、合成库升级和模拟器重启回读通过，2026-12-05 模拟器负责人验收通过，待合并。验收源码 `387ec73` | [报告 28](docs/engineering/28-v11-central-products.md) |
 | 2026-12-04 | V1.1 首批多菜单与任务归属 | [PR #24](https://github.com/ByElara/smart-menu-app/pull/24) · d053c68 | Flyway V13、固定任务归属、首批建菜单、后续分批入库及重启回读 | 60 项后端、Android 构建及模拟器合成闭环通过。负责人两次保存、菜单隔离及重启回读通过，待审阅与合并 | [报告 27](docs/engineering/27-v11-menu-task-ownership.md) |
 | 2026-12-03 | V1.1 三平台实际商品导入渠道 R3 | `research/v1.1-platform-adaptation-r3` | 公开渠道、模板证据、无授权导出与人工验证清单 | 公开资料和静态证据已核，待负责人审核和账号验证 | [R3 研究总览](docs/research/platform-adaptation/r3/README.md) |
 | 2026-12-03 | V1.1 三平台商品链路 R2 | [PR #20](https://github.com/ByElara/smart-menu-app/pull/20) · `705daa5` | 商品模型、图片、规格、分类与保存边界的定向静态分析 | 负责人已验收，已合入 main | [R2 研究总览](docs/research/platform-adaptation/r2/README.md) |
