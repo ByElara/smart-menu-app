@@ -257,6 +257,22 @@ internal class SemanticContractTest {
             assertNull(record.requestId)
             assertNull(record.content)
         }
+        val transportErrors = listOf(
+            java.net.http.HttpTimeoutException("local-junit-secret") to "SEMANTIC_TIMEOUT",
+            javax.net.ssl.SSLHandshakeException("local-junit-secret") to "SEMANTIC_TLS_ERROR",
+            java.net.UnknownHostException("local-junit-secret") to "SEMANTIC_DNS_ERROR",
+            java.net.ConnectException("local-junit-secret") to "SEMANTIC_CONNECT_ERROR",
+        )
+        transportErrors.forEach { (cause, code) ->
+            val record = provider { throw java.util.concurrent.ExecutionException(cause) }.infer(input)
+            assertEquals(code, record.error)
+            assertNull(record.requestId)
+            assertNull(record.content)
+        }
+        val overloaded = provider { SemanticHttpResponse(429, "local-junit-secret", "test-request-id") }.infer(input)
+        assertEquals("SEMANTIC_HTTP_429", overloaded.error)
+        assertEquals("test-request-id", overloaded.requestId)
+        assertNull(overloaded.content)
         assertEquals(4, count)
         assertFalse(output.all.contains("local-junit-secret"))
         assertNull(QwenSemanticProvider.endpoint("https://dashscope.aliyuncs.com.evil.invalid/compatible-mode/v1"))
