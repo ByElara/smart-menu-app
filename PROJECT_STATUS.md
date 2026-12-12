@@ -21,7 +21,7 @@
 | [#25](https://github.com/ByElara/smart-menu-app/pull/25) [报告 28](docs/engineering/28-v11-central-products.md) 中央商品、SKU、套餐、图片 | Debug / Release | 63 项，合成商品 | 阶段二通过 | [e9ad9472](https://github.com/ByElara/smart-menu-app/commit/e9ad94725a83b6709a77c785aaef0fa326c2991e) | 预发行 |
 | [#26](https://github.com/ByElara/smart-menu-app/pull/26) [报告 29](docs/engineering/29-v11-menu-lifecycle.md) 复制、删除与最近八次记录 | Debug / Release | 65 项，合成库 | 阶段二通过 | [860944d3](https://github.com/ByElara/smart-menu-app/commit/860944d36e7069eb59935ac78d8b34531c473f84) | 预发行 |
 | [#27](https://github.com/ByElara/smart-menu-app/pull/27) [报告 30](docs/engineering/30-v11-a12-qwen-diagnostics.md) A12 真机识别与规格校对 | Debug | 后端 66 项，真机真实千问出候选 | 校对界面通过，预览补价保存已核 | [120a03cb](https://github.com/ByElara/smart-menu-app/commit/120a03cbb3a7b2e84aca7203ecf2db832d93508e) | 未见独立 Release |
-| [#28](https://github.com/ByElara/smart-menu-app/pull/28) [报告 31](docs/engineering/31-v11-a08-platform-adaptation.md) A08 三平台选品、调价与检查 | Debug | 模拟器合成菜单，中央数据复读一致 | 通过，含两项修订 | [00d2e065](https://github.com/ByElara/smart-menu-app/commit/00d2e0650aa8a5e1d12cac38eb0e99157708d287) | 未见独立 Release |
+| [#28](https://github.com/ByElara/smart-menu-app/pull/28) [报告 31](docs/engineering/31-v11-a08-platform-adaptation.md) A08 三平台选品、调价与检查 | Debug / unsigned Release | 模拟器合成菜单，中央数据复读一致 | 通过，含两项修订 | [00d2e065](https://github.com/ByElara/smart-menu-app/commit/00d2e0650aa8a5e1d12cac38eb0e99157708d287) | 未见独立 Release |
 
 ## 交接与待验收
 
@@ -29,4 +29,4 @@
 - **测试边界** A12 原任务 6 条已存、1 条待确认。另一次预览补价保存和后端重启回读有记录，未重复调用模型。SQL NULL 由独立集成测试覆盖。A08 未调用真实平台，官方模板、账号适用性及真实导入均未验证。
 - **仓库公开性** 仓库公开性已经由负责人确认，长期保持 Public，无需修改。
 - **已知问题** A08 曾发生回环读取失败，重试成功，修订版未复现，原因未定。历史本地链接缺失情况见[审计](docs/repository/REPOSITORY_AUDIT.md)。
-- **待决** [四个开放 PR](docs/repository/PR_BRANCH_INDEX.md) 独立审阅。#22 作废，禁止作为研发依据。旧阶段逐项记录见[原状态快照](https://github.com/ByElara/smart-menu-app/blob/97b1b7570990614b83e6063e1902752d74a64f6f/PROJECT_STATUS.md)、[变更日志](CHANGELOG.md)和[交付索引](交付资料库/项目交付版本总索引.md)。
+- **待决** [五个开放 PR](docs/repository/PR_BRANCH_INDEX.md) 独立审阅。#22 作废，禁止作为研发依据。旧阶段逐项记录见[原状态快照](https://github.com/ByElara/smart-menu-app/blob/97b1b7570990614b83e6063e1902752d74a64f6f/PROJECT_STATUS.md)、[变更日志](CHANGELOG.md)和[交付索引](交付资料库/项目交付版本总索引.md)。

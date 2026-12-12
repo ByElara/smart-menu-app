@@ -1,10 +1,11 @@
 # 分支与 PR 对照
 
-2026-12-12 GitHub 快照。29 个远端分支，28 个 PR，其中合并 23、开放 4、撤回关闭 1。A08 已入主线，未见 A09 独立分支。整理分支 codex/repository-housekeeping-2026-12 仅在本地，无 PR。
+2026-12-12 GitHub 快照。30 个远端分支，29 个 PR，其中已合并 23 个、开放 5 个、已关闭未合并 1 个。A08 已入主线，未见 A09 独立分支。
 
 | 分支 / 当前头 | PR 与主题 | 状态 | 已合并 / 北京日期 / 合并提交 | 建议 |
 | --- | --- | --- | --- | --- |
 | [main](https://github.com/ByElara/smart-menu-app/tree/main) 97b1b757 | 默认分支 | 正式基线 | — | 只读对照 |
+| [codex/repository-housekeeping-2026-12](https://github.com/ByElara/smart-menu-app/tree/codex/repository-housekeeping-2026-12) [32e655c](https://github.com/ByElara/smart-menu-app/commit/32e655c55201c33f9aebbcc0e31699a4c99ad408) | [#29](https://github.com/ByElara/smart-menu-app/pull/29) 仓库文档整理与项目状态同步 | 开放草稿 | 否 | 等待负责人验收 |
 | [codex/v11-a08-local](https://github.com/ByElara/smart-menu-app/tree/codex/v11-a08-local) db774677 | [#28](https://github.com/ByElara/smart-menu-app/pull/28) V1.1 A08：三平台选品、临时调价与导出前检查 | 历史已合并 | 是 2026-12-06 [00d2e065](https://github.com/ByElara/smart-menu-app/commit/00d2e0650aa8a5e1d12cac38eb0e99157708d287) | 保留追溯 |
 | [codex/a12-qwen-diagnostics](https://github.com/ByElara/smart-menu-app/tree/codex/a12-qwen-diagnostics) 54076232 | [#27](https://github.com/ByElara/smart-menu-app/pull/27) A12 千问异步传输失败诊断 | 历史已合并 | 是 2026-12-05 [120a03cb](https://github.com/ByElara/smart-menu-app/commit/120a03cbb3a7b2e84aca7203ecf2db832d93508e) | 保留追溯 |
 | [codex/v1.1-menu-lifecycle](https://github.com/ByElara/smart-menu-app/tree/codex/v1.1-menu-lifecycle) a28ee231 | [#26](https://github.com/ByElara/smart-menu-app/pull/26) V1.1 阶段二｜菜单与识别记录生命周期 | 历史已合并 | 是 2026-12-05 [860944d3](https://github.com/ByElara/smart-menu-app/commit/860944d36e7069eb59935ac78d8b34531c473f84) | 保留追溯 |
