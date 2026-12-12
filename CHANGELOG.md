@@ -47,3 +47,17 @@
 审计提交、审阅及合并状态以 [GitHub Pull Requests](https://github.com/ByElara/smart-menu-app/pulls) 为准。[审计报告](docs/engineering/14-github-repository-integrity-audit.md)
 
 2026-12-05，阶段二合并归档。PR #24、#25、#26 的主线合并提交依次为 `9f2f8e4bb686428a0cc16e490fd498251469a6cb`、`e9ad94725a83b6709a77c785aaef0fa326c2991e`、`860944d36e7069eb59935ac78d8b34531c473f84`。Flyway V13–V16，预发行附件与 SHA-256 沿用各批次原记录。
+
+## 2026-12-12 主线记录补充与纠错
+
+按北京时间列合并日。保留原工程日和历史结论，以下记录补充当时的待归档状态。
+
+| 合并日 | 产品与任务 | PR / 合并提交 | 变更与验证 | 证据 |
+| --- | --- | --- | --- | --- |
+| 2026-12-05 | V1.1 · 阶段二归属 | [#24](https://github.com/ByElara/smart-menu-app/pull/24) [9f2f8e4b](https://github.com/ByElara/smart-menu-app/commit/9f2f8e4bb686428a0cc16e490fd498251469a6cb) | 多菜单与分批保存，60 项，阶段二验收通过，预发行 | [报告 27](docs/engineering/27-v11-menu-task-ownership.md) |
+| 2026-12-05 | V1.1 · 阶段二商品 | [#25](https://github.com/ByElara/smart-menu-app/pull/25) [e9ad9472](https://github.com/ByElara/smart-menu-app/commit/e9ad94725a83b6709a77c785aaef0fa326c2991e) | SKU、套餐与图片，63 项，阶段二验收通过，预发行 | [报告 28](docs/engineering/28-v11-central-products.md) |
+| 2026-12-05 | V1.1 · 阶段二生命周期 | [#26](https://github.com/ByElara/smart-menu-app/pull/26) [860944d3](https://github.com/ByElara/smart-menu-app/commit/860944d36e7069eb59935ac78d8b34531c473f84) | 复制、删除与历史保留，65 项，阶段二验收通过，预发行 | [报告 29](docs/engineering/29-v11-menu-lifecycle.md) |
+| 2026-12-05 | V1.1 · A12 真机专项 | [#27](https://github.com/ByElara/smart-menu-app/pull/27) [120a03cb](https://github.com/ByElara/smart-menu-app/commit/120a03cbb3a7b2e84aca7203ecf2db832d93508e) | 真实千问候选与校对界面验收，后端 66 项，未见独立 Release | [报告 30](docs/engineering/30-v11-a12-qwen-diagnostics.md) |
+| 2026-12-06 | V1.1 · A08 三平台适配 | [#28](https://github.com/ByElara/smart-menu-app/pull/28) [00d2e065](https://github.com/ByElara/smart-menu-app/commit/00d2e0650aa8a5e1d12cac38eb0e99157708d287) | 选品、调价和检查，合成菜单回归及负责人验收通过，未见独立 Release | [报告 31](docs/engineering/31-v11-a08-platform-adaptation.md) |
+
+2026-12-07 [97b1b75](https://github.com/ByElara/smart-menu-app/commit/97b1b7570990614b83e6063e1902752d74a64f6f) 仅调整 README。其“多平台适配尚待开发”与 #28 冲突，当前已完成 A08，下一项 A09 文件生成。#23 为开放草稿，#22 已撤回且禁止作为研发依据。
