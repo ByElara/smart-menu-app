@@ -1,14 +1,14 @@
 # 智能识别菜单 APP · 状态面板
 
-2026-12-12 核对 · Android 商家菜单工具 · 产品 V1.1 · 阶段四
+2026-12-13 核对 · Android 商家菜单工具 · 产品 V1.1 · 阶段四
 
-**A08 已完成，下一项 A09 尚未开发。** 三平台适配以人工参考文件为交付目标。当前可做导出前检查，尚无实际文件和官方导入回执。
+**A09 与 A09-R1 已完成本地验收，下一项 A10 待进入研发。** 三平台可生成并保存人工参考文件。A09 尚未合入 main，官方导入未验证。
 
 | 基线 | 已核实记录 |
 | --- | --- |
-| main | [97b1b7570990614b83e6063e1902752d74a64f6f](https://github.com/ByElara/smart-menu-app/commit/97b1b7570990614b83e6063e1902752d74a64f6f)，12 月 7 日只更新首页 |
-| 最近工程变更 | [#28](https://github.com/ByElara/smart-menu-app/pull/28) 合并于北京时间 12 月 6 日，00d2e06。工程报告按 12 月 5 日记录 |
-| 数据库 | [Flyway V1–V16](backend/src/main/resources/db/migration/)，V13 归属、V14 商品、V15 生命周期、V16 历史保留。此处为源码版本，未连接运行库 |
+| main | 归档基线 [6fe52d963a874cff9df2fb0f2c3b46db32ac04f6](https://github.com/ByElara/smart-menu-app/commit/6fe52d963a874cff9df2fb0f2c3b46db32ac04f6)，含 #29 仓库治理 |
+| 最近已合入工程变更 | [#28](https://github.com/ByElara/smart-menu-app/pull/28) 合并于北京时间 12 月 6 日，00d2e06。工程报告按 12 月 5 日记录 |
+| 数据库 | [Flyway V1–V16](backend/src/main/resources/db/migration/)，V13 归属、V14 商品、V15 生命周期、V16 历史保留。A09 无新增迁移，此处为源码版本，未连接运行库 |
 | 产品与安装包 | [V1.1 PRD](https://github.com/ByElara/smart-menu-app/blob/e16dc42bd1e715371690a7ed673a0af5940c1f16/docs/product/v1.1-reviewed/01_完整PRD.md) · [原型](https://github.com/ByElara/smart-menu-app/blob/e16dc42bd1e715371690a7ed673a0af5940c1f16/docs/product/v1.1-reviewed/prototype/智能菜单APP_交互原型_V1.1.html) · [导出契约](https://github.com/ByElara/smart-menu-app/blob/e16dc42bd1e715371690a7ed673a0af5940c1f16/docs/product/v1.1-reviewed/03_数据与导出契约.md)，来自 [#23](https://github.com/ByElara/smart-menu-app/pull/23) 审阅分支。阶段二归档 APK 0.1.0 / 1，与产品版本分列 |
 
 ## 已完成及验收范围
@@ -22,10 +22,11 @@
 | [#26](https://github.com/ByElara/smart-menu-app/pull/26) [报告 29](docs/engineering/29-v11-menu-lifecycle.md) 复制、删除与最近八次记录 | Debug / Release | 65 项，合成库 | 阶段二通过 | [860944d3](https://github.com/ByElara/smart-menu-app/commit/860944d36e7069eb59935ac78d8b34531c473f84) | 预发行 |
 | [#27](https://github.com/ByElara/smart-menu-app/pull/27) [报告 30](docs/engineering/30-v11-a12-qwen-diagnostics.md) A12 真机识别与规格校对 | Debug | 后端 66 项，真机真实千问出候选 | 校对界面通过，预览补价保存已核 | [120a03cb](https://github.com/ByElara/smart-menu-app/commit/120a03cbb3a7b2e84aca7203ecf2db832d93508e) | 未见独立 Release |
 | [#28](https://github.com/ByElara/smart-menu-app/pull/28) [报告 31](docs/engineering/31-v11-a08-platform-adaptation.md) A08 三平台选品、调价与检查 | Debug / unsigned Release | 模拟器合成菜单，中央数据复读一致 | 通过，含两项修订 | [00d2e065](https://github.com/ByElara/smart-menu-app/commit/00d2e0650aa8a5e1d12cac38eb0e99157708d287) | 未见独立 Release |
+| [报告 32](docs/engineering/32-v11-a09-reference-export.md) A09 参考导出、R1 一加兼容修复 | Debug PASS | 自动化 19/19 PASS，三平台真机、中央菜单保护、一加自带阅读器与 WPS 均 PASS | 最终验收 PASS | 待归档 | 未发布 |
 
 ## 交接与待验收
 
-- **下一项** 按 [#23 资料](https://github.com/ByElara/smart-menu-app/tree/e16dc42bd1e715371690a7ed673a0af5940c1f16/docs/product/v1.1-reviewed) 核对 A09 输入、字段和待处理清单。开发获授权后，从当前菜单的 A08 检查结果生成三平台参考文件。验收时对照选品、临时价、缺价、待处理项及中央数据前后快照。文件下载和资源清理另跟踪。
+- **下一项** A10 待进入研发，资源清理另行跟踪。继续依据 [#23 资料](https://github.com/ByElara/smart-menu-app/tree/e16dc42bd1e715371690a7ed673a0af5940c1f16/docs/product/v1.1-reviewed) 核对范围。
 - **测试边界** A12 原任务 6 条已存、1 条待确认。另一次预览补价保存和后端重启回读有记录，未重复调用模型。SQL NULL 由独立集成测试覆盖。A08 未调用真实平台，官方模板、账号适用性及真实导入均未验证。
 - **仓库公开性** 仓库公开性已经由负责人确认，长期保持 Public，无需修改。
 - **已知问题** A08 曾发生回环读取失败，重试成功，修订版未复现，原因未定。历史本地链接缺失情况见[审计](docs/repository/REPOSITORY_AUDIT.md)。

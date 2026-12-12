@@ -122,7 +122,7 @@ private class LocalMenuRepository(private val token: String, private val menuId:
         request("DELETE", "/products/$product/photos/$id", decode = ::readPhotos)
 
     private fun readPhotos(data: JSONObject) = data.array("photos").map {
-        ProductPhoto(it.getString("id"), it.getInt("position"))
+        ProductPhoto(it.getString("id"), it.getInt("position"), it.optBoolean("legacy"), it.optionalString("content_type"))
     }
 
     private fun category(data: JSONObject) = Category(data.getString("id"), data.getString("name"),
@@ -139,11 +139,11 @@ private class LocalMenuRepository(private val token: String, private val menuId:
             val id = sku.getString("id")
             val unit = sku.optionalString("billing_unit").orEmpty()
             val price = prices.firstOrNull { it.optionalString("sku_id") == id && it.optionalString("billing_unit") == unit }
-            SkuForm(id, sku.getString("name"), unit, yuanValue(price?.optionalLong("amount_minor")), sku.getBoolean("active"))
+            SkuForm(id, sku.getString("name"), unit, yuanValue(price?.optionalLong("amount_minor")), sku.getBoolean("active"), price?.optionalString("status"))
         }
         val drafts = data.array("draft_skus").map { sku ->
             SkuForm(name = sku.optionalString("name").orEmpty(), unit = sku.optionalString("billingUnit").orEmpty(),
-                price = yuanValue(sku.optionalLong("amountMinor")), active = sku.getBoolean("active"))
+                price = yuanValue(sku.optionalLong("amountMinor")), active = sku.getBoolean("active"), draft = true)
         }
         val links = data.array("platform_links")
         val measured = if (rule == null) MeasuredForm() else MeasuredForm(
@@ -167,7 +167,8 @@ private class LocalMenuRepository(private val token: String, private val menuId:
             productCategories(data).map { it.id }),
             row.getString("state"), links.isNotEmpty(), links.any { it.getString("observed_state") == "on_sale" },
             if (mode == "measured") (if (portionPrice == null) "missing" else "confirmed") else fixed?.optionalString("status"),
-            salesDraft != null, productCategories(if (data.has("categories")) data else row), readPhotos(data))
+            salesDraft != null, productCategories(if (data.has("categories")) data else row), readPhotos(data),
+            data.optJSONObject("default_sku")?.optionalString("id"))
     }
 
     private fun encodeSales(sales: SalesForm) = json(

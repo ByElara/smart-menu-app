@@ -32,6 +32,7 @@ internal fun MenuApp(vm: MenuViewModel, imports: ImportViewModel, intake: Import
     val ui by vm.state.collectAsState()
     var leaveTarget by remember { mutableStateOf<MenuPage?>(null) }
     fun navigate(page: MenuPage) {
+        if (ui.busy && ui.adaptation != null) return
         if (page == ui.page && ui.adaptation == null) return
         if (ui.adaptation?.dirty == true) leaveTarget = page else vm.leaveAdaptation(page)
     }
@@ -48,6 +49,7 @@ internal fun MenuApp(vm: MenuViewModel, imports: ImportViewModel, intake: Import
         if (ui.busy) return
         if (ui.page == MenuPage.Platforms) {
             when {
+                ui.adaptation?.export != null -> vm.closeReferenceExport()
                 ui.adaptation?.problemId != null -> vm.adaptationProblem(null)
                 ui.adaptation?.checking == true -> vm.checkAdaptation(false)
                 ui.adaptation != null -> navigate(MenuPage.Platforms)

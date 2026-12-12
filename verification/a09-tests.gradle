@@ -1,0 +1,8 @@
+// Retain freshly generated synthetic pairs outside disposable build output.
+allprojects { project ->
+    project.plugins.withId('com.android.application') {
+        project.tasks.withType(Test).configureEach {
+            systemProperty 'a09.output', new File(project.rootDir, '../verification/a09-current').canonicalPath
+        }
+    }
+}

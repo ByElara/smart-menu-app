@@ -9,7 +9,7 @@ internal data class MenuListItem(val id: String, val name: String, val productCo
 internal data class ProductCategory(val id: String, val name: String)
 internal data class CategoryAssignment(val added: Int, val alreadyAssigned: Int)
 internal const val UNCATEGORIZED = "uncategorized"
-internal data class ProductPhoto(val id: String, val position: Int)
+internal data class ProductPhoto(val id: String, val position: Int, val legacy: Boolean = false, val contentType: String? = null)
 
 internal data class ProductRow(
     val id: String, val name: String, val categories: List<ProductCategory>,
@@ -18,7 +18,11 @@ internal data class ProductRow(
 )
 
 internal data class SkuForm(val id: String? = null, val name: String = "", val unit: String = "份",
-    val price: String = "", val active: Boolean = true)
+    val price: String = "", val active: Boolean = true, val priceStatus: String? = null,
+    val draft: Boolean = false) {
+    // Session-only identity, excluded from data equality and repository payloads.
+    val localKey = id?.takeIf { it.isNotBlank() } ?: "local-" + java.util.UUID.randomUUID()
+}
 
 internal data class ProductForm(
     val id: String? = null,
@@ -72,6 +76,7 @@ internal data class ProductDetail(
     val hasSalesDraft: Boolean = false,
     val categories: List<ProductCategory> = emptyList(),
     val photos: List<ProductPhoto> = emptyList(),
+    val defaultSkuId: String? = null,
 )
 
 internal interface MenuRepository {

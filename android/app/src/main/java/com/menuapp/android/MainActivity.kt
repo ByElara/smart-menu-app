@@ -26,7 +26,8 @@ class MainActivity : ComponentActivity() {
         WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = true
         val menu = ViewModelProvider(this, object : ViewModelProvider.Factory {
             override fun <T : ViewModel> create(modelClass: Class<T>): T =
-                modelClass.cast(MenuViewModel(createMenuRepository(), getSharedPreferences("menu-context", MODE_PRIVATE)))!!
+                modelClass.cast(MenuViewModel(createMenuRepository(), getSharedPreferences("menu-context", MODE_PRIVATE),
+                    cacheDir.resolve("reference-export")))!!
         })[MenuViewModel::class.java]
         val imports = ViewModelProvider(this)[ImportViewModel::class.java]
         val recognition = ViewModelProvider(this, object : ViewModelProvider.Factory {
