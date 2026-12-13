@@ -77,6 +77,7 @@ internal data class ProductDetail(
     val categories: List<ProductCategory> = emptyList(),
     val photos: List<ProductPhoto> = emptyList(),
     val defaultSkuId: String? = null,
+    val measuredProduct: Boolean = false,
 )
 
 internal interface MenuRepository {

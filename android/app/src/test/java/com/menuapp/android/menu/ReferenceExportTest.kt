@@ -55,6 +55,25 @@ class ReferenceExportTest {
         } as MenuRepository
     }
 
+    @Test fun disabledVariantsHaveNoDefault() {
+        val disabled = tea.copy(detail = tea.detail.copy(defaultSkuId = null,
+            form = tea.detail.form.copy(skus = tea.skus.map { it.copy(active = false) })))
+        assertTrue(tea.problems().isEmpty())
+        assertTrue(ExportSnapshot(session(listOf(disabled))).reasons.getValue("tea").contains("缺少启用的默认 SKU"))
+    }
+
+    @Test fun incompleteMeasuredRemainsMeasured() = runBlocking {
+        val item = fixed.copy(detail = fixed.detail.copy(measuredProduct = true))
+        val s = session(listOf(item)).selectAll(setOf("rice"))
+        val result = generateReferenceExport(cache, s, api(s), decode) {}
+        assertTrue(result.pending.single().second.contains("计量规则不完整或未确认"))
+        ZipFile(result.workbook).use { zip ->
+            val xml = zip.getInputStream(zip.getEntry("xl/worksheets/sheet1.xml")).bufferedReader().use { it.readText() }
+            assertTrue(xml.contains(">计量<"))
+            assertFalse(xml.contains(">固定价<"))
+        }
+    }
+
     @Test fun threePlatforms() = runBlocking {
         val generations = mutableSetOf<String>()
         for ((slug, name) in mapOf("meituan" to "美团外卖", "taobao" to "淘宝闪购", "jd" to "京东秒送")) {

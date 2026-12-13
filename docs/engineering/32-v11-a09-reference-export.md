@@ -1,6 +1,6 @@
 # V1.1 阶段四 · A09 三平台参考文件导出
 
-2026-12-13 · 本地工程与负责人验收 **PASS**。归档基线为 main 的 6fe52d9，A09 尚未提交或合入 GitHub main。Flyway 维持 V16。美团外卖、淘宝闪购、京东秒送采用同一套人工核对结构。官方模板、商家账号适用性与真实平台导入均为 NOT RUN。
+2026-12-13 · 本地工程与负责人验收 **PASS**。归档基线为 main 的 6fe52d9，A09 研发及 A09-R1 兼容性修复完成。首个提交 [205bb274](https://github.com/ByElara/smart-menu-app/commit/205bb2742c4fb0e5fc4cccec12cf2051d1597436) · [Draft PR #30](https://github.com/ByElara/smart-menu-app/pull/30) 尚未合并，main 尚未包含 A09。GitHub Actions 尚未运行，官方平台导入兼容性尚未验证。Flyway 维持 V16。美团外卖、淘宝闪购、京东秒送采用同一套人工核对结构。官方模板、商家账号适用性与真实平台导入均为 NOT RUN。
 
 ## 实施与边界
 
@@ -63,6 +63,14 @@ F 组足以恢复显示。修复添加 xl/styles.xml、工作簿关系和内容�
 - NOT RUN · 本轮未重做真机、数据库、真实商家、云请求或 Release 测试。
 
 复验时使用已配置 SDK 和离线依赖的环境，在 android 目录执行 `gradle --offline --no-build-cache --rerun-tasks -I ../verification/a09-tests.gradle :app:testDebugUnitTest :app:assembleDebug`。回到仓库根目录后使用安装了 openpyxl 的 Python 执行 `python verification/verify-current.py`。仅在隔离工作树中生成样例，核验后将产物另存到本地忽略目录，避免纳入变更。
+
+## PR #30 补充核验
+
+历史自动化 19/19 PASS，三平台真机验收及负责人最终验收 PASS。本次未重复真机操作。
+
+- 多规格默认 SKU 取自首个启用规格。全部停用时，已有规格仍可带有完整价格。现将没有有效默认 SKU 的多规格商品列为待处理。
+- 计量草稿可缺少份量。导出保留详情中的计量标识，计量规则不完整或未确认时列为待处理，避免误标为固定价。
+- 本地自动化 21/21 PASS（原 19 项与新增 2 项），Debug 构建 PASS。上表保留首次归档时的行数。补充检查后，合成草稿多出一条默认 SKU 提示，每平台待处理明细为 8 行。
 
 ## 剩余风险
 

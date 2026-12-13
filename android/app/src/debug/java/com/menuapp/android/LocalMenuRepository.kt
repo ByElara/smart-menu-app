@@ -152,7 +152,7 @@ private class LocalMenuRepository(private val token: String, private val menuId:
             salesUnit = rule.optionalString("portion_sales_unit").orEmpty(),
             price = yuanValue(rule.optionalLong("portion_price_minor")),
             confirmed = rule.optionalString("confirmed_at") != null && rule.optionalString("portion_sales_unit") != null &&
-                fixed?.optionalString("status") == "confirmed" && sourceId != null)
+                sourceId != null && fixed?.optionalString("id") == sourceId && fixed.optionalString("status") == "confirmed")
         val mode = data.getString("mode")
         val portionUnit = rule?.optionalString("portion_sales_unit")?.takeIf { rule.optionalString("confirmed_at") != null }
         val portionPrice = rule?.optionalLong("portion_price_minor")?.takeIf { portionUnit != null }
@@ -168,7 +168,7 @@ private class LocalMenuRepository(private val token: String, private val menuId:
             row.getString("state"), links.isNotEmpty(), links.any { it.getString("observed_state") == "on_sale" },
             if (mode == "measured") (if (portionPrice == null) "missing" else "confirmed") else fixed?.optionalString("status"),
             salesDraft != null, productCategories(if (data.has("categories")) data else row), readPhotos(data),
-            data.optJSONObject("default_sku")?.optionalString("id"))
+            data.optJSONObject("default_sku")?.optionalString("id"), measuredProduct = mode == "measured")
     }
 
     private fun encodeSales(sales: SalesForm) = json(

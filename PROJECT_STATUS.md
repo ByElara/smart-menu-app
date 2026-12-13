@@ -2,7 +2,7 @@
 
 2026-12-13 核对 · Android 商家菜单工具 · 产品 V1.1 · 阶段四
 
-**A09 与 A09-R1 已完成本地验收，下一项 A10 待进入研发。** 三平台可生成并保存人工参考文件。A09 尚未合入 main，官方导入未验证。
+**A09 与 A09-R1 已完成本地验收，下一项 A10 待进入研发。** 三平台可生成并保存人工参考文件。首个提交 [205bb274](https://github.com/ByElara/smart-menu-app/commit/205bb2742c4fb0e5fc4cccec12cf2051d1597436) · [Draft PR #30](https://github.com/ByElara/smart-menu-app/pull/30) 尚未合并，main 尚未包含 A09。GitHub Actions 尚未运行，官方平台导入兼容性尚未验证。
 
 | 基线 | 已核实记录 |
 | --- | --- |
@@ -22,7 +22,7 @@
 | [#26](https://github.com/ByElara/smart-menu-app/pull/26) [报告 29](docs/engineering/29-v11-menu-lifecycle.md) 复制、删除与最近八次记录 | Debug / Release | 65 项，合成库 | 阶段二通过 | [860944d3](https://github.com/ByElara/smart-menu-app/commit/860944d36e7069eb59935ac78d8b34531c473f84) | 预发行 |
 | [#27](https://github.com/ByElara/smart-menu-app/pull/27) [报告 30](docs/engineering/30-v11-a12-qwen-diagnostics.md) A12 真机识别与规格校对 | Debug | 后端 66 项，真机真实千问出候选 | 校对界面通过，预览补价保存已核 | [120a03cb](https://github.com/ByElara/smart-menu-app/commit/120a03cbb3a7b2e84aca7203ecf2db832d93508e) | 未见独立 Release |
 | [#28](https://github.com/ByElara/smart-menu-app/pull/28) [报告 31](docs/engineering/31-v11-a08-platform-adaptation.md) A08 三平台选品、调价与检查 | Debug / unsigned Release | 模拟器合成菜单，中央数据复读一致 | 通过，含两项修订 | [00d2e065](https://github.com/ByElara/smart-menu-app/commit/00d2e0650aa8a5e1d12cac38eb0e99157708d287) | 未见独立 Release |
-| [报告 32](docs/engineering/32-v11-a09-reference-export.md) A09 参考导出、R1 一加兼容修复 | Debug PASS | 自动化 19/19 PASS，三平台真机、中央菜单保护、一加自带阅读器与 WPS 均 PASS | 最终验收 PASS | 待归档 | 未发布 |
+| [报告 32](docs/engineering/32-v11-a09-reference-export.md) A09 参考导出、R1 一加兼容修复 | Debug PASS | 历史自动化 19/19 PASS，本次 21/21 PASS，三平台真机、中央菜单保护、一加自带阅读器与 WPS 均 PASS | 最终验收 PASS | #30 未合并 | 未发布 |
 
 ## 交接与待验收
 

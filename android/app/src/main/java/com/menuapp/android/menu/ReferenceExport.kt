@@ -102,7 +102,7 @@ internal suspend fun generateReferenceExport(
                 val form = item.detail.form
                 val type = when {
                     form.sales.combo != null -> "套餐"
-                    form.measured.quantity.isNotBlank() -> "计量"
+                    item.detail.measuredProduct || form.measured.quantity.isNotBlank() -> "计量"
                     else -> saleMode(form.mode)
                 }
                 listOf(productKey(item.id), form.name, form.description, form.ingredients, form.productPortion,

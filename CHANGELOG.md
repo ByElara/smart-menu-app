@@ -4,7 +4,7 @@
 
 | 日期 | 阶段与里程碑 | Commit / PR | 主要变更 | 测试与验收 | 报告 |
 |---|---|---|---|---|---|
-| 2026-12-13 | V1.1 阶段四 A09 / A09-R1 | 基线 6fe52d9，待归档 | 三平台七表 XLSX、商品图片 ZIP、Android SAF 分别保存，补默认样式及注册以兼容一加阅读器 | Debug 与自动化 19/19 PASS，12 月 12 日三平台真机及负责人验收 PASS | [报告 32](docs/engineering/32-v11-a09-reference-export.md) |
+| 2026-12-13 | V1.1 阶段四 A09 / A09-R1 | [205bb274](https://github.com/ByElara/smart-menu-app/commit/205bb2742c4fb0e5fc4cccec12cf2051d1597436) · [Draft PR #30](https://github.com/ByElara/smart-menu-app/pull/30) 未合并，main 尚未包含 A09 | 三平台七表 XLSX、商品图片 ZIP、Android SAF 分别保存，补默认样式及注册以兼容一加阅读器 | A09 研发及 R1 修复完成。Debug PASS，历史自动化 19/19 PASS，补充回归 21/21 PASS。三平台真机及负责人最终验收 PASS。GitHub Actions 尚未运行，官方平台导入兼容性尚未验证 | [报告 32](docs/engineering/32-v11-a09-reference-export.md) |
 | 2026-12-05 | V1.1 阶段四 A08 | 基线 120a03c，待归档 | 三平台选品去重、临时调价、导出前检查和退出 | Debug 与未签名 Release 构建通过，工程自测及负责人验收通过 | [报告 31](docs/engineering/31-v11-a08-platform-adaptation.md) |
 | 2026-12-04 | V1.1 菜单生命周期 | [PR #26](https://github.com/ByElara/smart-menu-app/pull/26) · `643eded` | 菜单复制、删除、识别历史和图片清理，Flyway V15–V16 | 65 项后端通过，Android 构建及隔离模拟器走查通过。负责人于 2026-12-05 确认验收通过，已合入 main | [报告 29](docs/engineering/29-v11-menu-lifecycle.md) |
 | 2026-12-04 | V1.1 中央商品与 Android 走查 | [PR #25](https://github.com/ByElara/smart-menu-app/pull/25) · 85e70e3 | Flyway V14、默认 SKU、缺价兼容、套餐加料、集中补图、中央菜单双栏及首页和校对入口 | 后端 63 项、Android Debug/Release、合成库升级和模拟器重启回读通过，2026-12-05 模拟器负责人验收通过，已合入 main。验收源码 `387ec73` | [报告 28](docs/engineering/28-v11-central-products.md) |

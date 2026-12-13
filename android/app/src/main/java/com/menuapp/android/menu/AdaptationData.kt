@@ -14,6 +14,13 @@ internal data class AdaptationItem(val detail: ProductDetail, val priceBySku: Ma
     fun priced(key: String, value: String) = copy(priceBySku = priceBySku + (key to value))
     fun problems(): List<String> = buildList {
         if (detail.form.name.isBlank()) add("商品名称缺失")
+        if (detail.form.mode == "variant" && detail.form.skus.none {
+                it.active && !it.draft && !it.id.isNullOrBlank() && it.id == detail.defaultSkuId
+            }) add("缺少启用的默认 SKU")
+        val rule = detail.form.measured
+        if (detail.measuredProduct && (!rule.confirmed || rule.quantity.isBlank() ||
+                rule.quantityUnit.isBlank() || rule.salesUnit.isBlank() || rule.price.isBlank()))
+            add("计量规则不完整或未确认")
         if (detail.hasSalesDraft) add("销售规则草稿待确认")
         skus.forEachIndexed { index, sku ->
             when {
