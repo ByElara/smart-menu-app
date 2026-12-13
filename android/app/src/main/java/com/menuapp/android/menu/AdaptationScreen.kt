@@ -1,5 +1,8 @@
 package com.menuapp.android.menu
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -21,6 +24,31 @@ private data class PricePreview(val items: List<AdaptationItem>, val restoring: 
 @Composable
 internal fun AdaptationScreen(vm: MenuViewModel, ui: MenuUiState) {
     val session = ui.adaptation
+    val resolverContext = LocalContext.current
+    val resolver = resolverContext.contentResolver
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val uri = result.data?.data?.takeIf { result.resultCode == android.app.Activity.RESULT_OK }
+        vm.finishSave(uri?.let { { resolver.openOutputStream(it, "wt") } })
+    }
+    fun save(kind: String, mime: String, name: String) {
+        if (!vm.beginSave(kind)) return
+        try {
+            picker.launch(ActivityResultContracts.CreateDocument(mime).createIntent(resolverContext, name))
+        } catch (_: Exception) {
+            vm.finishSave { null }
+        }
+    }
+    var editingCategory by remember(session?.sessionId) { mutableStateOf<AdaptationItem?>(null) }
+    editingCategory?.let { item ->
+        var target by remember(item.id) { mutableStateOf(item.targetCategory) }
+        AlertDialog(onDismissRequest = { editingCategory = null }, title = { Text("本次目标分类") },
+            text = { Column {
+                Text("中央分类：" + item.detail.categories.joinToString("、") { it.name }.ifEmpty { "未分类" })
+                OutlinedTextField(target, { target = it }, label = { Text("未知可留空，平台待核实") })
+            } },
+            confirmButton = { TextButton(onClick = { vm.targetCategory(item.id, target); editingCategory = null }) { Text("确定") } },
+            dismissButton = { TextButton(onClick = { editingCategory = null }) { Text("取消") } })
+    }
     var delta by remember(session?.platform) { mutableStateOf("") }
     var percent by remember(session?.platform) { mutableStateOf(false) }
     var scope by remember(session?.platform) { mutableStateOf<PriceScope>(PriceScope.Selected) }
@@ -30,7 +58,9 @@ internal fun AdaptationScreen(vm: MenuViewModel, ui: MenuUiState) {
     val workspaceScroll = rememberScrollState()
     val checkScroll = rememberScrollState()
     val problemScroll = rememberScrollState()
+    val exportScroll = rememberScrollState()
     val scroll = when {
+        session?.export != null -> exportScroll
         session?.problemId != null -> problemScroll
         session?.checking == true -> checkScroll
         else -> workspaceScroll
@@ -50,7 +80,22 @@ internal fun AdaptationScreen(vm: MenuViewModel, ui: MenuUiState) {
             val pending = checked.filter { it.problems().isNotEmpty() }
             val normal = checked.size - pending.size
             val problem = pending.find { it.id == session.problemId }
-            if (problem != null) {
+            val export = session.export
+            if (export != null) {
+                Text("参考文件已生成", style = MaterialTheme.typography.titleLarge)
+                Text("选中 ${export.selected} · 符合要求 ${export.normal} · 待处理 ${export.pending.size} · 图片 ${export.imageCount}")
+                Text("参考资料（非官方模板）")
+                Button(enabled = !ui.busy, onClick = {
+                    save("xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                        "${session.platform}-${export.workbook.name}")
+                }) { Text("保存参考 XLSX") }
+                Button(enabled = !ui.busy, onClick = {
+                    save("zip", "application/zip", "${session.platform}-${export.images.name}")
+                }) { Text("保存商品图片 ZIP") }
+                session.notice?.let { Text(it) }
+                export.pending.forEach { (name, problems) -> Text("$name · ${problems.joinToString("；")}") }
+                TextButton(enabled = !ui.busy, onClick = vm::closeReferenceExport) { Text("返回导出前检查") }
+            } else if (problem != null) {
                 Text("待处理商品详情", style = MaterialTheme.typography.titleLarge)
                 Text(problem.detail.form.name)
                 problem.problems().forEach { Text(it) }
@@ -67,10 +112,18 @@ internal fun AdaptationScreen(vm: MenuViewModel, ui: MenuUiState) {
                     Text(if (problems.isEmpty()) "通过本系统检查" else problems.joinToString("\n"))
                     if (item.detail.photos.isEmpty()) Text("缺少商品图片，请按目标平台实际要求补充。")
                     if (problems.isNotEmpty()) {
-                        TextButton(onClick = { vm.adaptationProblem(item.id) }) { Text("查看处理详情") }
+                        TextButton(onClick = { vm.adaptationProblem(item.id) }, enabled = !ui.busy) { Text("查看处理详情") }
                     }
                 }
-                TextButton(onClick = { vm.checkAdaptation(false) }) { Text("返回选品与规则") }
+                session.progress?.let {
+                    Text(it)
+                    TextButton(onClick = vm::cancelGeneration) { Text("取消生成") }
+                }
+                Button(onClick = vm::createReferenceExport, enabled = !ui.busy && checked.isNotEmpty(),
+                    modifier = Modifier.testTag("generate-reference-export")) {
+                    Text(if (ui.busy) "正在生成" else "生成参考文件")
+                }
+                TextButton(onClick = { vm.checkAdaptation(false) }, enabled = !ui.busy) { Text("返回选品与规则") }
             } else {
                 Text("选中 ${selected.size} · 待处理 ${pending.size}")
                 Row { TextButton(onClick = { vm.selectAdaptation(session.items.filter { it.problems().isEmpty() }.map { it.id }.toSet()) }) { Text("选择全部合格商品") }
@@ -129,6 +182,9 @@ internal fun AdaptationScreen(vm: MenuViewModel, ui: MenuUiState) {
                             modifier = Modifier.testTag("adapt-product-${item.id}"))
                         Text(item.detail.form.name)
                     }
+                    TextButton(onClick = { editingCategory = item }) {
+                        Text("本次目标分类 · " + item.targetCategory.ifBlank { "待核实" })
+                    }
                     item.skus.forEachIndexed { index, sku ->
                         Text("${sku.name} · ${sku.unit} · 中央价 ${sku.price.ifBlank { "未标价" }}")
                         TextButton(onClick = { manual = item to index }) {
@@ -174,7 +230,7 @@ internal fun AdaptationScreen(vm: MenuViewModel, ui: MenuUiState) {
             confirmButton = {
                 TextButton(onClick = {
                     try {
-                        vm.adaptationPrice(item.id, index, price)
+                        vm.adaptationPrice(item.id, item.binding(item.skus[index]), price)
                         manual = null
                     } catch (e: MenuRequestException) {
                         priceError = e.message

@@ -47,6 +47,9 @@ kotlin {
 }
 
 dependencies {
+    // Reuse the pinned Gradle distribution's JVM test libraries offline.
+    val testLib = System.getenv("A09_GRADLE_LIB")?.let { file(it) } ?: gradle.gradleHomeDir!!.resolve("lib")
+    testImplementation(files(testLib.resolve("junit-4.13.2.jar"), testLib.resolve("hamcrest-core-1.3.jar")))
     implementation("androidx.activity:activity-compose:1.10.1")
     implementation("androidx.compose.material3:material3:1.3.2")
     implementation("androidx.camera:camera-camera2:1.4.2")
